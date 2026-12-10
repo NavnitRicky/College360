@@ -1,0 +1,110 @@
+/**
+ * POST /api/verification — request enrolment verification.
+ * GET /api/verification/me — the caller's latest request status.
+ * Auth-required (Bearer Supabase JWT). At most one pending request per
+ * user (enforced by the partial unique index and checked here first).
+ */
+import { Router, type Response } from 'express';
+import { z } from 'zod';
+import { getSupabase } from '../lib/supabase';
+import { requireAuth, type AuthedRequest } from '../lib/auth';
+import {
+  b,
+  dbErrorStatus,
+  httpUrlSchema,
+  serviceUnavailable,
+  uuidSchema,
+  validateBody,
+} from '../middleware/validate';
+
+export const verificationRouter = Router();
+
+verificationRouter.use(requireAuth);
+
+const verificationBodySchema = z.object({
+  college_id: uuidSchema.optional().nullable(),
+  document_url: httpUrlSchema.optional().nullable(),
+});
+
+type VerificationBody = z.infer<typeof verificationBodySchema>;
+
+verificationRouter.post('/', validateBody(verificationBodySchema), async (req: AuthedRequest, res: Response) => {
+  const sb = getSupabase();
+  if (!sb) {
+    serviceUnavailable(res);
+    return;
+  }
+  const body = b<VerificationBody>(req);
+  try {
+    if (body.college_id) {
+      const { data: college, error: collegeError } = await sb
+        .from('colleges')
+        .select('id')
+        .eq('id', body.college_id)
+        .maybeSingle();
+      if (collegeError) throw collegeError;
+      if (!college) {
+        res.status(404).json({ error: 'College not found' });
+        return;
+      }
+    }
+    const { data: pending, error: pendingError } = await sb
+      .from('student_verifications')
+      .select('id')
+      .eq('user_id', req.user!.id)
+      .eq('status', 'pending')
+      .maybeSingle();
+    if (pendingError) throw pendingError;
+    if (pending) {
+      res.status(409).json({ error: 'Verification request already pending' });
+      return;
+    }
+    const { data, error } = await sb
+      .from('student_verifications')
+      .insert({
+        user_id: req.user!.id,
+        college_id: body.college_id ?? null,
+        document_url: body.document_url ?? null,
+        status: 'pending',
+      })
+      .select()
+      .single();
+    if (error) {
+      if (error.code === '23505') {
+        res.status(409).json({ error: 'Verification request already pending' });
+        return;
+      }
+      throw error;
+    }
+    res.status(201).json(data);
+  } catch (err) {
+    const e = err as { code?: string };
+    res.status(dbErrorStatus(e)).json({ error: 'Failed to request verification' });
+  }
+});
+
+verificationRouter.get('/me', async (req: AuthedRequest, res: Response) => {
+  const sb = getSupabase();
+  if (!sb) {
+    serviceUnavailable(res);
+    return;
+  }
+  try {
+    const { data, error } = await sb
+      .from('student_verifications')
+      .select('*')
+      .eq('user_id', req.user!.id)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) {
+      res.json({ status: 'none' });
+      return;
+    }
+    res.json(data);
+  } catch (err) {
+    const e = err as { code?: string };
+    res.status(dbErrorStatus(e)).json({ error: 'Failed to fetch verification status' });
+  }
+});

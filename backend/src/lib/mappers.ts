@@ -89,3 +89,138 @@ export function mapSavedCollege(row: Row): Row | null {
     academic_year: asString(college.academic_year),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Phase 2 — networking mappers
+// ---------------------------------------------------------------------------
+
+function asStringArray(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+}
+
+/**
+ * The single public profile shape every Phase 2 endpoint returns: only
+ * public fields, never email / phone (those columns do not even exist on
+ * the profile tables). Alumni rows have no full_name / course / branch /
+ * avatar, so those fields are null for alumni.
+ */
+function emptyPublicProfile(userId: string): Row {
+  return {
+    user_id: userId,
+    full_name: null,
+    college_id: null,
+    college_name: null,
+    course: null,
+    branch: null,
+    academic_year: null,
+    graduation_year: null,
+    bio: null,
+    skills: [],
+    interests: [],
+    achievements: null,
+    avatar_url: null,
+    verified: false,
+    current_role: null,
+    company: null,
+  };
+}
+
+/** student_profiles row -> public profile, or null when absent / not public. */
+export function mapPublicProfile(row: Row | null | undefined, collegeName?: string | null): Row | null {
+  if (!row || row.is_public === false) return null;
+  return {
+    ...emptyPublicProfile(asString(row.user_id) ?? ''),
+    user_id: row.user_id,
+    full_name: asString(row.full_name),
+    college_id: asString(row.college_id),
+    college_name: collegeName ?? null,
+    course: asString(row.course),
+    branch: asString(row.branch),
+    academic_year: asNumber(row.academic_year),
+    graduation_year: asNumber(row.graduation_year),
+    bio: asString(row.bio),
+    skills: asStringArray(row.skills),
+    interests: asStringArray(row.interests),
+    achievements: asString(row.achievements),
+    avatar_url: asString(row.avatar_url),
+    verified: row.verified === true,
+  };
+}
+
+/** alumni_profiles row -> the same public profile shape. */
+export function mapAlumniProfile(row: Row | null | undefined, collegeName?: string | null): Row | null {
+  if (!row) return null;
+  return {
+    ...emptyPublicProfile(asString(row.user_id) ?? ''),
+    user_id: row.user_id,
+    college_id: asString(row.college_id),
+    college_name: collegeName ?? null,
+    graduation_year: asNumber(row.graduation_year),
+    bio: asString(row.bio),
+    verified: row.verified === true,
+    current_role: asString(row.current_role),
+    company: asString(row.company),
+  };
+}
+
+/** Public profile stub for a user with no profile row at all. */
+export function mapUnknownProfile(userId: string): Row {
+  return emptyPublicProfile(userId);
+}
+
+const REVIEW_CATEGORY_COLUMNS: Array<[string, string]> = [
+  ['academics', 'rating_academics'],
+  ['faculty', 'rating_faculty'],
+  ['placements', 'rating_placements'],
+  ['hostel', 'rating_hostel'],
+  ['mess', 'rating_mess'],
+  ['infrastructure', 'rating_infrastructure'],
+  ['campus', 'rating_campus'],
+  ['student_life', 'rating_student_life'],
+  ['administration', 'rating_administration'],
+];
+
+function average(values: unknown[]): number | null {
+  const nums = values.filter((v): v is number => typeof v === 'number');
+  if (nums.length === 0) return null;
+  return Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 10) / 10;
+}
+
+/**
+ * Review averages computed from REAL rows only. `overall` averages
+ * `rating`; each category averages its `rating_*` column over rows that
+ * rated it. Every field is null when no rows rate it (including when
+ * there are no reviews at all). Rounded to 1 decimal.
+ */
+export function computeReviewAverages(rows: Row[]): Row {
+  const out: Row = { overall: average(rows.map((r) => r.rating)) };
+  for (const [key, col] of REVIEW_CATEGORY_COLUMNS) {
+    out[key] = average(rows.map((r) => r[col]));
+  }
+  return out;
+}
+
+/** community_posts row + author profile + counts -> feed post. */
+export function mapPostWithMeta(
+  row: Row,
+  author: Row,
+  likeCount: number,
+  commentCount: number,
+  likedByMe?: boolean,
+  bookmarkedByMe?: boolean,
+): Row {
+  const out: Row = { ...row, author, like_count: likeCount, comment_count: commentCount };
+  if (likedByMe !== undefined) out.liked_by_me = likedByMe;
+  if (bookmarkedByMe !== undefined) out.bookmarked_by_me = bookmarkedByMe;
+  return out;
+}
+
+/** comments row + author profile + nested replies -> comment. */
+export function mapCommentWithAuthor(row: Row, author: Row, replies: Row[]): Row {
+  return { ...row, author, replies };
+}
+
+/** reviews row + author profile + helpful count -> review. */
+export function mapReviewWithMeta(row: Row, author: Row, helpfulCount: number): Row {
+  return { ...row, author, helpful_count: helpfulCount };
+}

@@ -18,6 +18,7 @@ import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { Dialog } from '../components/ui/dialog'
+import { CollegeReviews } from '../components/CollegeReviews'
 
 const inr = (n?: number | null) =>
   n == null ? '—' : `₹${n.toLocaleString('en-IN')}`
@@ -327,30 +328,9 @@ export function CollegeDetailPage() {
     {
       id: 'reviews',
       label: 'Reviews',
-      content:
-        c.reviews.length === 0 ? (
-          <EmptyState
-            title="No reviews yet"
-            description="No student reviews have been published for this college. Reviews appear here once submitted and verified."
-          />
-        ) : (
-          <div className="space-y-3">
-            {c.reviews.map((r) => (
-              <div key={r.id} className="card p-4">
-                <div className="flex items-center gap-2">
-                  <span className="flex items-center gap-1 font-semibold text-ink">
-                    <Star className="h-4 w-4 fill-amber-400 text-amber-400" aria-hidden /> {r.rating}/5
-                  </span>
-                  {r.category && <Badge tone="outline">{r.category}</Badge>}
-                  <DemoBadgeIf status={r.verification_status} />
-                </div>
-                {r.title && <p className="mt-2 font-semibold text-ink">{r.title}</p>}
-                {r.body && <p className="mt-1 text-sm leading-relaxed text-muted">{r.body}</p>}
-                {r.academic_year && <p className="mt-2 text-xs text-muted">Academic year: {r.academic_year}</p>}
-              </div>
-            ))}
-          </div>
-        ),
+      // Real reviews API (Phase 2): averages from real rows only, honest
+      // empty state, write/helpful/report/delete. See CollegeReviews.
+      content: <CollegeReviews slug={slug} />,
     },
     {
       id: 'connect',

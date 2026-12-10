@@ -23,6 +23,12 @@ import { LoginPage } from './pages/Login'
 import { RegisterPage } from './pages/Register'
 import { DashboardPage } from './pages/Dashboard'
 import { SavedPage } from './pages/Saved'
+import { NetworkPage } from './pages/Network'
+import { StudentProfilePage } from './pages/StudentProfile'
+import { ConnectionsPage } from './pages/Connections'
+import { MessagesPage } from './pages/Messages'
+import { CommunityPage } from './pages/Community'
+import { ProfileEditPage } from './pages/ProfileEdit'
 import { NotFoundPage } from './pages/NotFound'
 
 const queryClient = new QueryClient({
@@ -87,6 +93,41 @@ export default function App() {
               <Route path="/terms" element={<TermsPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
+              <Route path="/network" element={<NetworkPage />} />
+              <Route path="/network/:userId" element={<StudentProfilePage />} />
+              <Route path="/community" element={<CommunityPage />} />
+              <Route
+                path="/connections"
+                element={
+                  <ProtectedRoute>
+                    <ConnectionsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/messages"
+                element={
+                  <ProtectedRoute>
+                    <MessagesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/messages/:conversationId"
+                element={
+                  <ProtectedRoute>
+                    <MessagesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/profile/edit"
+                element={
+                  <ProtectedRoute>
+                    <ProfileEditPage />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="/dashboard"
                 element={

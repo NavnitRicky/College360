@@ -82,6 +82,7 @@ export interface Recruiter {
 
 export interface Review {
   id: string
+  user_id?: string | null
   rating: number
   category?: string | null
   title?: string | null
@@ -89,6 +90,21 @@ export interface Review {
   academic_year?: string | null
   verification_status: VerificationStatus
   created_at?: string
+  // Phase 2 (supabase/migrations/003_networking.sql): per-category ratings
+  // (null = not rated) + verified enrolment + helpful-vote count.
+  rating_academics?: number | null
+  rating_faculty?: number | null
+  rating_placements?: number | null
+  rating_hostel?: number | null
+  rating_mess?: number | null
+  rating_infrastructure?: number | null
+  rating_campus?: number | null
+  rating_student_life?: number | null
+  rating_administration?: number | null
+  verified_enrolment?: boolean
+  helpful_count?: number
+  helpful_by_me?: boolean
+  author?: PublicProfile | null
 }
 
 export interface CollegeDetail extends CollegeSummary {
@@ -162,6 +178,165 @@ export interface Paginated<T> {
 
 export interface ApiError {
   error: string
+}
+
+// ---------------------------------------------------------------------------
+// Phase 2 — student networking (see supabase/migrations/003_networking.sql
+// and backend/src/routes/{students,profile,verification,connections,
+// conversations,posts,reviews}.ts). Public profiles never carry email/phone.
+// ---------------------------------------------------------------------------
+
+/**
+ * The single public profile shape every Phase 2 endpoint returns
+ * (backend lib/mappers.ts: mapPublicProfile / mapAlumniProfile).
+ * Alumni rows have no full_name / course / branch / avatar, so those are
+ * null for alumni; current_role / company are null for students.
+ */
+export interface PublicProfile {
+  user_id: string
+  full_name: string | null
+  college_id: string | null
+  college_name: string | null
+  course: string | null
+  branch: string | null
+  academic_year: number | null
+  graduation_year: number | null
+  bio: string | null
+  skills: string[]
+  interests: string[]
+  achievements: string | null
+  avatar_url: string | null
+  verified: boolean
+  current_role: string | null
+  company: string | null
+}
+
+export type StudentProfile = PublicProfile
+export type AlumniProfile = PublicProfile
+
+/** The caller's own profile row (GET /api/profile/me): public fields plus owner-only fields. */
+export interface MyProfile extends PublicProfile {
+  id: string
+  is_public: boolean
+  created_at?: string
+  updated_at?: string
+}
+
+export interface ProfileUpdateInput {
+  full_name: string
+  college_id?: string | null
+  course?: string | null
+  branch?: string | null
+  academic_year?: number | null
+  graduation_year?: number | null
+  bio?: string | null
+  skills?: string[]
+  interests?: string[]
+  achievements?: string | null
+  avatar_url?: string | null
+  is_public?: boolean
+}
+
+export type StudentVerificationStatus = 'pending' | 'approved' | 'rejected' | 'none'
+
+export interface StudentVerification {
+  id?: string
+  user_id?: string
+  college_id?: string | null
+  document_url?: string | null
+  status: StudentVerificationStatus
+  reviewed_by?: string | null
+  created_at?: string
+  updated_at?: string
+}
+
+export type ConnectionStatus = 'pending' | 'accepted' | 'rejected' | 'blocked'
+
+export interface Connection {
+  id: string
+  requester_id: string
+  addressee_id: string
+  status: ConnectionStatus
+  created_at?: string
+  updated_at?: string
+  other_user_id: string
+  other_profile: PublicProfile
+}
+
+/** GET /api/connections?status=pending — requests split by direction. */
+export interface PendingConnections {
+  incoming: Connection[]
+  outgoing: Connection[]
+}
+
+export type ConnectionsResponse = PendingConnections | { data: Connection[] }
+
+export interface Message {
+  id: string
+  conversation_id: string
+  sender_id: string
+  body: string
+  read_at?: string | null
+  created_at?: string
+}
+
+export interface Conversation {
+  id: string
+  created_at?: string
+  updated_at?: string
+  participant_ids: string[]
+  other_participant: PublicProfile | null
+  last_message: Message | null
+  unread_count: number
+}
+
+export interface CommunityPost {
+  id: string
+  author_id: string
+  college_id: string | null
+  course_tag: string | null
+  body: string
+  media_url: string | null
+  created_at?: string
+  updated_at?: string
+  author: PublicProfile
+  like_count: number
+  comment_count: number
+  liked_by_me?: boolean
+  bookmarked_by_me?: boolean
+}
+
+export interface Comment {
+  id: string
+  post_id: string
+  author_id: string
+  parent_comment_id: string | null
+  body: string
+  created_at?: string
+  updated_at?: string
+  author: PublicProfile
+  replies: Comment[]
+}
+
+export interface ReviewAverages {
+  overall: number | null
+  academics: number | null
+  faculty: number | null
+  placements: number | null
+  hostel: number | null
+  mess: number | null
+  infrastructure: number | null
+  campus: number | null
+  student_life: number | null
+  administration: number | null
+}
+
+export interface CollegeReviewsResponse {
+  data: Review[]
+  averages: ReviewAverages
+  total: number
+  page: number
+  totalPages: number
 }
 
 export type UserRole = 'student' | 'current_student' | 'alumni' | 'parent'

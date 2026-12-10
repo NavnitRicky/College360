@@ -16,6 +16,13 @@ import { scholarshipsRouter } from './routes/scholarships';
 import { compareRouter } from './routes/compare';
 import { savedRouter } from './routes/saved';
 import { comparisonsRouter } from './routes/comparisons';
+import { studentsRouter } from './routes/students';
+import { profileRouter } from './routes/profile';
+import { verificationRouter } from './routes/verification';
+import { connectionsRouter } from './routes/connections';
+import { conversationsRouter } from './routes/conversations';
+import { postsRouter, reportsRouter } from './routes/posts';
+import { reviewsRouter } from './routes/reviews';
 
 export function createApp(): Express {
   const env = getEnv();
@@ -52,6 +59,19 @@ export function createApp(): Express {
   app.use('/api/compare', compareRouter);
   app.use('/api/saved', savedRouter);
   app.use('/api/comparisons', comparisonsRouter);
+  // Phase 2 — student networking.
+  app.use('/api/students', studentsRouter);
+  app.use('/api/profile', profileRouter);
+  app.use('/api/verification', verificationRouter);
+  app.use('/api/connections', connectionsRouter);
+  app.use('/api/conversations', conversationsRouter);
+  app.use('/api/posts', postsRouter);
+  // POST /api/reports lives in routes/posts.ts (reportsRouter) — the feed's
+  // moderation surface — mounted here so the URL stays RESTful.
+  app.use('/api/reports', reportsRouter);
+  // Reviews router is mounted at /api and defines its full paths
+  // (/colleges/:slug/reviews, /reviews/:id/...) itself.
+  app.use('/api', reviewsRouter);
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({ error: 'Not found' });

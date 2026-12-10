@@ -5,9 +5,19 @@ compare them honestly, explore courses, entrance exams and scholarships, and
 track admissions — all in one place.
 
 **Phase 1 status:** public discovery site + auth + student dashboard + backend
-API are built and verified locally (see *Verification* below). Networking /
-messaging, mentoring bookings, applications / counselling, admin dashboards,
-AI assistant and payments are **later phases** and are intentionally not in
+API are built and verified locally (see *Verification* below). **Phase 2
+status:** student networking is built — student directory + public
+student/alumni profiles, connection requests (accept / reject / block /
+unblock), 1:1 messaging, community feed (posts, comments with replies,
+likes, bookmarks, reports), enrolment verification requests, and real
+college reviews with per-category ratings, helpful votes and reports
+(`supabase/migrations/003_networking.sql` + `004_rls_networking.sql`,
+backend routes `students`, `profile`, `verification`, `connections`,
+`conversations`, `posts`, `reports`, `reviews`; frontend pages `/network`,
+`/network/:userId`, `/connections`, `/messages`, `/community`,
+`/profile/edit`, plus the rewired Reviews tab on college detail pages).
+Mentoring bookings, applications / counselling, admin dashboards, AI
+assistant and payments are **later phases** and are intentionally not in
 this codebase yet.
 
 ## Architecture
@@ -55,6 +65,8 @@ before it is shown as verified.
 3. In the Supabase dashboard → **SQL Editor**, run in this order:
    - `supabase/migrations/001_core.sql` (tables, indexes, triggers)
    - `supabase/migrations/002_rls.sql` (Row Level Security policies)
+   - `supabase/migrations/003_networking.sql` (Phase 2 networking tables + review category ratings)
+   - `supabase/migrations/004_rls_networking.sql` (Phase 2 RLS policies)
    - `supabase/seed.sql` (demo data — clearly labelled, see above)
 4. Enable **Email** auth in Supabase → Authentication → Providers
    (email provider is on by default).
@@ -111,6 +123,18 @@ VITE_SUPABASE_ANON_KEY=<your anon/public key>
 | GET | `/api/compare?ids=a,b` (2–5) | — | Side-by-side college data |
 | GET/POST/DELETE | `/api/saved` | Bearer JWT | Saved colleges |
 | GET/POST/DELETE | `/api/comparisons` | Bearer JWT | Saved comparisons |
+| GET | `/api/students?q&college_id&course&branch&year&graduation_year&page&limit` | — | Public student directory |
+| GET | `/api/students/:userId` | — | Public student (+ alumni) profile |
+| GET/PUT | `/api/profile/me` | Bearer JWT | Own student profile |
+| POST/GET | `/api/verification` · `/api/verification/me` | Bearer JWT | Enrolment verification request + status |
+| GET/POST | `/api/connections?status=pending\|accepted\|blocked` | Bearer JWT | Connection requests |
+| POST | `/api/connections/:id/accept\|reject\|block\|unblock` | Bearer JWT | Respond to a connection |
+| GET/POST | `/api/conversations` | Bearer JWT | 1:1 conversations (accepted connection required) |
+| GET/POST | `/api/conversations/:id/messages` | Bearer JWT | Messages in a conversation |
+| GET/POST/DELETE | `/api/posts` (+ `/:id/like`, `/:id/bookmark`, `/:id/comments`, `/:id/report`) | optional / Bearer JWT | Community feed |
+| POST | `/api/reports` | Bearer JWT | General moderation report (post / user / comment) |
+| GET/POST | `/api/colleges/:slug/reviews` | — / Bearer JWT | College reviews + averages (real rows only) |
+| POST/DELETE | `/api/reviews/:id/helpful` · `/api/reviews/:id/report` · `/api/reviews/:id` | Bearer JWT | Helpful toggle, report, delete own review |
 
 Without Supabase env configured, data endpoints answer
 `503 { "error": "Service not configured" }`; `/api/health` still answers 200.
@@ -149,8 +173,7 @@ Without Supabase env configured, data endpoints answer
 
 ## What Phase 1 does NOT include (later phases)
 
-Student networking & messaging, community feed, mentor profiles & session
-booking (incl. video calling), multi-college applications & counselling
-tracker, college admin dashboard, super admin dashboard, AI assistant /
-recommendations, Razorpay payments, notifications, events, alumni/career
-network.
+Mentor profiles & session booking (incl. video calling), multi-college
+applications & counselling tracker, college admin dashboard, super admin
+dashboard, AI assistant / recommendations, Razorpay payments,
+notifications, events, alumni/career network.

@@ -53,6 +53,12 @@ export const paginationSchema = {
 
 export const uuidSchema = z.string().uuid();
 
+/** http(s) URL — z.string().url() alone also accepts other schemes. */
+export const httpUrlSchema = z
+  .string()
+  .url()
+  .refine((v) => v.startsWith('http://') || v.startsWith('https://'), 'URL must use http(s)');
+
 export function paginationRange(page: number, limit: number): { from: number; to: number } {
   const from = (page - 1) * limit;
   return { from, to: from + limit - 1 };

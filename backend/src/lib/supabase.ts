@@ -27,3 +27,12 @@ export function getSupabase(): SupabaseClient | null {
 export function resetSupabaseCache(): void {
   cached = undefined;
 }
+
+/**
+ * Test hook: install a client directly. Tests use an in-memory fake that
+ * implements the supabase-js query surface the routes use; production code
+ * never calls this.
+ */
+export function setSupabaseClientForTests(client: SupabaseClient): void {
+  cached = client;
+}

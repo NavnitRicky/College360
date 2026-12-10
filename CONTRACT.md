@@ -123,3 +123,111 @@ React Hook Form + Zod, Lucide, Framer Motion)
 - No invented rankings, placements, cutoffs, admission dates.
 - No secrets in code or git. .env.example placeholders only.
 - Clean, typed, modular, documented code.
+
+## Phase 2 — Networking
+
+Migrations: `supabase/migrations/003_networking.sql` (tables, run after 002) and
+`supabase/migrations/004_rls_networking.sql` (RLS, run after 003). No seed data for
+Phase 2: no fake reviews, posts, or students — all networking tables start empty.
+
+### New tables (003_networking.sql)
+
+All tables: `id uuid PRIMARY KEY DEFAULT gen_random_uuid()`,
+`created_at timestamptz NOT NULL DEFAULT now()`,
+`updated_at timestamptz NOT NULL DEFAULT now()` where relevant. Every table with
+`updated_at` has a `BEFORE UPDATE` trigger reusing `public.set_updated_at()` from
+001. `user_id` / `author_id` / `requester_id` / `addressee_id` / `sender_id` /
+`reporter_id` hold Supabase Auth user ids as plain uuid with NO FK to auth.users
+(same decoupling as Phase 1). `college_id` references `public.colleges (id)`
+`ON DELETE SET NULL` unless stated otherwise.
+
+- `student_profiles` — user_id uuid NOT NULL UNIQUE, full_name text NOT NULL,
+  college_id FK colleges, course text, branch text, academic_year int CHECK 1..6,
+  graduation_year int, bio text, skills text[] DEFAULT '{}', interests text[]
+  DEFAULT '{}', achievements text, avatar_url text, is_public boolean NOT NULL
+  DEFAULT true, verified boolean NOT NULL DEFAULT false, created_at, updated_at.
+  Indexes on college_id and (course, branch).
+- `alumni_profiles` — user_id uuid NOT NULL UNIQUE, college_id FK colleges,
+  graduation_year int, current_role text, company text, bio text,
+  verified boolean NOT NULL DEFAULT false, created_at, updated_at. No is_public
+  column — all alumni rows are publicly readable.
+- `student_connections` — requester_id uuid NOT NULL, addressee_id uuid NOT NULL,
+  status text NOT NULL DEFAULT 'pending' CHECK IN
+  ('pending','accepted','rejected','blocked'), created_at, updated_at.
+  CHECK (requester_id <> addressee_id). Unique pair index on
+  (LEAST(requester_id, addressee_id), GREATEST(requester_id, addressee_id)) so
+  (A,B) and (B,A) are the same connection. Indexes on requester_id, addressee_id.
+- `conversations` — id, created_at, updated_at.
+- `conversation_participants` — conversation_id uuid NOT NULL FK conversations
+  ON DELETE CASCADE, user_id uuid NOT NULL, joined_at timestamptz NOT NULL
+  DEFAULT now(), UNIQUE (conversation_id, user_id). Index on user_id.
+  No updated_at column.
+- `messages` — conversation_id uuid NOT NULL FK conversations ON DELETE CASCADE,
+  sender_id uuid NOT NULL, body text NOT NULL CHECK (char_length(body) BETWEEN 1
+  AND 5000), read_at timestamptz, created_at timestamptz NOT NULL DEFAULT now().
+  Index on (conversation_id, created_at DESC). No updated_at column — messages
+  are immutable.
+- `community_posts` — author_id uuid NOT NULL, college_id FK colleges,
+  course_tag text, body text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 5000),
+  media_url text, created_at, updated_at. Indexes on college_id, course_tag,
+  created_at DESC.
+- `comments` — post_id uuid NOT NULL FK community_posts ON DELETE CASCADE,
+  author_id uuid NOT NULL, parent_comment_id uuid FK comments ON DELETE CASCADE
+  (NULL = top-level, set = reply), body text NOT NULL CHECK (char_length(body)
+  BETWEEN 1 AND 2000), created_at, updated_at. Index on (post_id, created_at).
+- `likes` — post_id uuid NOT NULL FK community_posts ON DELETE CASCADE,
+  user_id uuid NOT NULL, created_at, UNIQUE (post_id, user_id).
+- `post_bookmarks` — post_id uuid NOT NULL FK community_posts ON DELETE CASCADE,
+  user_id uuid NOT NULL, created_at, UNIQUE (post_id, user_id).
+- `review_helpful_votes` — review_id uuid NOT NULL FK reviews ON DELETE CASCADE,
+  user_id uuid NOT NULL, created_at, UNIQUE (review_id, user_id).
+- `review_reports` — review_id uuid NOT NULL FK reviews ON DELETE CASCADE,
+  reporter_id uuid NOT NULL, reason text NOT NULL, status text NOT NULL DEFAULT
+  'pending' CHECK IN ('pending','reviewed','dismissed'), created_at.
+- `reports` — reporter_id uuid NOT NULL, target_type text NOT NULL CHECK IN
+  ('post','user','comment'), target_id uuid NOT NULL (polymorphic, no FK),
+  reason text NOT NULL, status text NOT NULL DEFAULT 'pending' CHECK IN
+  ('pending','reviewed','dismissed'), created_at. Index on (target_type, target_id).
+- `student_verifications` — user_id uuid NOT NULL, college_id FK colleges,
+  document_url text, status text NOT NULL DEFAULT 'pending' CHECK IN
+  ('pending','approved','rejected'), reviewed_by text, created_at, updated_at.
+  Partial unique index on (user_id) WHERE status = 'pending' — one pending
+  request per user.
+- `reviews` (existing table, extended) — new columns: rating_academics int,
+  rating_faculty int, rating_placements int, rating_hostel int, rating_mess int,
+  rating_infrastructure int, rating_campus int, rating_student_life int,
+  rating_administration int (each optional, CHECK BETWEEN 1 AND 5), and
+  verified_enrolment boolean NOT NULL DEFAULT false. Existing `rating` stays the
+  overall rating; `user_id` stays nullable per Phase 1.
+
+### RLS summary (004_rls_networking.sql)
+
+- `student_profiles` / `alumni_profiles`: public SELECT (anon + authenticated) —
+  student_profiles only WHERE is_public = true, alumni_profiles all rows;
+  INSERT / UPDATE / DELETE by owner only (authenticated, auth.uid() = user_id).
+- `student_connections`: SELECT / INSERT / UPDATE for participants only
+  (authenticated, auth.uid() = requester_id OR auth.uid() = addressee_id).
+  No DELETE policy — block instead of delete.
+- `conversations`: SELECT for participants only (authenticated, EXISTS participant
+  row). `conversation_participants`: SELECT for participants (via the
+  SECURITY DEFINER helper `public.is_conversation_participant(uuid)`, which
+  avoids RLS recursion from a self-referencing policy); INSERT / DELETE: none
+  public (backend service-role only).
+- `messages`: SELECT / INSERT for conversation participants only (authenticated,
+  EXISTS (SELECT 1 FROM conversation_participants WHERE conversation_id =
+  messages.conversation_id AND user_id = auth.uid())). No UPDATE / DELETE.
+- `community_posts` / `comments`: public SELECT (anon + authenticated);
+  INSERT / UPDATE / DELETE by author only (authenticated, auth.uid() = author_id).
+- `likes` / `post_bookmarks` / `review_helpful_votes`: SELECT / INSERT / DELETE by
+  owner only (authenticated, auth.uid() = user_id).
+- `review_reports` / `reports` / `student_verifications`: INSERT by authenticated
+  reporter / requester (auth.uid() = reporter_id / user_id); SELECT own rows only;
+  NO public read of others' rows; no UPDATE / DELETE.
+- `reviews` (existing table): ADD author write policies — INSERT for authenticated
+  (auth.uid() = user_id), UPDATE / DELETE for own rows only (authenticated,
+  auth.uid() = user_id). Public SELECT already exists from 002 — NOT recreated.
+- Deliberately no policies = service-role only, as in 002.
+
+### Backend API — Phase 2 endpoints (Express + TypeScript, port 8080)
+
+GET /api/students, GET /api/students/:userId, GET /api/profile/me, PUT /api/profile/me, POST /api/verification, GET /api/verification/me, GET /api/connections?status=, POST /api/connections, POST /api/connections/:id/accept, POST /api/connections/:id/reject, POST /api/connections/:id/block, POST /api/connections/:id/unblock, GET /api/conversations, POST /api/conversations, GET /api/conversations/:id/messages, POST /api/conversations/:id/messages, GET /api/posts, POST /api/posts, DELETE /api/posts/:id, POST /api/posts/:id/like, DELETE /api/posts/:id/like, POST /api/posts/:id/bookmark, DELETE /api/posts/:id/bookmark, GET /api/posts/:id/comments, POST /api/posts/:id/comments, POST /api/posts/:id/report, POST /api/reports, GET /api/colleges/:slug/reviews, POST /api/colleges/:slug/reviews, POST /api/reviews/:id/helpful, POST /api/reviews/:id/report, DELETE /api/reviews/:id.

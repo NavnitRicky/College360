@@ -1,0 +1,204 @@
+// /network — public student directory (Phase 2 networking).
+// Search + filters (college, course, branch, year), paginated cards with a
+// verification badge and a Connect button. No dummy data: an empty result
+// is an honest empty state.
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { BadgeCheck, Search, Users } from 'lucide-react'
+import { api } from '../lib/api'
+import { ConnectButton, profileDisplayName, profileSummary } from '../components/ConnectButton'
+import { EmptyState } from '../components/EmptyState'
+import { ErrorState } from '../components/ErrorState'
+import { LoadingSkeleton } from '../components/LoadingSkeleton'
+import { Pagination } from '../components/Pagination'
+import { Button } from '../components/ui/button'
+import { Input, Select } from '../components/ui/input'
+import { Badge } from '../components/ui/badge'
+
+const PAGE_SIZE = 12
+
+export function NetworkPage() {
+  const [q, setQ] = useState('')
+  const [collegeId, setCollegeId] = useState('')
+  const [course, setCourse] = useState('')
+  const [branch, setBranch] = useState('')
+  const [year, setYear] = useState('')
+  const [page, setPage] = useState(1)
+
+  const filters = useMemo(
+    () => ({
+      q: q.trim() || undefined,
+      college_id: collegeId || undefined,
+      course: course.trim() || undefined,
+      branch: branch.trim() || undefined,
+      year: year ? Number(year) : undefined,
+      page,
+      limit: PAGE_SIZE,
+    }),
+    [q, collegeId, course, branch, year, page],
+  )
+
+  const students = useQuery({
+    queryKey: ['students', filters],
+    queryFn: () => api.listStudents(filters),
+  })
+
+  const colleges = useQuery({
+    queryKey: ['colleges', 'all-for-filter'],
+    queryFn: () => api.listColleges({ limit: 100 }),
+    staleTime: 5 * 60_000,
+  })
+
+  const resetFilters = () => {
+    setQ('')
+    setCollegeId('')
+    setCourse('')
+    setBranch('')
+    setYear('')
+    setPage(1)
+  }
+
+  const hasFilters = q.trim() !== '' || collegeId !== '' || course.trim() !== '' || branch.trim() !== '' || year !== ''
+
+  return (
+    <div className="container-x py-8">
+      <h1 className="text-3xl font-extrabold text-ink">Student network</h1>
+      <p className="mt-1 text-muted">
+        Find students and alumni across colleges. Connect to message them — only public profiles are listed here.
+      </p>
+
+      <form
+        className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_220px_180px_180px_120px_auto]"
+        onSubmit={(e) => {
+          e.preventDefault()
+          setPage(1)
+        }}
+      >
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
+          <Input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search by name, course or branch…"
+            aria-label="Search students"
+            className="pl-10"
+          />
+        </div>
+        <Select
+          value={collegeId}
+          onChange={(e) => {
+            setCollegeId(e.target.value)
+            setPage(1)
+          }}
+          aria-label="Filter by college"
+        >
+          <option value="">All colleges</option>
+          {(colleges.data?.data ?? []).map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </Select>
+        <Input
+          value={course}
+          onChange={(e) => setCourse(e.target.value)}
+          placeholder="Course (e.g. B.Tech)"
+          aria-label="Filter by course"
+        />
+        <Input
+          value={branch}
+          onChange={(e) => setBranch(e.target.value)}
+          placeholder="Branch (e.g. CSE)"
+          aria-label="Filter by branch"
+        />
+        <Select
+          value={year}
+          onChange={(e) => {
+            setYear(e.target.value)
+            setPage(1)
+          }}
+          aria-label="Filter by academic year"
+        >
+          <option value="">Any year</option>
+          {[1, 2, 3, 4, 5, 6].map((y) => (
+            <option key={y} value={y}>
+              Year {y}
+            </option>
+          ))}
+        </Select>
+        <Button type="submit">Search</Button>
+      </form>
+      {hasFilters && (
+        <p className="mt-3">
+          <Button variant="ghost" size="sm" onClick={resetFilters}>
+            Clear all filters
+          </Button>
+        </p>
+      )}
+
+      <p className="mt-6 text-sm text-muted" aria-live="polite">
+        {students.data ? `${students.data.total} student${students.data.total === 1 ? '' : 's'} found` : ''}
+      </p>
+
+      <div className="mt-3">
+        {students.isPending ? (
+          <LoadingSkeleton lines={5} />
+        ) : students.isError ? (
+          <ErrorState error={students.error} onRetry={() => students.refetch()} title="Could not load students" />
+        ) : students.data.data.length === 0 ? (
+          <EmptyState
+            title="No students match your search"
+            description="Try removing some filters or searching a different name, course or branch."
+            icon={<Users className="h-6 w-6" aria-hidden />}
+            action={hasFilters ? <Button variant="outline" onClick={resetFilters}>Clear all filters</Button> : undefined}
+          />
+        ) : (
+          <>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {students.data.data.map((s) => (
+                <article key={s.user_id} className="card flex flex-col gap-3 p-5">
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-navy text-lg font-bold text-white" aria-hidden>
+                      {(s.full_name ?? '?').trim().charAt(0).toUpperCase() || '?'}
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="truncate font-bold text-ink">
+                        <Link to={`/network/${s.user_id}`} className="hover:underline">
+                          {profileDisplayName(s)}
+                        </Link>
+                      </h2>
+                      <p className="mt-0.5 text-sm text-muted">{profileSummary(s) || 'Profile details not listed'}</p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {s.verified && (
+                      <Badge tone="green">
+                        <BadgeCheck className="h-3.5 w-3.5" aria-hidden /> Verified student
+                      </Badge>
+                    )}
+                    {s.skills.slice(0, 3).map((skill) => (
+                      <Badge key={skill} tone="outline">
+                        {skill}
+                      </Badge>
+                    ))}
+                  </div>
+                  {s.bio && <p className="line-clamp-2 text-sm text-muted">{s.bio}</p>}
+                  <div className="mt-auto flex items-center gap-2 pt-1">
+                    <ConnectButton userId={s.user_id} />
+                    <Link to={`/network/${s.user_id}`}>
+                      <Button variant="outline" size="sm">
+                        View profile
+                      </Button>
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+            <Pagination page={page} totalPages={students.data.totalPages} onPage={setPage} />
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

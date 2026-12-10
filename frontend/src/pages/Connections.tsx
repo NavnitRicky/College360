@@ -1,0 +1,226 @@
+// /connections — the caller's connection requests and connections (protected).
+// Incoming requests (Accept / Reject), outgoing requests (pending state),
+// accepted connections (Message + View profile + Block), blocked list
+// (Unblock). Every action calls the API and refreshes the lists.
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Ban, Check, MessageSquare, UserCheck, UserPlus, Users, X } from 'lucide-react'
+import { api, ApiClientError } from '../lib/api'
+import { useAuth } from '../context/AuthContext'
+import type { Connection } from '../lib/types'
+import { profileDisplayName, profileSummary, startConversation } from '../components/ConnectButton'
+import { EmptyState } from '../components/EmptyState'
+import { ErrorState } from '../components/ErrorState'
+import { LoadingSkeleton } from '../components/LoadingSkeleton'
+import { Button } from '../components/ui/button'
+import { Badge } from '../components/ui/badge'
+
+function ConnectionRow({
+  conn,
+  kind,
+  onAction,
+  busyId,
+}: {
+  conn: Connection
+  kind: 'incoming' | 'outgoing' | 'accepted' | 'blocked'
+  onAction: (action: 'accept' | 'reject' | 'block' | 'unblock' | 'message', conn: Connection) => void
+  busyId: string | null
+}) {
+  const p = conn.other_profile
+  const busy = busyId === conn.id
+  return (
+    <li className="card flex flex-wrap items-center justify-between gap-3 p-4">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-navy text-base font-bold text-white" aria-hidden>
+          {profileDisplayName(p).trim().charAt(0).toUpperCase() || '?'}
+        </span>
+        <div className="min-w-0">
+          <Link to={`/network/${conn.other_user_id}`} className="font-semibold text-ink hover:underline">
+            {profileDisplayName(p)}
+          </Link>
+          <p className="truncate text-sm text-muted">{profileSummary(p) || 'Profile details not listed'}</p>
+          {p.verified && (
+            <Badge tone="green" className="mt-1">Verified</Badge>
+          )}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {kind === 'incoming' && (
+          <>
+            <Button size="sm" disabled={busy} onClick={() => onAction('accept', conn)}>
+              <Check className="h-4 w-4" aria-hidden /> {busy ? 'Working…' : 'Accept'}
+            </Button>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => onAction('reject', conn)}>
+              <X className="h-4 w-4" aria-hidden /> Decline
+            </Button>
+          </>
+        )}
+        {kind === 'outgoing' && (
+          <Badge tone="amber">Request sent — waiting for a reply</Badge>
+        )}
+        {kind === 'accepted' && (
+          <>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => onAction('message', conn)}>
+              <MessageSquare className="h-4 w-4" aria-hidden /> Message
+            </Button>
+            <Link to={`/network/${conn.other_user_id}`}>
+              <Button size="sm" variant="outline">View profile</Button>
+            </Link>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => onAction('block', conn)} aria-label={`Block ${profileDisplayName(p)}`}>
+              <Ban className="h-4 w-4 text-danger" aria-hidden /> Block
+            </Button>
+          </>
+        )}
+        {kind === 'blocked' && (
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => onAction('unblock', conn)}>
+            Unblock
+          </Button>
+        )}
+      </div>
+    </li>
+  )
+}
+
+export function ConnectionsPage() {
+  const { getToken } = useAuth()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const fetchList = (status: 'pending' | 'accepted' | 'blocked') => async () => {
+    const token = await getToken()
+    if (!token) throw new ApiClientError('Log in to view your connections.', 401)
+    return api.listConnections(token, status)
+  }
+
+  const pending = useQuery({ queryKey: ['connections', 'pending'], queryFn: fetchList('pending') })
+  const accepted = useQuery({ queryKey: ['connections', 'accepted'], queryFn: fetchList('accepted') })
+  const blocked = useQuery({ queryKey: ['connections', 'blocked'], queryFn: fetchList('blocked') })
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['connections'] })
+
+  const onAction = async (action: 'accept' | 'reject' | 'block' | 'unblock' | 'message', conn: Connection) => {
+    setError(null)
+    const token = await getToken()
+    if (!token) return
+    setBusyId(conn.id)
+    try {
+      if (action === 'message') {
+        const id = await startConversation(getToken, conn.other_user_id)
+        navigate(`/messages/${id}`)
+        return
+      }
+      if (action === 'accept') await api.acceptConnection(token, conn.id)
+      if (action === 'reject') await api.rejectConnection(token, conn.id)
+      if (action === 'block') await api.blockConnection(token, conn.id)
+      if (action === 'unblock') await api.unblockConnection(token, conn.id)
+      await refresh()
+    } catch (e) {
+      setError(e instanceof ApiClientError ? e.message : 'That did not work. Please try again.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const incoming = pending.data && 'incoming' in pending.data ? pending.data.incoming : []
+  const outgoing = pending.data && 'incoming' in pending.data ? pending.data.outgoing : []
+  const acceptedList = accepted.data && 'data' in accepted.data ? accepted.data.data : []
+  const blockedList = blocked.data && 'data' in blocked.data ? blocked.data.data : []
+  const anyError = pending.error ?? accepted.error ?? blocked.error
+  const anyPending = pending.isPending || accepted.isPending || blocked.isPending
+
+  return (
+    <div className="container-x py-8">
+      <h1 className="text-3xl font-extrabold text-ink">Connections</h1>
+      <p className="mt-1 text-muted">People you have connected with, and requests waiting for you.</p>
+
+      {error && (
+        <p className="mt-4 rounded-lg bg-red-50 px-4 py-2 text-sm text-danger" role="alert">{error}</p>
+      )}
+
+      {anyPending ? (
+        <div className="mt-6"><LoadingSkeleton lines={5} /></div>
+      ) : anyError ? (
+        <div className="mt-6">
+          <ErrorState
+            error={anyError}
+            onRetry={() => {
+              pending.refetch()
+              accepted.refetch()
+              blocked.refetch()
+            }}
+            title="Could not load connections"
+          />
+        </div>
+      ) : (
+        <div className="mt-6 space-y-8">
+          <section>
+            <h2 className="mb-3 flex items-center gap-2 text-xl font-bold text-ink">
+              <UserPlus className="h-5 w-5 text-royal" aria-hidden /> Incoming requests
+              {incoming.length > 0 && <Badge tone="blue">{incoming.length}</Badge>}
+            </h2>
+            {incoming.length === 0 ? (
+              <EmptyState title="No incoming requests" description="When someone asks to connect with you, their request will appear here." />
+            ) : (
+              <ul className="space-y-3">
+                {incoming.map((c) => (
+                  <ConnectionRow key={c.id} conn={c} kind="incoming" onAction={onAction} busyId={busyId} />
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section>
+            <h2 className="mb-3 flex items-center gap-2 text-xl font-bold text-ink">
+              <Users className="h-5 w-5 text-royal" aria-hidden /> Requests you sent
+            </h2>
+            {outgoing.length === 0 ? (
+              <EmptyState title="No outgoing requests" description="Connect with students from the Network page and your pending requests will show here." />
+            ) : (
+              <ul className="space-y-3">
+                {outgoing.map((c) => (
+                  <ConnectionRow key={c.id} conn={c} kind="outgoing" onAction={onAction} busyId={busyId} />
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section>
+            <h2 className="mb-3 flex items-center gap-2 text-xl font-bold text-ink">
+              <UserCheck className="h-5 w-5 text-royal" aria-hidden /> Connected
+              {acceptedList.length > 0 && <Badge tone="blue">{acceptedList.length}</Badge>}
+            </h2>
+            {acceptedList.length === 0 ? (
+              <EmptyState
+                title="No connections yet"
+                description="Accept a request or connect with students from the Network page."
+                action={<Link to="/network"><Button>Browse the network</Button></Link>}
+              />
+            ) : (
+              <ul className="space-y-3">
+                {acceptedList.map((c) => (
+                  <ConnectionRow key={c.id} conn={c} kind="accepted" onAction={onAction} busyId={busyId} />
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {blockedList.length > 0 && (
+            <section>
+              <h2 className="mb-3 flex items-center gap-2 text-xl font-bold text-ink">
+                <Ban className="h-5 w-5 text-royal" aria-hidden /> Blocked
+              </h2>
+              <ul className="space-y-3">
+                {blockedList.map((c) => (
+                  <ConnectionRow key={c.id} conn={c} kind="blocked" onAction={onAction} busyId={busyId} />
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Bell, Bookmark, Pencil, Scale, Trash2, User } from 'lucide-react'
+import { Bell, Bookmark, MessageSquare, MessagesSquare, Pencil, Scale, Trash2, User, UserCheck, Users } from 'lucide-react'
 import { api } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { USER_ROLES } from '../lib/types'
@@ -135,6 +135,40 @@ export function DashboardPage() {
                 </form>
               )}
               {profileMsg && !editing && <p className="mt-3 text-sm text-muted" role="status">{profileMsg}</p>}
+            </CardContent>
+          </Card>
+
+          {/* Network — Phase 2 */}
+          <Card>
+            <CardHeader title="Network" subtitle="Students, connections and messages." />
+            <CardContent>
+              <div className="flex flex-col gap-2">
+                <Link to="/profile/edit">
+                  <Button variant="outline" size="sm" className="w-full justify-start">
+                    <Pencil className="h-4 w-4" aria-hidden /> Edit my profile
+                  </Button>
+                </Link>
+                <Link to="/network">
+                  <Button variant="outline" size="sm" className="w-full justify-start">
+                    <Users className="h-4 w-4" aria-hidden /> Browse the student network
+                  </Button>
+                </Link>
+                <Link to="/connections">
+                  <Button variant="outline" size="sm" className="w-full justify-start">
+                    <UserCheck className="h-4 w-4" aria-hidden /> My connections
+                  </Button>
+                </Link>
+                <Link to="/messages">
+                  <Button variant="outline" size="sm" className="w-full justify-start">
+                    <MessageSquare className="h-4 w-4" aria-hidden /> Messages
+                  </Button>
+                </Link>
+                <Link to="/community">
+                  <Button variant="outline" size="sm" className="w-full justify-start">
+                    <MessagesSquare className="h-4 w-4" aria-hidden /> Community
+                  </Button>
+                </Link>
+              </div>
             </CardContent>
           </Card>
 

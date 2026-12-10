@@ -5,12 +5,24 @@
 
 import type {
   CollegeDetail,
+  CollegeReviewsResponse,
   CollegeSummary,
+  Comment,
+  CommunityPost,
+  Connection,
+  ConnectionsResponse,
+  Conversation,
   Course,
   Exam,
+  Message,
+  MyProfile,
   Paginated,
+  ProfileUpdateInput,
+  PublicProfile,
+  Review,
   SavedComparison,
   Scholarship,
+  StudentVerification,
 } from './types'
 
 export const API_URL =
@@ -144,6 +156,240 @@ export const api = {
 
   deleteComparison: (token: string, id: string) =>
     request<{ ok: boolean }>(`/api/comparisons/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: authHeaders(token),
+    }),
+
+  // --- Phase 2: student networking ---
+  // Students directory (public). See backend/src/routes/students.ts.
+  listStudents: (f: {
+    q?: string
+    college_id?: string
+    course?: string
+    branch?: string
+    year?: number
+    graduation_year?: number
+    page?: number
+    limit?: number
+  } = {}) =>
+    request<Paginated<PublicProfile>>(
+      `/api/students${toQuery(f as Record<string, string | number | boolean | undefined>)}`,
+    ),
+
+  getStudent: (userId: string) =>
+    request<{ profile: PublicProfile | null; alumni: PublicProfile | null }>(
+      `/api/students/${encodeURIComponent(userId)}`,
+    ),
+
+  // Own profile (auth). GET returns 404 when the caller has no profile yet.
+  getMyProfile: (token: string) =>
+    request<MyProfile>('/api/profile/me', { headers: authHeaders(token) }),
+
+  updateMyProfile: (token: string, input: ProfileUpdateInput) =>
+    request<MyProfile>('/api/profile/me', {
+      method: 'PUT',
+      headers: authHeaders(token),
+      body: JSON.stringify(input),
+    }),
+
+  // Enrolment verification (auth). GET returns { status: 'none' } when the
+  // caller has never requested verification.
+  requestVerification: (token: string, input: { college_id?: string | null; document_url?: string | null }) =>
+    request<StudentVerification>('/api/verification', {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify(input),
+    }),
+
+  getMyVerification: (token: string) =>
+    request<StudentVerification>('/api/verification/me', { headers: authHeaders(token) }),
+
+  // Connections (auth). status=pending returns { incoming, outgoing };
+  // accepted/blocked return { data }.
+  listConnections: (token: string, status: 'pending' | 'accepted' | 'blocked' = 'pending') =>
+    request<ConnectionsResponse>(`/api/connections${toQuery({ status })}`, {
+      headers: authHeaders(token),
+    }),
+
+  sendConnectionRequest: (token: string, addressee_id: string) =>
+    request<Connection>('/api/connections', {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify({ addressee_id }),
+    }),
+
+  acceptConnection: (token: string, id: string) =>
+    request<Connection>(`/api/connections/${encodeURIComponent(id)}/accept`, {
+      method: 'POST',
+      headers: authHeaders(token),
+    }),
+
+  rejectConnection: (token: string, id: string) =>
+    request<Connection>(`/api/connections/${encodeURIComponent(id)}/reject`, {
+      method: 'POST',
+      headers: authHeaders(token),
+    }),
+
+  blockConnection: (token: string, id: string) =>
+    request<Connection>(`/api/connections/${encodeURIComponent(id)}/block`, {
+      method: 'POST',
+      headers: authHeaders(token),
+    }),
+
+  unblockConnection: (token: string, id: string) =>
+    request<Connection>(`/api/connections/${encodeURIComponent(id)}/unblock`, {
+      method: 'POST',
+      headers: authHeaders(token),
+    }),
+
+  // Conversations (auth, 1:1, accepted connection required to create).
+  listConversations: (token: string) =>
+    request<{ data: Conversation[] }>('/api/conversations', { headers: authHeaders(token) }),
+
+  createConversation: (token: string, user_id: string) =>
+    request<Conversation>('/api/conversations', {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify({ user_id }),
+    }),
+
+  listMessages: (token: string, conversationId: string, page = 1, limit = 50) =>
+    request<Paginated<Message>>(
+      `/api/conversations/${encodeURIComponent(conversationId)}/messages${toQuery({ page, limit })}`,
+      { headers: authHeaders(token) },
+    ),
+
+  sendMessage: (token: string, conversationId: string, body: string) =>
+    request<Message>(`/api/conversations/${encodeURIComponent(conversationId)}/messages`, {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify({ body }),
+    }),
+
+  // Community feed (public read; token optional — liked/bookmarked flags
+  // only appear when logged in). See backend/src/routes/posts.ts.
+  listPosts: (
+    f: { college_id?: string; course_tag?: string; sort?: 'latest' | 'trending'; page?: number; limit?: number } = {},
+    token?: string | null,
+  ) =>
+    request<Paginated<CommunityPost>>(
+      `/api/posts${toQuery(f as Record<string, string | number | boolean | undefined>)}`,
+      { headers: authHeaders(token) },
+    ),
+
+  createPost: (token: string, input: { body: string; college_id?: string | null; course_tag?: string | null; media_url?: string | null }) =>
+    request<CommunityPost>('/api/posts', {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify(input),
+    }),
+
+  deletePost: (token: string, id: string) =>
+    request<{ ok: boolean }>(`/api/posts/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: authHeaders(token),
+    }),
+
+  likePost: (token: string, id: string) =>
+    request<{ ok: boolean; like_count: number }>(`/api/posts/${encodeURIComponent(id)}/like`, {
+      method: 'POST',
+      headers: authHeaders(token),
+    }),
+
+  unlikePost: (token: string, id: string) =>
+    request<{ ok: boolean; like_count: number }>(`/api/posts/${encodeURIComponent(id)}/like`, {
+      method: 'DELETE',
+      headers: authHeaders(token),
+    }),
+
+  bookmarkPost: (token: string, id: string) =>
+    request<{ ok: boolean; bookmarked: boolean }>(`/api/posts/${encodeURIComponent(id)}/bookmark`, {
+      method: 'POST',
+      headers: authHeaders(token),
+    }),
+
+  unbookmarkPost: (token: string, id: string) =>
+    request<{ ok: boolean; bookmarked: boolean }>(`/api/posts/${encodeURIComponent(id)}/bookmark`, {
+      method: 'DELETE',
+      headers: authHeaders(token),
+    }),
+
+  listComments: (postId: string, page = 1, limit = 20) =>
+    request<Paginated<Comment>>(
+      `/api/posts/${encodeURIComponent(postId)}/comments${toQuery({ page, limit })}`,
+    ),
+
+  createComment: (token: string, postId: string, input: { body: string; parent_comment_id?: string | null }) =>
+    request<Comment>(`/api/posts/${encodeURIComponent(postId)}/comments`, {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify(input),
+    }),
+
+  reportPost: (token: string, postId: string, reason: string) =>
+    request<{ ok: boolean }>(`/api/posts/${encodeURIComponent(postId)}/report`, {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify({ reason }),
+    }),
+
+  createReport: (
+    token: string,
+    input: { target_type: 'post' | 'user' | 'comment'; target_id: string; reason: string },
+  ) =>
+    request<{ ok: boolean }>('/api/reports', {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify(input),
+    }),
+
+  // College reviews (public read). See backend/src/routes/reviews.ts.
+  listCollegeReviews: (slug: string, page = 1, limit = 20) =>
+    request<CollegeReviewsResponse>(
+      `/api/colleges/${encodeURIComponent(slug)}/reviews${toQuery({ page, limit })}`,
+    ),
+
+  createCollegeReview: (
+    token: string,
+    slug: string,
+    input: {
+      rating: number
+      rating_academics?: number | null
+      rating_faculty?: number | null
+      rating_placements?: number | null
+      rating_hostel?: number | null
+      rating_mess?: number | null
+      rating_infrastructure?: number | null
+      rating_campus?: number | null
+      rating_student_life?: number | null
+      rating_administration?: number | null
+      title?: string | null
+      body?: string | null
+      academic_year?: string | null
+    },
+  ) =>
+    request<Review>(`/api/colleges/${encodeURIComponent(slug)}/reviews`, {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify(input),
+    }),
+
+  /** Helpful vote is a toggle: returns the new count and whether the caller now votes. */
+  toggleHelpful: (token: string, reviewId: string) =>
+    request<{ helpful_count: number; voted: boolean }>(`/api/reviews/${encodeURIComponent(reviewId)}/helpful`, {
+      method: 'POST',
+      headers: authHeaders(token),
+    }),
+
+  reportReview: (token: string, reviewId: string, reason: string) =>
+    request<{ ok: boolean }>(`/api/reviews/${encodeURIComponent(reviewId)}/report`, {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify({ reason }),
+    }),
+
+  deleteReview: (token: string, reviewId: string) =>
+    request<{ ok: boolean }>(`/api/reviews/${encodeURIComponent(reviewId)}`, {
       method: 'DELETE',
       headers: authHeaders(token),
     }),

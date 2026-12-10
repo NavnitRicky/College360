@@ -1,0 +1,625 @@
+// /community — public community feed (Phase 2 networking).
+// Composer (auth-gated: logged-out users see a sign-in prompt, not a dead
+// composer), college + course-tag filters, Latest / Trending sort, post
+// cards with like toggle, expandable comment threads with replies,
+// bookmark toggle, report dialog, delete for own posts only.
+// No fake posts: an empty feed is an honest empty state.
+import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Bookmark, BookmarkCheck, Flag, Heart, MessageSquare, MessagesSquare, Trash2 } from 'lucide-react'
+import { api, ApiClientError } from '../lib/api'
+import { useAuth } from '../context/AuthContext'
+import { profileDisplayName } from '../components/ConnectButton'
+import { EmptyState } from '../components/EmptyState'
+import { ErrorState } from '../components/ErrorState'
+import { LoadingSkeleton } from '../components/LoadingSkeleton'
+import { Pagination } from '../components/Pagination'
+import { Button } from '../components/ui/button'
+import { Input, Select, Textarea } from '../components/ui/input'
+import { Badge } from '../components/ui/badge'
+import { Dialog } from '../components/ui/dialog'
+import type { Comment, CommunityPost } from '../lib/types'
+
+const PAGE_SIZE = 10
+
+function timeAgo(iso?: string): string {
+  if (!iso) return ''
+  const diff = Date.now() - new Date(iso).getTime()
+  const mins = Math.floor(diff / 60000)
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins}m ago`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours}h ago`
+  const days = Math.floor(hours / 24)
+  if (days < 30) return `${days}d ago`
+  return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+function CommentThread({
+  post,
+  onLoginNeeded,
+}: {
+  post: CommunityPost
+  onLoginNeeded: () => void
+}) {
+  const { user, getToken } = useAuth()
+  const queryClient = useQueryClient()
+  const [reportCommentId, setReportCommentId] = useState<string | null>(null)
+  const [reportReason, setReportReason] = useState('')
+  const [reportedIds, setReportedIds] = useState<Set<string>>(new Set())
+  const [replyTo, setReplyTo] = useState<string | null>(null)
+  const [draft, setDraft] = useState('')
+  const [topDraft, setTopDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const comments = useQuery({
+    queryKey: ['comments', post.id],
+    queryFn: () => api.listComments(post.id, 1, 50),
+  })
+
+  const submit = async (body: string, parentId: string | null) => {
+    if (!user) {
+      onLoginNeeded()
+      return
+    }
+    const token = await getToken()
+    if (!token) {
+      onLoginNeeded()
+      return
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      await api.createComment(token, post.id, { body, parent_comment_id: parentId })
+      setDraft('')
+      setTopDraft('')
+      setReplyTo(null)
+      await queryClient.invalidateQueries({ queryKey: ['comments', post.id] })
+      await queryClient.invalidateQueries({ queryKey: ['posts'] })
+    } catch (e) {
+      setError(e instanceof ApiClientError ? e.message : 'Comment could not be posted. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const reportComment = (comment: Comment) => {
+    if (!user) {
+      onLoginNeeded()
+      return
+    }
+    setReportCommentId(comment.id)
+    setReportReason('')
+  }
+
+  const submitCommentReport = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!reportCommentId || !reportReason.trim()) return
+    const token = await getToken()
+    if (!token) return
+    try {
+      await api.createReport(token, { target_type: 'comment', target_id: reportCommentId, reason: reportReason.trim() })
+      setReportedIds((prev) => new Set(prev).add(reportCommentId))
+      setReportCommentId(null)
+      setReportReason('')
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Report could not be sent. Please try again.')
+      setReportCommentId(null)
+    }
+  }
+
+  const renderComment = (c: Comment, isReply: boolean) => (
+    <div key={c.id} className={isReply ? 'ml-6 border-l-2 border-slate-200 pl-3' : ''}>
+      <div className="flex items-start gap-2">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-navy text-xs font-bold text-white" aria-hidden>
+          {profileDisplayName(c.author).trim().charAt(0).toUpperCase() || '?'}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm">
+            <Link to={`/network/${c.author.user_id}`} className="font-semibold text-ink hover:underline">
+              {profileDisplayName(c.author)}
+            </Link>
+            <span className="ml-2 text-xs text-muted">{timeAgo(c.created_at)}</span>
+          </p>
+          <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-ink">{c.body}</p>
+          <div className="mt-1 flex gap-3">
+            {!isReply && (
+              <button
+                type="button"
+                className="text-xs font-semibold text-royal hover:underline"
+                onClick={() => {
+                  setReplyTo(replyTo === c.id ? null : c.id)
+                  setDraft('')
+                }}
+              >
+                Reply
+              </button>
+            )}
+            <button
+              type="button"
+              className="flex items-center gap-1 text-xs font-semibold text-muted hover:text-danger"
+              onClick={() => reportComment(c)}
+              disabled={reportedIds.has(c.id)}
+            >
+              <Flag className="h-3 w-3" aria-hidden /> {reportedIds.has(c.id) ? 'Reported' : 'Report'}
+            </button>
+          </div>
+          {replyTo === c.id && (
+            <form
+              className="mt-2 flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (draft.trim()) submit(draft.trim(), c.id)
+              }}
+            >
+              <Input
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="Write a reply…"
+                aria-label="Write a reply"
+                maxLength={2000}
+              />
+              <Button type="submit" size="sm" disabled={busy || draft.trim().length === 0}>
+                Reply
+              </Button>
+            </form>
+          )}
+        </div>
+      </div>
+      {(c.replies ?? []).map((r) => renderComment(r, true))}
+    </div>
+  )
+
+  if (comments.isPending) return <div className="mt-3"><LoadingSkeleton lines={2} /></div>
+  if (comments.isError) {
+    return (
+      <p className="mt-3 text-sm text-danger">
+        Could not load comments.{' '}
+        <button type="button" className="font-semibold text-royal hover:underline" onClick={() => comments.refetch()}>
+          Try again
+        </button>
+      </p>
+    )
+  }
+
+  return (
+    <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
+      {comments.data.data.length === 0 ? (
+        <p className="text-sm text-muted">No comments yet — be the first to reply.</p>
+      ) : (
+        comments.data.data.map((c) => renderComment(c, false))
+      )}
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (topDraft.trim()) submit(topDraft.trim(), null)
+        }}
+      >
+        <Input
+          value={topDraft}
+          onChange={(e) => setTopDraft(e.target.value)}
+          placeholder={user ? 'Write a comment…' : 'Log in to comment'}
+          aria-label="Write a comment"
+          maxLength={2000}
+          onFocus={() => {
+            if (!user) onLoginNeeded()
+          }}
+        />
+        <Button type="submit" size="sm" disabled={busy || topDraft.trim().length === 0}>
+          Comment
+        </Button>
+      </form>
+      {error && (
+        <p className="text-sm text-danger" role="alert">{error}</p>
+      )}
+
+      <Dialog open={reportCommentId !== null} onClose={() => setReportCommentId(null)} title="Report this comment">
+        <form onSubmit={submitCommentReport} className="space-y-3">
+          <p className="text-sm text-muted">Reports go to the College360 moderators. Please say briefly what is wrong with this comment.</p>
+          <div>
+            <label htmlFor="comment-report-reason" className="label">Reason</label>
+            <Textarea
+              id="comment-report-reason"
+              value={reportReason}
+              onChange={(e) => setReportReason(e.target.value)}
+              placeholder="e.g. Spam, abusive language, false information…"
+              maxLength={1000}
+              required
+            />
+          </div>
+          <Button type="submit" disabled={reportReason.trim().length === 0}>Send report</Button>
+        </form>
+      </Dialog>
+    </div>
+  )
+}
+
+function PostCard({ post, onLoginNeeded }: { post: CommunityPost; onLoginNeeded: () => void }) {
+  const { user, getToken } = useAuth()
+  const queryClient = useQueryClient()
+  const [showComments, setShowComments] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
+  const [reportReason, setReportReason] = useState('')
+  const [reportDone, setReportDone] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [liked, setLiked] = useState(post.liked_by_me ?? false)
+  const [likeCount, setLikeCount] = useState(post.like_count)
+  const [bookmarked, setBookmarked] = useState(post.bookmarked_by_me ?? false)
+
+  const requireLogin = async (): Promise<string | null> => {
+    if (!user) {
+      onLoginNeeded()
+      return null
+    }
+    const token = await getToken()
+    if (!token) {
+      onLoginNeeded()
+      return null
+    }
+    return token
+  }
+
+  const toggleLike = async () => {
+    const token = await requireLogin()
+    if (!token) return
+    setBusy(true)
+    setError(null)
+    try {
+      const res = liked ? await api.unlikePost(token, post.id) : await api.likePost(token, post.id)
+      setLiked(!liked)
+      setLikeCount(res.like_count)
+    } catch (e) {
+      // 409 (already liked) or 404 (like already removed) — just refresh.
+      if (e instanceof ApiClientError && (e.status === 409 || e.status === 404)) {
+        await queryClient.invalidateQueries({ queryKey: ['posts'] })
+      } else {
+        setError(e instanceof ApiClientError ? e.message : 'That did not work. Please try again.')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const toggleBookmark = async () => {
+    const token = await requireLogin()
+    if (!token) return
+    setBusy(true)
+    setError(null)
+    try {
+      const res = bookmarked ? await api.unbookmarkPost(token, post.id) : await api.bookmarkPost(token, post.id)
+      setBookmarked(res.bookmarked)
+    } catch (e) {
+      if (e instanceof ApiClientError && (e.status === 409 || e.status === 404)) {
+        await queryClient.invalidateQueries({ queryKey: ['posts'] })
+      } else {
+        setError(e instanceof ApiClientError ? e.message : 'That did not work. Please try again.')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const deletePost = async () => {
+    const token = await requireLogin()
+    if (!token) return
+    setDeleteOpen(false)
+    setBusy(true)
+    try {
+      await api.deletePost(token, post.id)
+      await queryClient.invalidateQueries({ queryKey: ['posts'] })
+    } catch (e) {
+      setError(e instanceof ApiClientError ? e.message : 'Post could not be deleted. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const submitReport = async (e: FormEvent) => {
+    e.preventDefault()
+    const token = await requireLogin()
+    if (!token) return
+    setBusy(true)
+    try {
+      await api.reportPost(token, post.id, reportReason.trim())
+      setReportDone(true)
+      setReportOpen(false)
+      setReportReason('')
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Report could not be sent. Please try again.')
+      setReportOpen(false)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const isOwn = user?.id === post.author_id
+
+  return (
+    <article className="card p-5">
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-navy text-sm font-bold text-white" aria-hidden>
+          {profileDisplayName(post.author).trim().charAt(0).toUpperCase() || '?'}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm">
+            <Link to={`/network/${post.author.user_id}`} className="font-semibold text-ink hover:underline">
+              {profileDisplayName(post.author)}
+            </Link>
+            <span className="ml-2 text-xs text-muted">{timeAgo(post.created_at)}</span>
+          </p>
+          {post.author.college_name && <p className="text-xs text-muted">{post.author.college_name}</p>}
+        </div>
+        {post.course_tag && <Badge tone="violet">{post.course_tag}</Badge>}
+      </div>
+
+      <p className="mt-3 whitespace-pre-wrap break-words leading-relaxed text-ink">{post.body}</p>
+
+      <div className="mt-4 flex flex-wrap items-center gap-1 border-t border-slate-100 pt-3">
+        <Button variant="ghost" size="sm" disabled={busy} onClick={toggleLike} aria-pressed={liked} aria-label={liked ? 'Unlike this post' : 'Like this post'}>
+          <Heart className={`h-4 w-4 ${liked ? 'fill-red-500 text-red-500' : ''}`} aria-hidden />
+          {likeCount} {likeCount === 1 ? 'like' : 'likes'}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setShowComments((v) => !v)}
+          aria-expanded={showComments}
+        >
+          <MessageSquare className="h-4 w-4" aria-hidden />
+          {post.comment_count} {post.comment_count === 1 ? 'comment' : 'comments'}
+        </Button>
+        <Button variant="ghost" size="sm" disabled={busy} onClick={toggleBookmark} aria-pressed={bookmarked} aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark this post'}>
+          {bookmarked ? <BookmarkCheck className="h-4 w-4 text-royal" aria-hidden /> : <Bookmark className="h-4 w-4" aria-hidden />}
+          {bookmarked ? 'Saved' : 'Save'}
+        </Button>
+        <span className="ml-auto flex gap-1">
+          {reportDone ? (
+            <span className="px-2 py-1 text-xs font-semibold text-green-700">Reported — thanks</span>
+          ) : (
+            <Button variant="ghost" size="sm" onClick={() => setReportOpen(true)}>
+              <Flag className="h-4 w-4" aria-hidden /> Report
+            </Button>
+          )}
+          {isOwn && (
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setDeleteOpen(true)} aria-label="Delete this post">
+              <Trash2 className="h-4 w-4 text-danger" aria-hidden /> Delete
+            </Button>
+          )}
+        </span>
+      </div>
+      {error && (
+        <p className="mt-2 text-sm text-danger" role="alert">{error}</p>
+      )}
+
+      {showComments && <CommentThread post={post} onLoginNeeded={onLoginNeeded} />}
+
+      <Dialog open={reportOpen} onClose={() => setReportOpen(false)} title="Report this post">
+        <form onSubmit={submitReport} className="space-y-3">
+          <p className="text-sm text-muted">Reports go to the College360 moderators. Please say briefly what is wrong with this post.</p>
+          <div>
+            <label htmlFor={`report-reason-${post.id}`} className="label">Reason</label>
+            <Textarea
+              id={`report-reason-${post.id}`}
+              value={reportReason}
+              onChange={(e) => setReportReason(e.target.value)}
+              placeholder="e.g. Spam, abusive language, false information…"
+              maxLength={1000}
+              required
+            />
+          </div>
+          <Button type="submit" disabled={busy || reportReason.trim().length === 0}>
+            {busy ? 'Sending…' : 'Send report'}
+          </Button>
+        </form>
+      </Dialog>
+
+      <Dialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title="Delete this post?">
+        <p className="text-sm text-muted">This cannot be undone. Comments on this post will be deleted too.</p>
+        <div className="mt-4 flex gap-2">
+          <Button variant="danger" disabled={busy} onClick={deletePost}>
+            {busy ? 'Deleting…' : 'Delete post'}
+          </Button>
+          <Button variant="outline" onClick={() => setDeleteOpen(false)}>Cancel</Button>
+        </div>
+      </Dialog>
+    </article>
+  )
+}
+
+export function CommunityPage() {
+  const { user, getToken } = useAuth()
+  const queryClient = useQueryClient()
+  const [collegeId, setCollegeId] = useState('')
+  const [courseTag, setCourseTag] = useState('')
+  const [sort, setSort] = useState<'latest' | 'trending'>('latest')
+  const [page, setPage] = useState(1)
+  const [body, setBody] = useState('')
+  const [postCollegeId, setPostCollegeId] = useState('')
+  const [postCourseTag, setPostCourseTag] = useState('')
+  const [posting, setPosting] = useState(false)
+  const [postError, setPostError] = useState<string | null>(null)
+  const [loginPrompt, setLoginPrompt] = useState(false)
+
+  const filters = { college_id: collegeId || undefined, course_tag: courseTag.trim() || undefined, sort, page, limit: PAGE_SIZE }
+
+  const posts = useQuery({
+    queryKey: ['posts', filters],
+    queryFn: async () => {
+      const token = await getToken()
+      return api.listPosts(filters, token)
+    },
+  })
+
+  const colleges = useQuery({
+    queryKey: ['colleges', 'all-for-filter'],
+    queryFn: () => api.listColleges({ limit: 100 }),
+    staleTime: 5 * 60_000,
+  })
+
+  const submitPost = async (e: FormEvent) => {
+    e.preventDefault()
+    const text = body.trim()
+    if (!text) return
+    const token = await getToken()
+    if (!token) {
+      setLoginPrompt(true)
+      return
+    }
+    setPosting(true)
+    setPostError(null)
+    try {
+      await api.createPost(token, {
+        body: text,
+        college_id: postCollegeId || null,
+        course_tag: postCourseTag.trim() || null,
+      })
+      setBody('')
+      setPostCollegeId('')
+      setPostCourseTag('')
+      setPage(1)
+      await queryClient.invalidateQueries({ queryKey: ['posts'] })
+    } catch (err) {
+      setPostError(err instanceof ApiClientError ? err.message : 'Post could not be published. Please try again.')
+    } finally {
+      setPosting(false)
+    }
+  }
+
+  return (
+    <div className="container-x py-8">
+      <h1 className="text-3xl font-extrabold text-ink">Community</h1>
+      <p className="mt-1 text-muted">Questions, notes and discussions from students across colleges.</p>
+
+      {/* Composer — auth-gated */}
+      <div className="card mt-6 p-5">
+        {user ? (
+          <form onSubmit={submitPost} className="space-y-3">
+            <label htmlFor="new-post" className="label">Share something with the community</label>
+            <Textarea
+              id="new-post"
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="Ask a question, share a note, start a discussion…"
+              maxLength={5000}
+              rows={3}
+            />
+            <div className="flex flex-wrap gap-3">
+              <Select
+                value={postCollegeId}
+                onChange={(e) => setPostCollegeId(e.target.value)}
+                aria-label="College for this post (optional)"
+                className="sm:w-64"
+              >
+                <option value="">No college selected</option>
+                {(colleges.data?.data ?? []).map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </Select>
+              <Input
+                value={postCourseTag}
+                onChange={(e) => setPostCourseTag(e.target.value)}
+                placeholder="Course tag (optional, e.g. B.Tech)"
+                aria-label="Course tag (optional)"
+                maxLength={100}
+                className="sm:w-56"
+              />
+              <Button type="submit" disabled={posting || body.trim().length === 0} className="ml-auto">
+                {posting ? 'Posting…' : 'Post'}
+              </Button>
+            </div>
+            <p className="text-right text-xs text-muted">{body.length}/5000</p>
+            {postError && (
+              <p className="text-sm text-danger" role="alert">{postError}</p>
+            )}
+          </form>
+        ) : (
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted">Log in to post, like, comment and save posts in the community.</p>
+            <div className="flex gap-2">
+              <Link to="/login"><Button>Log in</Button></Link>
+              <Link to="/register"><Button variant="outline">Create account</Button></Link>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Filters */}
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <Select
+          value={collegeId}
+          onChange={(e) => {
+            setCollegeId(e.target.value)
+            setPage(1)
+          }}
+          aria-label="Filter by college"
+          className="sm:w-64"
+        >
+          <option value="">All colleges</option>
+          {(colleges.data?.data ?? []).map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+        </Select>
+        <Input
+          value={courseTag}
+          onChange={(e) => setCourseTag(e.target.value)}
+          placeholder="Course tag (e.g. B.Tech)"
+          aria-label="Filter by course tag"
+          className="sm:w-56"
+        />
+        <div className="ml-auto flex items-center gap-2">
+          <label htmlFor="community-sort" className="text-sm font-medium text-ink">Sort by</label>
+          <Select
+            id="community-sort"
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value as 'latest' | 'trending')
+              setPage(1)
+            }}
+            className="w-36"
+          >
+            <option value="latest">Latest</option>
+            <option value="trending">Trending</option>
+          </Select>
+        </div>
+      </div>
+
+      <p className="mt-4 text-sm text-muted" aria-live="polite">
+        {posts.data ? `${posts.data.total} post${posts.data.total === 1 ? '' : 's'}` : ''}
+      </p>
+
+      <div className="mt-3 space-y-4">
+        {posts.isPending ? (
+          <LoadingSkeleton lines={5} />
+        ) : posts.isError ? (
+          <ErrorState error={posts.error} onRetry={() => posts.refetch()} title="Could not load posts" />
+        ) : posts.data.data.length === 0 ? (
+          <EmptyState
+            title="No posts yet"
+            description="Nobody has posted here yet. Be the first to start a discussion."
+            icon={<MessagesSquare className="h-6 w-6" aria-hidden />}
+          />
+        ) : (
+          <>
+            {posts.data.data.map((p) => (
+              <PostCard key={p.id} post={p} onLoginNeeded={() => setLoginPrompt(true)} />
+            ))}
+            <Pagination page={page} totalPages={posts.data.totalPages} onPage={setPage} />
+          </>
+        )}
+      </div>
+
+      <Dialog open={loginPrompt} onClose={() => setLoginPrompt(false)} title="Log in to join the community">
+        <p className="text-sm text-muted">Posting, liking, commenting and saving need a free account.</p>
+        <div className="mt-4 flex gap-2">
+          <Link to="/login" className="flex-1"><Button className="w-full">Log in</Button></Link>
+          <Link to="/register" className="flex-1"><Button variant="outline" className="w-full">Create account</Button></Link>
+        </div>
+      </Dialog>
+    </div>
+  )
+}

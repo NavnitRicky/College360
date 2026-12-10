@@ -6,7 +6,7 @@
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { getSupabase } from '../lib/supabase';
-import { mapCollegeCourse, mapCourseFee } from '../lib/mappers';
+import { computeReviewAverages, mapCollegeCourse, mapCourseFee } from '../lib/mappers';
 import {
   dbErrorStatus,
   paginatedResponse,
@@ -225,6 +225,27 @@ collegesRouter.get('/:slug', async (req: Request, res: Response) => {
     for (const r of [coursesRes, feesRes, placementsRes, recruitersRes, reviewsRes]) {
       if (r.error) throw r.error;
     }
+    // Phase 2: each review carries helpful_count, and the detail response
+    // carries `averages` computed from real review rows only (null when
+    // there are no reviews). Category ratings / verified_enrolment are
+    // columns on the reviews rows themselves.
+    const reviewRows = (reviewsRes.data ?? []) as Record<string, unknown>[];
+    const helpfulByReview = new Map<string, number>();
+    if (reviewRows.length > 0) {
+      const { data: votes, error: votesError } = await sb
+        .from('review_helpful_votes')
+        .select('review_id')
+        .in(
+          'review_id',
+          reviewRows.map((r) => r.id as string),
+        );
+      if (votesError) throw votesError;
+      for (const v of (votes ?? []) as Record<string, unknown>[]) {
+        const key = v.review_id as string;
+        helpfulByReview.set(key, (helpfulByReview.get(key) ?? 0) + 1);
+      }
+    }
+    const reviews = reviewRows.map((r) => ({ ...r, helpful_count: helpfulByReview.get(r.id as string) ?? 0 }));
     res.json({
       ...college,
       // Flatten embedded relations so the frontend's CollegeCourse /
@@ -233,7 +254,8 @@ collegesRouter.get('/:slug', async (req: Request, res: Response) => {
       fees: (feesRes.data ?? []).map((r) => mapCourseFee(r as Record<string, unknown>)),
       placements: placementsRes.data ?? [],
       recruiters: recruitersRes.data ?? [],
-      reviews: reviewsRes.data ?? [],
+      reviews,
+      averages: computeReviewAverages(reviewRows),
     });
   } catch (err) {
     const e = err as { code?: string; message?: string };

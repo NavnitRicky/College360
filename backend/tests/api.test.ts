@@ -86,6 +86,51 @@ test('GET /api/comparisons without token returns 401', async () => {
   assert.equal(res.status, 401);
 });
 
+// Phase 2 — networking routes (no Supabase env here, so protected routes
+// 401 before the 503 and public routes 503 / 400 on bad query params).
+test('Phase 2 protected routes return 401 without a token', async () => {
+  const checks: Array<[string, RequestInit?]> = [
+    ['/api/profile/me', { method: 'GET' }],
+    ['/api/verification/me', { method: 'GET' }],
+    ['/api/connections', { method: 'GET' }],
+    ['/api/conversations', { method: 'GET' }],
+    ['/api/connections', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ addressee_id: '11111111-1111-4111-8111-111111111111' }) }],
+    ['/api/conversations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: '11111111-1111-4111-8111-111111111111' }) }],
+    ['/api/posts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: 'hi' }) }],
+    ['/api/verification', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) }],
+    ['/api/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target_type: 'post', target_id: '11111111-1111-4111-8111-111111111111', reason: 'spam' }) }],
+    ['/api/colleges/test-college/reviews', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rating: 5 }) }],
+  ];
+  for (const [path, init] of checks) {
+    const res = await fetch(`${baseUrl}${path}`, init);
+    assert.equal(res.status, 401, `${path} should be 401`);
+  }
+});
+
+test('GET /api/students without Supabase env returns 503', async () => {
+  const res = await fetch(`${baseUrl}/api/students`);
+  assert.equal(res.status, 503);
+});
+
+test('GET /api/posts without Supabase env returns 503', async () => {
+  const res = await fetch(`${baseUrl}/api/posts`);
+  assert.equal(res.status, 503);
+});
+
+test('Phase 2 public routes reject invalid query params with 400', async () => {
+  const paths = [
+    '/api/students?year=99',
+    '/api/students?college_id=nope',
+    '/api/posts?sort=bogus',
+    '/api/colleges/x/reviews?page=0',
+    '/api/colleges/x/reviews?limit=101',
+  ];
+  for (const path of paths) {
+    const res = await fetch(`${baseUrl}${path}`);
+    assert.equal(res.status, 400, path);
+  }
+});
+
 test('unknown route returns 404 { error }', async () => {
   const res = await fetch(`${baseUrl}/api/nope`);
   assert.equal(res.status, 404);

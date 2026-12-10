@@ -8,6 +8,8 @@ const NAV_LINKS = [
   { to: '/explore', label: 'Explore Colleges' },
   { to: '/courses', label: 'Courses' },
   { to: '/compare', label: 'Compare' },
+  { to: '/network', label: 'Network' },
+  { to: '/community', label: 'Community' },
   { to: '/exams', label: 'Exams' },
   { to: '/scholarships', label: 'Scholarships' },
   { to: '/about', label: 'About' },
@@ -21,7 +23,7 @@ export function Header() {
   const navigate = useNavigate()
 
   const linkCls = ({ isActive }: { isActive: boolean }) =>
-    `rounded-lg px-3 py-2 text-sm font-medium transition ${
+    `whitespace-nowrap rounded-lg px-2 py-2 text-sm font-medium transition ${
       isActive ? 'bg-navy-50 text-navy' : 'text-ink hover:bg-slate-100'
     }`
 
@@ -37,7 +39,7 @@ export function Header() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary">
+        <nav className="hidden items-center gap-1 xl:flex" aria-label="Primary">
           {NAV_LINKS.map((l) => (
             <NavLink key={l.to} to={l.to} className={linkCls}>
               {l.label}
@@ -91,7 +93,7 @@ export function Header() {
           <Button
             variant="ghost"
             size="sm"
-            className="lg:hidden"
+            className="xl:hidden"
             onClick={() => setMenuOpen((v) => !v)}
             aria-expanded={menuOpen}
             aria-label={menuOpen ? 'Close menu' : 'Open menu'}
@@ -102,7 +104,7 @@ export function Header() {
       </div>
 
       {menuOpen && (
-        <nav className="border-t border-slate-200 bg-white px-4 py-3 lg:hidden" aria-label="Mobile">
+        <nav className="border-t border-slate-200 bg-white px-4 py-3 xl:hidden" aria-label="Mobile">
           <div className="flex flex-col gap-1">
             {NAV_LINKS.map((l) => (
               <NavLink
