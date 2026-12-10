@@ -164,7 +164,7 @@ export function StudentProfilePage() {
                 </div>
                 <div>
                   <dt className="text-muted">Current role</dt>
-                  <dd className="font-semibold text-ink">{alumni.current_role ?? 'Not listed'}</dd>
+                  <dd className="font-semibold text-ink">{alumni.current_position ?? 'Not listed'}</dd>
                 </div>
                 <div>
                   <dt className="text-muted">Company</dt>

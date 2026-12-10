@@ -148,7 +148,7 @@ All tables: `id uuid PRIMARY KEY DEFAULT gen_random_uuid()`,
   DEFAULT true, verified boolean NOT NULL DEFAULT false, created_at, updated_at.
   Indexes on college_id and (course, branch).
 - `alumni_profiles` — user_id uuid NOT NULL UNIQUE, college_id FK colleges,
-  graduation_year int, current_role text, company text, bio text,
+  graduation_year int, current_position text, company text, bio text,
   verified boolean NOT NULL DEFAULT false, created_at, updated_at. No is_public
   column — all alumni rows are publicly readable.
 - `student_connections` — requester_id uuid NOT NULL, addressee_id uuid NOT NULL,

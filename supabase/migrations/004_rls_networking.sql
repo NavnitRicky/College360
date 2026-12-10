@@ -3,6 +3,9 @@
 -- ============================================================================
 -- Run AFTER 003_networking.sql in the Supabase SQL Editor.
 --
+-- RE-RUNNABLE: every CREATE POLICY is preceded by DROP POLICY IF EXISTS,
+-- so this file can be run again safely after a partial failure.
+--
 -- Policy model (per CONTRACT.md, "Phase 2 — Networking"):
 --   * student_profiles: public SELECT only where is_public = true;
 --     INSERT / UPDATE / DELETE by the owner only.
@@ -84,48 +87,59 @@ GRANT EXECUTE ON FUNCTION public.is_conversation_participant(uuid) TO authentica
 -- ---------------------------------------------------------------------------
 -- student_profiles — public read of public profiles; owner writes
 -- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Public read access to public profiles" ON public.student_profiles;
 CREATE POLICY "Public read access to public profiles" ON public.student_profiles
   FOR SELECT TO anon, authenticated USING (is_public = true);
 
+DROP POLICY IF EXISTS "Users can create their own student profile" ON public.student_profiles;
 CREATE POLICY "Users can create their own student profile" ON public.student_profiles
   FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can update their own student profile" ON public.student_profiles;
 CREATE POLICY "Users can update their own student profile" ON public.student_profiles
   FOR UPDATE TO authenticated
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can delete their own student profile" ON public.student_profiles;
 CREATE POLICY "Users can delete their own student profile" ON public.student_profiles
   FOR DELETE TO authenticated USING (auth.uid() = user_id);
 
 -- ---------------------------------------------------------------------------
 -- alumni_profiles — public read (all rows); owner writes
 -- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Public read access" ON public.alumni_profiles;
 CREATE POLICY "Public read access" ON public.alumni_profiles
   FOR SELECT TO anon, authenticated USING (true);
 
+DROP POLICY IF EXISTS "Users can create their own alumni profile" ON public.alumni_profiles;
 CREATE POLICY "Users can create their own alumni profile" ON public.alumni_profiles
   FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can update their own alumni profile" ON public.alumni_profiles;
 CREATE POLICY "Users can update their own alumni profile" ON public.alumni_profiles
   FOR UPDATE TO authenticated
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can delete their own alumni profile" ON public.alumni_profiles;
 CREATE POLICY "Users can delete their own alumni profile" ON public.alumni_profiles
   FOR DELETE TO authenticated USING (auth.uid() = user_id);
 
 -- ---------------------------------------------------------------------------
 -- student_connections — participants only; NO DELETE (block instead)
 -- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Participants can view their connections" ON public.student_connections;
 CREATE POLICY "Participants can view their connections" ON public.student_connections
   FOR SELECT TO authenticated
   USING (auth.uid() = requester_id OR auth.uid() = addressee_id);
 
+DROP POLICY IF EXISTS "Participants can create connections" ON public.student_connections;
 CREATE POLICY "Participants can create connections" ON public.student_connections
   FOR INSERT TO authenticated
   WITH CHECK (auth.uid() = requester_id OR auth.uid() = addressee_id);
 
+DROP POLICY IF EXISTS "Participants can update their connections" ON public.student_connections;
 CREATE POLICY "Participants can update their connections" ON public.student_connections
   FOR UPDATE TO authenticated
   USING (auth.uid() = requester_id OR auth.uid() = addressee_id)
@@ -137,6 +151,7 @@ CREATE POLICY "Participants can update their connections" ON public.student_conn
 -- ---------------------------------------------------------------------------
 -- conversations — participants only (SELECT); created by backend only
 -- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Participants can view conversations" ON public.conversations;
 CREATE POLICY "Participants can view conversations" ON public.conversations
   FOR SELECT TO authenticated USING (
     EXISTS (
@@ -152,6 +167,7 @@ CREATE POLICY "Participants can view conversations" ON public.conversations
 -- ---------------------------------------------------------------------------
 -- conversation_participants — participants only (SELECT); backend only
 -- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Participants can view conversation participants" ON public.conversation_participants;
 CREATE POLICY "Participants can view conversation participants" ON public.conversation_participants
   FOR SELECT TO authenticated
   USING (public.is_conversation_participant(conversation_participants.conversation_id));
@@ -162,6 +178,7 @@ CREATE POLICY "Participants can view conversation participants" ON public.conver
 -- ---------------------------------------------------------------------------
 -- messages — participants only (SELECT / INSERT); immutable
 -- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Participants can view messages" ON public.messages;
 CREATE POLICY "Participants can view messages" ON public.messages
   FOR SELECT TO authenticated USING (
     EXISTS (
@@ -171,6 +188,7 @@ CREATE POLICY "Participants can view messages" ON public.messages
     )
   );
 
+DROP POLICY IF EXISTS "Participants can send messages" ON public.messages;
 CREATE POLICY "Participants can send messages" ON public.messages
   FOR INSERT TO authenticated WITH CHECK (
     EXISTS (
@@ -186,79 +204,98 @@ CREATE POLICY "Participants can send messages" ON public.messages
 -- ---------------------------------------------------------------------------
 -- community_posts — public read; author writes
 -- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Public read access" ON public.community_posts;
 CREATE POLICY "Public read access" ON public.community_posts
   FOR SELECT TO anon, authenticated USING (true);
 
+DROP POLICY IF EXISTS "Authors can create their own posts" ON public.community_posts;
 CREATE POLICY "Authors can create their own posts" ON public.community_posts
   FOR INSERT TO authenticated WITH CHECK (auth.uid() = author_id);
 
+DROP POLICY IF EXISTS "Authors can update their own posts" ON public.community_posts;
 CREATE POLICY "Authors can update their own posts" ON public.community_posts
   FOR UPDATE TO authenticated
   USING (auth.uid() = author_id)
   WITH CHECK (auth.uid() = author_id);
 
+DROP POLICY IF EXISTS "Authors can delete their own posts" ON public.community_posts;
 CREATE POLICY "Authors can delete their own posts" ON public.community_posts
   FOR DELETE TO authenticated USING (auth.uid() = author_id);
 
 -- ---------------------------------------------------------------------------
 -- comments — public read; author writes
 -- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Public read access" ON public.comments;
 CREATE POLICY "Public read access" ON public.comments
   FOR SELECT TO anon, authenticated USING (true);
 
+DROP POLICY IF EXISTS "Authors can create their own comments" ON public.comments;
 CREATE POLICY "Authors can create their own comments" ON public.comments
   FOR INSERT TO authenticated WITH CHECK (auth.uid() = author_id);
 
+DROP POLICY IF EXISTS "Authors can update their own comments" ON public.comments;
 CREATE POLICY "Authors can update their own comments" ON public.comments
   FOR UPDATE TO authenticated
   USING (auth.uid() = author_id)
   WITH CHECK (auth.uid() = author_id);
 
+DROP POLICY IF EXISTS "Authors can delete their own comments" ON public.comments;
 CREATE POLICY "Authors can delete their own comments" ON public.comments
   FOR DELETE TO authenticated USING (auth.uid() = author_id);
 
 -- ---------------------------------------------------------------------------
 -- likes — owner only
 -- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Users can view their own likes" ON public.likes;
 CREATE POLICY "Users can view their own likes" ON public.likes
   FOR SELECT TO authenticated USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can like posts" ON public.likes;
 CREATE POLICY "Users can like posts" ON public.likes
   FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can remove their own likes" ON public.likes;
 CREATE POLICY "Users can remove their own likes" ON public.likes
   FOR DELETE TO authenticated USING (auth.uid() = user_id);
 
 -- ---------------------------------------------------------------------------
 -- post_bookmarks — owner only
 -- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Users can view their own post bookmarks" ON public.post_bookmarks;
 CREATE POLICY "Users can view their own post bookmarks" ON public.post_bookmarks
   FOR SELECT TO authenticated USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can bookmark posts" ON public.post_bookmarks;
 CREATE POLICY "Users can bookmark posts" ON public.post_bookmarks
   FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can remove their own post bookmarks" ON public.post_bookmarks;
 CREATE POLICY "Users can remove their own post bookmarks" ON public.post_bookmarks
   FOR DELETE TO authenticated USING (auth.uid() = user_id);
 
 -- ---------------------------------------------------------------------------
 -- review_helpful_votes — owner only
 -- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Users can view their own helpful votes" ON public.review_helpful_votes;
 CREATE POLICY "Users can view their own helpful votes" ON public.review_helpful_votes
   FOR SELECT TO authenticated USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can vote reviews helpful" ON public.review_helpful_votes;
 CREATE POLICY "Users can vote reviews helpful" ON public.review_helpful_votes
   FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can remove their own helpful votes" ON public.review_helpful_votes;
 CREATE POLICY "Users can remove their own helpful votes" ON public.review_helpful_votes
   FOR DELETE TO authenticated USING (auth.uid() = user_id);
 
 -- ---------------------------------------------------------------------------
 -- review_reports — insert + own rows only; moderation via backend
 -- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Users can view their own review reports" ON public.review_reports;
 CREATE POLICY "Users can view their own review reports" ON public.review_reports
   FOR SELECT TO authenticated USING (auth.uid() = reporter_id);
 
+DROP POLICY IF EXISTS "Users can report reviews" ON public.review_reports;
 CREATE POLICY "Users can report reviews" ON public.review_reports
   FOR INSERT TO authenticated WITH CHECK (auth.uid() = reporter_id);
 
@@ -269,9 +306,11 @@ CREATE POLICY "Users can report reviews" ON public.review_reports
 -- ---------------------------------------------------------------------------
 -- reports — insert + own rows only; moderation via backend
 -- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Users can view their own reports" ON public.reports;
 CREATE POLICY "Users can view their own reports" ON public.reports
   FOR SELECT TO authenticated USING (auth.uid() = reporter_id);
 
+DROP POLICY IF EXISTS "Users can create reports" ON public.reports;
 CREATE POLICY "Users can create reports" ON public.reports
   FOR INSERT TO authenticated WITH CHECK (auth.uid() = reporter_id);
 
@@ -282,9 +321,11 @@ CREATE POLICY "Users can create reports" ON public.reports
 -- ---------------------------------------------------------------------------
 -- student_verifications — insert + own rows only; review via backend
 -- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Users can view their own verification requests" ON public.student_verifications;
 CREATE POLICY "Users can view their own verification requests" ON public.student_verifications
   FOR SELECT TO authenticated USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can request verification" ON public.student_verifications;
 CREATE POLICY "Users can request verification" ON public.student_verifications
   FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
 
@@ -297,14 +338,17 @@ CREATE POLICY "Users can request verification" ON public.student_verifications
 -- reviews (existing table) — ADD author write policies.
 -- Public SELECT already exists from 002_rls.sql — do NOT recreate it.
 -- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Authenticated users can write reviews" ON public.reviews;
 CREATE POLICY "Authenticated users can write reviews" ON public.reviews
   FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Authors can update their own reviews" ON public.reviews;
 CREATE POLICY "Authors can update their own reviews" ON public.reviews
   FOR UPDATE TO authenticated
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Authors can delete their own reviews" ON public.reviews;
 CREATE POLICY "Authors can delete their own reviews" ON public.reviews
   FOR DELETE TO authenticated USING (auth.uid() = user_id);
 

@@ -120,7 +120,7 @@ function emptyPublicProfile(userId: string): Row {
     achievements: null,
     avatar_url: null,
     verified: false,
-    current_role: null,
+    current_position: null,
     company: null,
   };
 }
@@ -158,7 +158,7 @@ export function mapAlumniProfile(row: Row | null | undefined, collegeName?: stri
     graduation_year: asNumber(row.graduation_year),
     bio: asString(row.bio),
     verified: row.verified === true,
-    current_role: asString(row.current_role),
+    current_position: asString(row.current_position),
     company: asString(row.company),
   };
 }

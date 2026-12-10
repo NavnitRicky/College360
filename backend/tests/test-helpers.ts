@@ -49,7 +49,7 @@ export function seedBase(fake: FakeSupabase): void {
     },
   ]);
   fake.seed('alumni_profiles', [
-    { user_id: USER_C, college_id: COLLEGE_ID, graduation_year: 2024, current_role: 'Engineer', company: 'Acme', bio: 'Alumnus', verified: true },
+    { user_id: USER_C, college_id: COLLEGE_ID, graduation_year: 2024, current_position: 'Engineer', company: 'Acme', bio: 'Alumnus', verified: true },
   ]);
 }
 

@@ -190,7 +190,7 @@ export interface ApiError {
  * The single public profile shape every Phase 2 endpoint returns
  * (backend lib/mappers.ts: mapPublicProfile / mapAlumniProfile).
  * Alumni rows have no full_name / course / branch / avatar, so those are
- * null for alumni; current_role / company are null for students.
+ * null for alumni; current_position / company are null for students.
  */
 export interface PublicProfile {
   user_id: string
@@ -207,7 +207,7 @@ export interface PublicProfile {
   achievements: string | null
   avatar_url: string | null
   verified: boolean
-  current_role: string | null
+  current_position: string | null
   company: string | null
 }
 

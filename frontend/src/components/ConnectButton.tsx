@@ -202,7 +202,7 @@ export function profileSummary(p: {
   branch: string | null
   academic_year: number | null
   graduation_year: number | null
-  current_role: string | null
+  current_position: string | null
   company: string | null
 }): string {
   const parts: string[] = []
@@ -211,7 +211,7 @@ export function profileSummary(p: {
   if (course) parts.push(course)
   if (p.academic_year) parts.push(`Year ${p.academic_year}`)
   if (p.graduation_year) parts.push(`Class of ${p.graduation_year}`)
-  const role = [p.current_role, p.company].filter(Boolean).join(' at ')
+  const role = [p.current_position, p.company].filter(Boolean).join(' at ')
   if (role) parts.push(role)
   return parts.join(' · ')
 }

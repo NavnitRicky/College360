@@ -122,7 +122,7 @@ test('mapAlumniProfile maps alumni rows into the same public shape', () => {
       user_id: 'u2',
       college_id: 'c1',
       graduation_year: 2024,
-      current_role: 'Engineer',
+      current_position: 'Engineer',
       company: 'Acme',
       bio: 'Alumnus',
       verified: true,
@@ -130,7 +130,7 @@ test('mapAlumniProfile maps alumni rows into the same public shape', () => {
     'Test College',
   );
   assert.equal(out?.full_name, null);
-  assert.equal(out?.current_role, 'Engineer');
+  assert.equal(out?.current_position, 'Engineer');
   assert.equal(out?.company, 'Acme');
   assert.equal(out?.graduation_year, 2024);
   assert.equal(mapAlumniProfile(null), null);

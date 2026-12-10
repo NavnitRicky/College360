@@ -46,7 +46,7 @@ test.after(async () => {
 const PUBLIC_KEYS = new Set([
   'user_id', 'full_name', 'college_id', 'college_name', 'course', 'branch',
   'academic_year', 'graduation_year', 'bio', 'skills', 'interests',
-  'achievements', 'avatar_url', 'verified', 'current_role', 'company',
+  'achievements', 'avatar_url', 'verified', 'current_position', 'company',
 ]);
 
 test('protected networking routes return 401 without a token', async () => {
@@ -112,7 +112,7 @@ test('GET /api/students/:userId returns profile + alumni, 404 when neither exist
   r = await call(baseUrl, `/api/students/${USER_C}`);
   assert.equal(r.status, 200);
   assert.equal(r.body.profile, null);
-  assert.equal(r.body.alumni.current_role, 'Engineer');
+  assert.equal(r.body.alumni.current_position, 'Engineer');
   assert.equal(r.body.alumni.company, 'Acme');
 
   r = await call(baseUrl, `/api/students/${UNKNOWN_USER}`);

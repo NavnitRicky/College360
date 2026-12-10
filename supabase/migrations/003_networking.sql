@@ -22,6 +22,11 @@
 --   * college_id references public.colleges (id) ON DELETE SET NULL unless
 --     stated otherwise.
 --
+-- RE-RUNNABLE: every statement is idempotent (IF NOT EXISTS / DROP IF
+-- EXISTS), so this file can be run again safely after a partial failure.
+-- (2026-12-11 fix: column `current_role` renamed to `current_position` —
+-- `current_role` is a reserved word in PostgreSQL and broke the first run.)
+--
 -- NO SEED DATA: no fake reviews, posts, or students are inserted here.
 -- All tables start empty; real rows are created only by real users through
 -- the API / app.
@@ -30,7 +35,7 @@
 -- ============================================================================
 -- student_profiles
 -- ============================================================================
-CREATE TABLE public.student_profiles (
+CREATE TABLE IF NOT EXISTS public.student_profiles (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id         uuid NOT NULL,
   full_name       text NOT NULL,
@@ -54,6 +59,7 @@ CREATE TABLE public.student_profiles (
 COMMENT ON TABLE public.student_profiles IS
   'Public profile of a current student. One row per auth user (user_id is unique). is_public = false hides the profile from public SELECT (see 004_rls_networking.sql); verified is set only after a student_verifications row is approved.';
 
+DROP TRIGGER IF EXISTS trg_student_profiles_set_updated_at ON public.student_profiles;
 CREATE TRIGGER trg_student_profiles_set_updated_at
   BEFORE UPDATE ON public.student_profiles
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -61,12 +67,12 @@ CREATE TRIGGER trg_student_profiles_set_updated_at
 -- ============================================================================
 -- alumni_profiles
 -- ============================================================================
-CREATE TABLE public.alumni_profiles (
+CREATE TABLE IF NOT EXISTS public.alumni_profiles (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id         uuid NOT NULL,
   college_id      uuid REFERENCES public.colleges (id) ON DELETE SET NULL,
   graduation_year int,
-  current_role    text,
+  current_position    text,
   company         text,
   bio             text,
   verified        boolean NOT NULL DEFAULT false,
@@ -78,6 +84,7 @@ CREATE TABLE public.alumni_profiles (
 COMMENT ON TABLE public.alumni_profiles IS
   'Profile of an alumnus/alumna. One row per auth user (user_id is unique). Unlike student_profiles there is no is_public flag — all alumni rows are publicly readable (see 004_rls_networking.sql); verified is set only after a student_verifications row is approved.';
 
+DROP TRIGGER IF EXISTS trg_alumni_profiles_set_updated_at ON public.alumni_profiles;
 CREATE TRIGGER trg_alumni_profiles_set_updated_at
   BEFORE UPDATE ON public.alumni_profiles
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -85,7 +92,7 @@ CREATE TRIGGER trg_alumni_profiles_set_updated_at
 -- ============================================================================
 -- student_connections
 -- ============================================================================
-CREATE TABLE public.student_connections (
+CREATE TABLE IF NOT EXISTS public.student_connections (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   requester_id uuid NOT NULL,
   addressee_id uuid NOT NULL,
@@ -101,9 +108,10 @@ COMMENT ON TABLE public.student_connections IS
 
 -- One row per unordered pair: LEAST/GREATEST normalises direction, so a
 -- second request in the opposite direction conflicts with the first.
-CREATE UNIQUE INDEX student_connections_unique_pair_idx
+CREATE UNIQUE INDEX IF NOT EXISTS student_connections_unique_pair_idx
   ON public.student_connections (LEAST(requester_id, addressee_id), GREATEST(requester_id, addressee_id));
 
+DROP TRIGGER IF EXISTS trg_student_connections_set_updated_at ON public.student_connections;
 CREATE TRIGGER trg_student_connections_set_updated_at
   BEFORE UPDATE ON public.student_connections
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -111,7 +119,7 @@ CREATE TRIGGER trg_student_connections_set_updated_at
 -- ============================================================================
 -- conversations
 -- ============================================================================
-CREATE TABLE public.conversations (
+CREATE TABLE IF NOT EXISTS public.conversations (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
@@ -120,6 +128,7 @@ CREATE TABLE public.conversations (
 COMMENT ON TABLE public.conversations IS
   'A messaging conversation (1:1 or group). Membership lives in conversation_participants; messages live in messages. Conversations are created by the backend (service role) only — there is no public INSERT policy (see 004_rls_networking.sql).';
 
+DROP TRIGGER IF EXISTS trg_conversations_set_updated_at ON public.conversations;
 CREATE TRIGGER trg_conversations_set_updated_at
   BEFORE UPDATE ON public.conversations
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -127,7 +136,7 @@ CREATE TRIGGER trg_conversations_set_updated_at
 -- ============================================================================
 -- conversation_participants
 -- ============================================================================
-CREATE TABLE public.conversation_participants (
+CREATE TABLE IF NOT EXISTS public.conversation_participants (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   conversation_id uuid NOT NULL REFERENCES public.conversations (id) ON DELETE CASCADE,
   user_id         uuid NOT NULL,
@@ -141,7 +150,7 @@ COMMENT ON TABLE public.conversation_participants IS
 -- ============================================================================
 -- messages
 -- ============================================================================
-CREATE TABLE public.messages (
+CREATE TABLE IF NOT EXISTS public.messages (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   conversation_id uuid NOT NULL REFERENCES public.conversations (id) ON DELETE CASCADE,
   sender_id       uuid NOT NULL,
@@ -156,7 +165,7 @@ COMMENT ON TABLE public.messages IS
 -- ============================================================================
 -- community_posts
 -- ============================================================================
-CREATE TABLE public.community_posts (
+CREATE TABLE IF NOT EXISTS public.community_posts (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   author_id   uuid NOT NULL,
   college_id  uuid REFERENCES public.colleges (id) ON DELETE SET NULL,
@@ -170,6 +179,7 @@ CREATE TABLE public.community_posts (
 COMMENT ON TABLE public.community_posts IS
   'Community feed posts. college_id / course_tag scope a post to a college or a course; media_url is an optional single media attachment (Supabase Storage URL). Publicly readable; only the author can write (see 004_rls_networking.sql).';
 
+DROP TRIGGER IF EXISTS trg_community_posts_set_updated_at ON public.community_posts;
 CREATE TRIGGER trg_community_posts_set_updated_at
   BEFORE UPDATE ON public.community_posts
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -177,7 +187,7 @@ CREATE TRIGGER trg_community_posts_set_updated_at
 -- ============================================================================
 -- comments
 -- ============================================================================
-CREATE TABLE public.comments (
+CREATE TABLE IF NOT EXISTS public.comments (
   id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   post_id           uuid NOT NULL REFERENCES public.community_posts (id) ON DELETE CASCADE,
   author_id         uuid NOT NULL,
@@ -190,6 +200,7 @@ CREATE TABLE public.comments (
 COMMENT ON TABLE public.comments IS
   'Comments on a community post. parent_comment_id is NULL for a top-level comment and set for a reply (one level of threading via the self-reference). Deleting a post or a parent comment cascades to its replies. Publicly readable; only the author can write (see 004_rls_networking.sql).';
 
+DROP TRIGGER IF EXISTS trg_comments_set_updated_at ON public.comments;
 CREATE TRIGGER trg_comments_set_updated_at
   BEFORE UPDATE ON public.comments
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -197,7 +208,7 @@ CREATE TRIGGER trg_comments_set_updated_at
 -- ============================================================================
 -- likes
 -- ============================================================================
-CREATE TABLE public.likes (
+CREATE TABLE IF NOT EXISTS public.likes (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   post_id    uuid NOT NULL REFERENCES public.community_posts (id) ON DELETE CASCADE,
   user_id    uuid NOT NULL,
@@ -211,7 +222,7 @@ COMMENT ON TABLE public.likes IS
 -- ============================================================================
 -- post_bookmarks
 -- ============================================================================
-CREATE TABLE public.post_bookmarks (
+CREATE TABLE IF NOT EXISTS public.post_bookmarks (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   post_id    uuid NOT NULL REFERENCES public.community_posts (id) ON DELETE CASCADE,
   user_id    uuid NOT NULL,
@@ -225,7 +236,7 @@ COMMENT ON TABLE public.post_bookmarks IS
 -- ============================================================================
 -- review_helpful_votes
 -- ============================================================================
-CREATE TABLE public.review_helpful_votes (
+CREATE TABLE IF NOT EXISTS public.review_helpful_votes (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   review_id  uuid NOT NULL REFERENCES public.reviews (id) ON DELETE CASCADE,
   user_id    uuid NOT NULL,
@@ -239,7 +250,7 @@ COMMENT ON TABLE public.review_helpful_votes IS
 -- ============================================================================
 -- review_reports
 -- ============================================================================
-CREATE TABLE public.review_reports (
+CREATE TABLE IF NOT EXISTS public.review_reports (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   review_id   uuid NOT NULL REFERENCES public.reviews (id) ON DELETE CASCADE,
   reporter_id uuid NOT NULL,
@@ -255,7 +266,7 @@ COMMENT ON TABLE public.review_reports IS
 -- ============================================================================
 -- reports
 -- ============================================================================
-CREATE TABLE public.reports (
+CREATE TABLE IF NOT EXISTS public.reports (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   reporter_id uuid NOT NULL,
   target_type text NOT NULL CHECK (target_type IN ('post', 'user', 'comment')),
@@ -272,7 +283,7 @@ COMMENT ON TABLE public.reports IS
 -- ============================================================================
 -- student_verifications
 -- ============================================================================
-CREATE TABLE public.student_verifications (
+CREATE TABLE IF NOT EXISTS public.student_verifications (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id      uuid NOT NULL,
   college_id   uuid REFERENCES public.colleges (id) ON DELETE SET NULL,
@@ -289,9 +300,10 @@ COMMENT ON TABLE public.student_verifications IS
 
 -- One pending verification request per user: a user with a pending request
 -- cannot open a second one, but may re-apply after approval / rejection.
-CREATE UNIQUE INDEX student_verifications_one_pending_idx
+CREATE UNIQUE INDEX IF NOT EXISTS student_verifications_one_pending_idx
   ON public.student_verifications (user_id) WHERE status = 'pending';
 
+DROP TRIGGER IF EXISTS trg_student_verifications_set_updated_at ON public.student_verifications;
 CREATE TRIGGER trg_student_verifications_set_updated_at
   BEFORE UPDATE ON public.student_verifications
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -321,26 +333,26 @@ COMMENT ON COLUMN public.reviews.verified_enrolment IS
 -- Indexes (per 001_core.sql: every FK column gets an index, plus the
 -- query patterns the Phase 2 API needs)
 -- ============================================================================
-CREATE INDEX idx_student_profiles_college_id  ON public.student_profiles (college_id);
-CREATE INDEX idx_student_profiles_course_branch ON public.student_profiles (course, branch);
-CREATE INDEX idx_alumni_profiles_college_id   ON public.alumni_profiles (college_id);
-CREATE INDEX idx_student_connections_requester_id ON public.student_connections (requester_id);
-CREATE INDEX idx_student_connections_addressee_id ON public.student_connections (addressee_id);
-CREATE INDEX idx_conversation_participants_user_id ON public.conversation_participants (user_id);
-CREATE INDEX idx_messages_conversation_created_at ON public.messages (conversation_id, created_at DESC);
-CREATE INDEX idx_messages_sender_id           ON public.messages (sender_id);
-CREATE INDEX idx_community_posts_author_id    ON public.community_posts (author_id);
-CREATE INDEX idx_community_posts_college_id   ON public.community_posts (college_id);
-CREATE INDEX idx_community_posts_course_tag   ON public.community_posts (course_tag);
-CREATE INDEX idx_community_posts_created_at   ON public.community_posts (created_at DESC);
-CREATE INDEX idx_comments_post_created_at     ON public.comments (post_id, created_at);
-CREATE INDEX idx_comments_author_id           ON public.comments (author_id);
-CREATE INDEX idx_likes_user_id                ON public.likes (user_id);
-CREATE INDEX idx_post_bookmarks_user_id       ON public.post_bookmarks (user_id);
-CREATE INDEX idx_review_helpful_votes_user_id ON public.review_helpful_votes (user_id);
-CREATE INDEX idx_review_reports_review_id     ON public.review_reports (review_id);
-CREATE INDEX idx_review_reports_reporter_id   ON public.review_reports (reporter_id);
-CREATE INDEX idx_reports_target               ON public.reports (target_type, target_id);
-CREATE INDEX idx_reports_reporter_id          ON public.reports (reporter_id);
-CREATE INDEX idx_student_verifications_user_id ON public.student_verifications (user_id);
-CREATE INDEX idx_student_verifications_college_id ON public.student_verifications (college_id);
+CREATE INDEX IF NOT EXISTS idx_student_profiles_college_id  ON public.student_profiles (college_id);
+CREATE INDEX IF NOT EXISTS idx_student_profiles_course_branch ON public.student_profiles (course, branch);
+CREATE INDEX IF NOT EXISTS idx_alumni_profiles_college_id   ON public.alumni_profiles (college_id);
+CREATE INDEX IF NOT EXISTS idx_student_connections_requester_id ON public.student_connections (requester_id);
+CREATE INDEX IF NOT EXISTS idx_student_connections_addressee_id ON public.student_connections (addressee_id);
+CREATE INDEX IF NOT EXISTS idx_conversation_participants_user_id ON public.conversation_participants (user_id);
+CREATE INDEX IF NOT EXISTS idx_messages_conversation_created_at ON public.messages (conversation_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_messages_sender_id           ON public.messages (sender_id);
+CREATE INDEX IF NOT EXISTS idx_community_posts_author_id    ON public.community_posts (author_id);
+CREATE INDEX IF NOT EXISTS idx_community_posts_college_id   ON public.community_posts (college_id);
+CREATE INDEX IF NOT EXISTS idx_community_posts_course_tag   ON public.community_posts (course_tag);
+CREATE INDEX IF NOT EXISTS idx_community_posts_created_at   ON public.community_posts (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_comments_post_created_at     ON public.comments (post_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_comments_author_id           ON public.comments (author_id);
+CREATE INDEX IF NOT EXISTS idx_likes_user_id                ON public.likes (user_id);
+CREATE INDEX IF NOT EXISTS idx_post_bookmarks_user_id       ON public.post_bookmarks (user_id);
+CREATE INDEX IF NOT EXISTS idx_review_helpful_votes_user_id ON public.review_helpful_votes (user_id);
+CREATE INDEX IF NOT EXISTS idx_review_reports_review_id     ON public.review_reports (review_id);
+CREATE INDEX IF NOT EXISTS idx_review_reports_reporter_id   ON public.review_reports (reporter_id);
+CREATE INDEX IF NOT EXISTS idx_reports_target               ON public.reports (target_type, target_id);
+CREATE INDEX IF NOT EXISTS idx_reports_reporter_id          ON public.reports (reporter_id);
+CREATE INDEX IF NOT EXISTS idx_student_verifications_user_id ON public.student_verifications (user_id);
+CREATE INDEX IF NOT EXISTS idx_student_verifications_college_id ON public.student_verifications (college_id);
