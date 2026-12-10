@@ -1,0 +1,71 @@
+/**
+ * Express app factory (no listening here, so tests can boot it in-process).
+ * Security: helmet, CORS allowlist, JSON body parsing, rate limiting on /api/.
+ * The error handler never leaks internals in production.
+ */
+import express, { type Express, type NextFunction, type Request, type Response } from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import { getEnv } from './config/env';
+import { healthRouter } from './routes/health';
+import { collegesRouter } from './routes/colleges';
+import { coursesRouter } from './routes/courses';
+import { examsRouter } from './routes/exams';
+import { scholarshipsRouter } from './routes/scholarships';
+import { compareRouter } from './routes/compare';
+import { savedRouter } from './routes/saved';
+import { comparisonsRouter } from './routes/comparisons';
+
+export function createApp(): Express {
+  const env = getEnv();
+  const app = express();
+
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: env.allowedOrigins,
+      credentials: true,
+    }),
+  );
+  app.use(express.json({ limit: '100kb' }));
+
+  // 100 requests / 15 min per IP on all API routes.
+  app.use(
+    '/api/',
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      limit: 100,
+      standardHeaders: 'draft-7',
+      legacyHeaders: false,
+      handler: (_req: Request, res: Response) => {
+        res.status(429).json({ error: 'Too many requests, please try again later' });
+      },
+    }),
+  );
+
+  app.use('/api/health', healthRouter);
+  app.use('/api/colleges', collegesRouter);
+  app.use('/api/courses', coursesRouter);
+  app.use('/api/exams', examsRouter);
+  app.use('/api/scholarships', scholarshipsRouter);
+  app.use('/api/compare', compareRouter);
+  app.use('/api/saved', savedRouter);
+  app.use('/api/comparisons', comparisonsRouter);
+
+  app.use((_req: Request, res: Response) => {
+    res.status(404).json({ error: 'Not found' });
+  });
+
+  // Central error handler: never leak stack traces / internals in production.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+    if (env.nodeEnv !== 'production') {
+      // eslint-disable-next-line no-console
+      console.error(err);
+    }
+    res.status(500).json({ error: env.nodeEnv === 'production' ? 'Internal server error' : err.message });
+  });
+
+  return app;
+}
