@@ -13,6 +13,9 @@ export function serviceUnavailable(res: Response): void {
 /** Map a Supabase/PostgREST error to an HTTP status (400 for bad input). */
 export function dbErrorStatus(error: { code?: string; message?: string } | null | undefined): number {
   if (!error) return 500;
+  // Server-side visibility: the API response stays generic, but the real
+  // database error must be visible in the backend terminal for diagnosis.
+  console.error(`[db] ${error.code ?? 'no-code'}: ${error.message ?? 'unknown database error'}`);
   // 22P02 invalid uuid / 22P03 / 23502 not-null / 23505 unique handled by callers
   if (error.code === '22P02' || error.code === '22P03' || error.code === '42703') return 400;
   return 500;
