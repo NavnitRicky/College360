@@ -200,3 +200,18 @@ Mentor profiles & session booking (incl. video calling), multi-college
 applications & counselling tracker, college admin dashboard, super admin
 dashboard, AI assistant / recommendations, Razorpay payments,
 notifications, events, alumni/career network.
+
+## College Discovery & Detailed Profile module
+
+Migrations `013_discovery_profile.sql` → `014_rls_discovery_profile.sql`
+(run after 012) add the full college profile system: gallery images,
+fee breakdowns, placement rows, facilities, faculty, rankings,
+accreditations, documents, verification, links, nearby places, import
+sync logs, form drafts and review photos. Create a **public** Supabase
+Storage bucket named `college-images` (Storage → New bucket → public),
+then uncomment and run the guarded storage-policy block at the end of
+migration 014. Until the bucket exists, image uploads return an honest
+503. Admin: `/admin/colleges/new` (12-step form), `/admin/import`
+(CSV/Excel bulk import — authorized AISHE/UGC/AICTE/NAAC/NIRF/Data.gov.in
+exports only; these portals offer no assumed public API and are never
+scraped). Imported colleges land as drafts pending verification.

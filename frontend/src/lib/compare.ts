@@ -10,7 +10,11 @@ export function getCompareIds(): string[] {
     const raw = localStorage.getItem(KEY)
     if (!raw) return []
     const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as string[]) : []
+    if (!Array.isArray(parsed)) return []
+    return [...new Set(parsed.filter((x): x is string => typeof x === 'string' && x.length > 0))].slice(
+      0,
+      COMPARE_MAX,
+    )
   } catch {
     return []
   }
@@ -18,10 +22,27 @@ export function getCompareIds(): string[] {
 
 export function setCompareIds(ids: string[]) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(ids.slice(0, COMPARE_MAX)))
+    localStorage.setItem(KEY, JSON.stringify([...new Set(ids)].slice(0, COMPARE_MAX)))
   } catch {
     // ignore — compare still works for this session via in-memory state
   }
+}
+
+export function isInCompare(id: string): boolean {
+  return getCompareIds().includes(id)
+}
+
+/** Remove one college from the compare list. Returns the new list. */
+export function removeCompareId(id: string): string[] {
+  const next = getCompareIds().filter((x) => x !== id)
+  setCompareIds(next)
+  return next
+}
+
+/** Clear the whole compare selection. Returns the (empty) new list. */
+export function clearCompareIds(): string[] {
+  setCompareIds([])
+  return []
 }
 
 /** Toggle a college in the compare list. Returns the new list, or null if

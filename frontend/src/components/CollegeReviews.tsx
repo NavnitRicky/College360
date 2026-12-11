@@ -5,13 +5,13 @@
 // Logged-in users can write one review per college (backend 409 is
 // surfaced honestly); each review shows category ratings, a verified-
 // enrolment badge, a helpful toggle, report, and delete (own reviews only).
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { BadgeCheck, Flag, Star, ThumbsUp, Trash2 } from 'lucide-react'
+import { BadgeCheck, Camera, Flag, ShieldCheck, Star, ThumbsUp, Trash2 } from 'lucide-react'
 import { api, ApiClientError } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { profileDisplayName } from './ConnectButton'
@@ -23,7 +23,7 @@ import { Button } from '../components/ui/button'
 import { Input, Select, Textarea } from '../components/ui/input'
 import { Badge } from '../components/ui/badge'
 import { Dialog } from '../components/ui/dialog'
-import type { Review } from '../lib/types'
+import { uploadReviewPhoto, type ProfileReview } from '../lib/apiCollegeProfile'
 
 const PAGE_SIZE = 10
 
@@ -35,11 +35,19 @@ const CATEGORIES = [
   { key: 'rating_mess', label: 'Mess' },
   { key: 'rating_infrastructure', label: 'Infrastructure' },
   { key: 'rating_campus', label: 'Campus' },
-  { key: 'rating_student_life', label: 'Student life' },
+  { key: 'rating_student_life', label: 'Campus life' },
   { key: 'rating_administration', label: 'Administration' },
 ] as const
 
 type CategoryKey = (typeof CATEGORIES)[number]['key']
+
+// Extra category ratings shown only when the backend actually sends them
+// (not part of the write form until the API accepts them).
+const EXTRA_CATEGORIES = [
+  { key: 'rating_campus_life', label: 'Campus life', avgKey: 'campus_life' },
+  { key: 'rating_admission_experience', label: 'Admission experience', avgKey: 'admission_experience' },
+  { key: 'rating_admission', label: 'Admission experience', avgKey: 'admission' },
+] as const
 
 const reviewSchema = z.object({
   rating: z.number().int().min(1, 'Please choose an overall rating.').max(5),
@@ -108,7 +116,65 @@ function CategorySelect({
   )
 }
 
-function ReviewCard({ review }: { review: Review }) {
+/** Upload a photo to your own review (request-upload -> signed PUT -> confirm). */
+function ReviewPhotoUpload({ reviewId }: { reviewId: string }) {
+  const { getToken } = useAuth()
+  const queryClient = useQueryClient()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return
+    setError(null)
+    setNote(null)
+    if (!file.type.startsWith('image/')) {
+      setError('Please choose an image file.')
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Photo must be 5 MB or smaller.')
+      return
+    }
+    const token = await getToken()
+    if (!token) {
+      setError('Please log in again to add a photo.')
+      return
+    }
+    setBusy(true)
+    try {
+      await uploadReviewPhoto(token, reviewId, file)
+      setNote('Photo added to your review.')
+      await queryClient.invalidateQueries({ queryKey: ['college-reviews'] })
+    } catch (e) {
+      setError(e instanceof ApiClientError ? e.message : 'Photo could not be uploaded. Please try again.')
+    } finally {
+      setBusy(false)
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        aria-label="Add a photo to your review"
+        onChange={(e) => void onFile(e.target.files?.[0])}
+      />
+      <Button variant="ghost" size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
+        <Camera className="h-4 w-4" aria-hidden /> {busy ? 'Uploading…' : 'Add photo'}
+      </Button>
+      {note && <span className="text-xs font-semibold text-green-700" role="status">{note}</span>}
+      {error && <span className="text-xs text-danger" role="alert">{error}</span>}
+    </span>
+  )
+}
+
+function ReviewCard({ review }: { review: ProfileReview }) {
   const { user, getToken } = useAuth()
   const queryClient = useQueryClient()
   const [helpfulCount, setHelpfulCount] = useState(review.helpful_count ?? 0)
@@ -177,6 +243,10 @@ function ReviewCard({ review }: { review: Review }) {
   const isOwn = !!user && review.user_id === user.id
   const authorName = review.author ? profileDisplayName(review.author) : 'A student'
   const ratedCategories = CATEGORIES.filter((c) => review[c.key] != null)
+  const extraCategories = EXTRA_CATEGORIES.filter(
+    (c, i, arr) => review[c.key] != null && arr.findIndex((x) => x.label === c.label) === i,
+  )
+  const photos = (review.photos ?? []).filter((ph) => ph && (ph.image_url || ph.url))
 
   return (
     <article className="card p-4">
@@ -209,10 +279,42 @@ function ReviewCard({ review }: { review: Review }) {
               <dd className="font-semibold text-ink">{review[c.key]}/5</dd>
             </div>
           ))}
+          {extraCategories.map((c) => (
+            <div key={c.key} className="flex items-center justify-between gap-2">
+              <dt className="text-muted">{c.label}</dt>
+              <dd className="font-semibold text-ink">{review[c.key]}/5</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {ratedCategories.length === 0 && extraCategories.length > 0 && (
+        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
+          {extraCategories.map((c) => (
+            <div key={c.key} className="flex items-center justify-between gap-2">
+              <dt className="text-muted">{c.label}</dt>
+              <dd className="font-semibold text-ink">{review[c.key]}/5</dd>
+            </div>
+          ))}
         </dl>
       )}
       {review.title && <p className="mt-2 font-semibold text-ink">{review.title}</p>}
       {review.body && <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted">{review.body}</p>}
+      {photos.length > 0 && (
+        <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
+          {photos.map((ph, i) => (
+            <li key={ph.id ?? i}>
+              <a href={ph.image_url ?? ph.url ?? undefined} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl border border-slate-200">
+                <img
+                  src={ph.image_url ?? ph.url ?? ''}
+                  alt={ph.caption ?? 'Photo shared with this review'}
+                  loading="lazy"
+                  className="aspect-[4/3] w-full object-cover"
+                />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
         {user ? (
           <Button variant="ghost" size="sm" disabled={busy} onClick={toggleHelpful} aria-pressed={voted}>
@@ -230,6 +332,7 @@ function ReviewCard({ review }: { review: Review }) {
           </Button>
         )}
         {reported && <span className="px-2 py-1 text-xs font-semibold text-green-700">Reported — thanks</span>}
+        {isOwn && <ReviewPhotoUpload reviewId={review.id} />}
         {isOwn && (
           <Button variant="ghost" size="sm" disabled={busy} onClick={() => setDeleteOpen(true)} aria-label="Delete your review" className="ml-auto">
             <Trash2 className="h-4 w-4 text-danger" aria-hidden /> Delete
@@ -275,6 +378,7 @@ export function CollegeReviews({ slug }: { slug: string }) {
   const [page, setPage] = useState(1)
   const [formError, setFormError] = useState<string | null>(null)
   const [formDone, setFormDone] = useState(false)
+  const [createdReviewId, setCreatedReviewId] = useState<string | null>(null)
 
   const reviews = useQuery({
     queryKey: ['college-reviews', slug, page],
@@ -299,7 +403,7 @@ export function CollegeReviews({ slug }: { slug: string }) {
     const token = await getToken()
     if (!token) return
     try {
-      await api.createCollegeReview(token, slug, {
+      const created = await api.createCollegeReview(token, slug, {
         rating: values.rating,
         rating_academics: values.rating_academics ?? null,
         rating_faculty: values.rating_faculty ?? null,
@@ -314,6 +418,7 @@ export function CollegeReviews({ slug }: { slug: string }) {
         body: values.body?.trim() || null,
         academic_year: values.academic_year?.trim() || null,
       })
+      if (created?.id) setCreatedReviewId(created.id)
       reset({ rating: 0, title: '', body: '', academic_year: '' })
       setFormDone(true)
       setPage(1)
@@ -361,6 +466,15 @@ export function CollegeReviews({ slug }: { slug: string }) {
                 </div>
               )
             })}
+            {EXTRA_CATEGORIES.map((c) => {
+              const v = (averages as unknown as Record<string, number | null | undefined>)[c.avgKey]
+              return v == null ? null : (
+                <div key={c.key} className="flex items-center justify-between gap-2">
+                  <dt className="text-muted">{c.label}</dt>
+                  <dd className="font-semibold text-ink">{v.toFixed(1)}/5</dd>
+                </div>
+              )
+            })}
           </dl>
         </div>
       )}
@@ -369,7 +483,7 @@ export function CollegeReviews({ slug }: { slug: string }) {
       {!reviews.isPending && !reviews.isError && hasAnyReview && (
         <>
           <div className="space-y-3">
-            {reviews.data!.data.map((r) => (
+            {(reviews.data!.data as ProfileReview[]).map((r) => (
               <ReviewCard key={r.id} review={r} />
             ))}
           </div>
@@ -385,6 +499,20 @@ export function CollegeReviews({ slug }: { slug: string }) {
             Thank you — your review has been published.
           </p>
         )}
+        {formDone && createdReviewId && (
+          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
+            Add a campus photo to your review:
+            <ReviewPhotoUpload reviewId={createdReviewId} />
+          </p>
+        )}
+        <p className="mt-2 flex items-start gap-1.5 text-xs leading-relaxed text-muted">
+          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-royal" aria-hidden />
+          Reviews are written by students and moderated by College360. A
+          &ldquo;Verified enrolment&rdquo; badge means the reviewer&rsquo;s enrolment at this
+          college was checked; unverified reviews are still shown and labelled
+          by the absence of that badge. Use Report on any review that breaks
+          the rules.
+        </p>
         {!user ? (
           <p className="mt-2 text-sm text-muted">
             <Link to="/login" className="font-semibold text-royal hover:underline">Log in</Link> to write a review

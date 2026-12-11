@@ -65,6 +65,13 @@ const ResetPasswordPage = lazy(() =>
 const VerifyEmailPage = lazy(() =>
   import('./pages/VerifyEmail').then((m) => ({ default: m.VerifyEmailPage })),
 )
+// Discovery admin (college form + bulk import) — lazy, admin-only weight.
+const AdminCollegeFormPage = lazy(() =>
+  import('./pages/AdminCollegeForm').then((m) => ({ default: m.AdminCollegeFormPage })),
+)
+const AdminBulkImportPage = lazy(() =>
+  import('./pages/AdminBulkImport').then((m) => ({ default: m.AdminBulkImportPage })),
+)
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -216,6 +223,30 @@ export default function App() {
                 element={
                   <ProtectedRoute>
                     <SuperAdminPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/colleges/new"
+                element={
+                  <ProtectedRoute>
+                    <AdminCollegeFormPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/colleges/:id/edit"
+                element={
+                  <ProtectedRoute>
+                    <AdminCollegeFormPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/import"
+                element={
+                  <ProtectedRoute>
+                    <AdminBulkImportPage />
                   </ProtectedRoute>
                 }
               />

@@ -7,6 +7,7 @@ import type {
   CollegeDetail,
   CollegeReviewsResponse,
   CollegeSummary,
+  CompareCollege,
   Comment,
   CommunityPost,
   Connection,
@@ -75,22 +76,40 @@ export function authHeaders(token: string | null | undefined): Record<string, st
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
-export interface CollegeFilters {
+/**
+ * GET /api/colleges query params (Discovery module contract).
+ * q matches name/city/district/state/university/course/type/exam server-side;
+ * the rest are dedicated filters. Booleans are only sent when true.
+ */
+export interface ListCollegesParams {
   q?: string
   state?: string
   city?: string
-  type?: string
+  district?: string
+  university?: string
+  affiliation?: string
   course?: string
+  specialization?: string
+  type?: string
+  exam?: string
+  stream?: string
+  naac?: string
+  /** NIRF rank within this number, e.g. '100' for top 100. */
+  nirf?: string
+  ugc?: boolean
+  aicte?: boolean
   min_fee?: number
   max_fee?: number
-  nirf?: string
-  naac?: string
   hostel?: boolean
-  exam?: string
+  /** Only colleges with placement data listed. */
+  placement?: boolean
   sort?: string
   page?: number
   limit?: number
 }
+
+/** Back-compat alias — older callers import CollegeFilters. */
+export type CollegeFilters = ListCollegesParams
 
 function toQuery(params: Record<string, string | number | boolean | undefined>): string {
   const qs = new URLSearchParams()
@@ -104,7 +123,7 @@ function toQuery(params: Record<string, string | number | boolean | undefined>):
 export const api = {
   health: () => request<{ ok: boolean }>('/api/health'),
 
-  listColleges: (f: CollegeFilters = {}) =>
+  listColleges: (f: ListCollegesParams = {}) =>
     request<Paginated<CollegeSummary>>(`/api/colleges${toQuery(f as Record<string, string | number | boolean | undefined>)}`),
 
   getCollege: (slug: string) => request<CollegeDetail>(`/api/colleges/${encodeURIComponent(slug)}`),
@@ -125,7 +144,7 @@ export const api = {
     request<Scholarship>(`/api/scholarships/${encodeURIComponent(id)}`),
 
   compare: (ids: string[]) =>
-    request<{ data: CollegeDetail[] }>(`/api/compare${toQuery({ ids: ids.join(',') })}`),
+    request<{ data: CompareCollege[] }>(`/api/compare${toQuery({ ids: ids.join(',') })}`),
 
   // --- Protected (Bearer Supabase JWT) ---
   listSaved: (token: string) =>

@@ -493,7 +493,10 @@ export function CollegeAdminPage() {
             Verification: <Badge tone={statusTone(college.verification_status)}>{college.verification_status.replace(/_/g, ' ')}</Badge>
           </p>
         </div>
-        <Button variant="outline" onClick={requestVerification}>Request institution verification</Button>
+        <div className="flex flex-wrap gap-2">
+          <Link to={`/admin/colleges/${college.id}/edit`} className="btn-primary">Edit profile</Link>
+          <Button variant="outline" onClick={requestVerification}>Request institution verification</Button>
+        </div>
       </div>
       {actionMsg && <p className="mt-3 text-sm text-muted" role="status">{actionMsg}</p>}
 

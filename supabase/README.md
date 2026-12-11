@@ -87,3 +87,10 @@ Everything in `seed.sql` is **demo/sample data, not verified**:
 Before production use, replace every `verification_status = 'demo'` row with
 verified data, set its `source_url` and `last_updated`, and record the
 decision in `data_verification_history`.
+
+## Migrations 013–014 (Discovery & Detailed Profile)
+
+Run `013_discovery_profile.sql` then `014_rls_discovery_profile.sql` after
+012. Both are re-runnable. Then create a **public** Storage bucket
+`college-images` and uncomment/run the guarded policy block at the end of
+014 (public read; writes via backend signed URLs / service role).

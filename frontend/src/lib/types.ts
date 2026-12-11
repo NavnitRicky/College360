@@ -25,10 +25,14 @@ export interface CollegeSummary {
   website?: string | null
   established_year?: number | null
   affiliation?: string | null
+  /** University the college is affiliated to / part of, when the API splits it out. */
+  university?: string | null
+  university_name?: string | null
   nirf_rank?: number | null
   naac_grade?: string | null
   description?: string | null
   logo_url?: string | null
+  /** Real campus cover photo only — null means render the branded fallback, never stock. */
   cover_url?: string | null
   hostel_available?: boolean
   /** Audit/redesign: direct applications only for participating colleges (default false). */
@@ -36,6 +40,48 @@ export interface CollegeSummary {
   verification_status: VerificationStatus
   source_url?: string | null
   academic_year?: string | null
+  // --- Discovery module (GET /api/colleges summary extras) ---
+  /** Streams offered, e.g. ['engineering', 'management'] (list payload);
+   *  detail payloads may send a single string — normalize via streamList(). */
+  stream?: string[] | string | null
+  ugc_recognized?: boolean | null
+  aicte_approved?: boolean | null
+  /** Human-readable verification label from the API (falls back to status mapping). */
+  verification_label?: string | null
+  source_name?: string | null
+  popular_courses?: string[]
+  /** Lowest annual fee — only display when starting_fee_verified is true. */
+  starting_fee?: number | null
+  starting_fee_verified?: boolean
+}
+
+/** Streams used by the discovery filter + cards (values sent to the API). */
+export const COLLEGE_STREAMS: { value: string; label: string }[] = [
+  { value: 'engineering', label: 'Engineering' },
+  { value: 'medical', label: 'Medical' },
+  { value: 'management', label: 'Management' },
+  { value: 'law', label: 'Law' },
+  { value: 'arts', label: 'Arts' },
+  { value: 'science', label: 'Science' },
+  { value: 'commerce', label: 'Commerce' },
+  { value: 'computer_science', label: 'Computer Science' },
+  { value: 'pharmacy', label: 'Pharmacy' },
+  { value: 'architecture', label: 'Architecture' },
+  { value: 'design', label: 'Design' },
+  { value: 'agriculture', label: 'Agriculture' },
+  { value: 'education', label: 'Education' },
+]
+
+/** Normalize a summary/detail `stream` value to a string array. */
+export function streamList(stream: string[] | string | null | undefined): string[] {
+  if (!stream) return []
+  return (Array.isArray(stream) ? stream : [stream]).filter(Boolean)
+}
+
+export function streamLabel(stream: string): string {
+  const known = COLLEGE_STREAMS.find((s) => s.value === stream.toLowerCase())
+  if (known) return known.label
+  return stream.replace(/[_-]+/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase())
 }
 
 export interface CollegeCourse {
@@ -118,6 +164,85 @@ export interface CollegeDetail extends CollegeSummary {
   placements: PlacementReport[]
   recruiters: Recruiter[]
   reviews: Review[]
+}
+
+// --- Discovery module: GET /api/compare extras (all optional/defensive —
+// older payloads without these fields still render the existing rows). ---
+
+export interface CompareFacility {
+  id?: string
+  name?: string | null
+  category?: string | null
+  description?: string | null
+  available?: boolean | null
+  verification_status?: VerificationStatus
+}
+
+export interface CompareLink {
+  id?: string
+  label?: string | null
+  title?: string | null
+  url?: string | null
+  link_type?: string | null
+  type?: string | null
+}
+
+export interface CompareRanking {
+  id?: string
+  body?: string | null
+  source?: string | null
+  name?: string | null
+  category?: string | null
+  rank?: number | null
+  year?: number | string | null
+  academic_year?: string | null
+  verification_status?: VerificationStatus
+}
+
+export interface CompareAccreditation {
+  id?: string
+  body?: string | null
+  name?: string | null
+  grade?: string | null
+  status?: string | null
+  valid_until?: string | null
+  verification_status?: VerificationStatus
+}
+
+export interface CompareAdmissionInfo {
+  id?: string
+  course_name?: string | null
+  eligibility?: string | null
+  entrance_exam?: string | null
+  exam_name?: string | null
+  admission_process?: string | null
+  process?: string | null
+  application_deadline?: string | null
+  deadline?: string | null
+  scholarships?: string | null
+  scholarship_info?: string | null
+  verification_status?: VerificationStatus
+}
+
+export interface CompareScholarship {
+  id?: string
+  name?: string | null
+  provider?: string | null
+  benefits?: string | null
+  eligibility?: string | null
+  verification_status?: VerificationStatus
+}
+
+/** One college in GET /api/compare: detail fields + discovery extras. */
+export interface CompareCollege extends CollegeDetail {
+  facilities?: (CompareFacility | string)[]
+  links?: CompareLink[] | Record<string, string | null | undefined>
+  rankings?: CompareRanking[]
+  accreditations?: CompareAccreditation[]
+  college_fees?: CourseFee[]
+  placement_rows?: PlacementReport[]
+  admission_info?: CompareAdmissionInfo | CompareAdmissionInfo[] | null
+  scholarships?: (CompareScholarship | string)[]
 }
 
 export interface Course {

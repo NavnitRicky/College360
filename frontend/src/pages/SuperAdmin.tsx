@@ -379,8 +379,16 @@ export function SuperAdminPage() {
 
   return (
     <div className="container-x py-8">
-      <h1 className="text-2xl font-bold tracking-tight text-slate-900">Super admin</h1>
-      <p className="mt-1 text-slate-600">Platform moderation, verifications, payments and audit log.</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Super admin</h1>
+          <p className="mt-1 text-slate-600">Platform moderation, verifications, payments and audit log.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/admin/colleges/new" className="btn-primary">Add college</Link>
+          <Link to="/admin/import" className="btn-secondary">Bulk import</Link>
+        </div>
+      </div>
       {msg && <p className="mt-3 text-sm text-muted" role="status">{msg}</p>}
 
       <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Super admin sections">
@@ -550,7 +558,15 @@ export function SuperAdminPage() {
                             participatingToggle.isPending && participatingToggle.variables?.id === c.id
                           return (
                             <tr key={c.id} className="border-b border-slate-50 align-top">
-                              <td className="px-4 py-3 font-semibold text-ink">{c.name}</td>
+                              <td className="px-4 py-3 font-semibold text-ink">
+                                {c.name}
+                                <Link
+                                  to={`/admin/colleges/${c.id}/edit`}
+                                  className="mt-0.5 block text-xs font-medium text-royal hover:underline"
+                                >
+                                  Edit profile
+                                </Link>
+                              </td>
                               <td className="px-4 py-3 text-muted">{c.city}, {c.state}</td>
                               <td className="px-4 py-3"><Badge tone={tone(c.verification_status)}>{c.verification_status.replace(/_/g, ' ')}</Badge></td>
                               <td className="px-4 py-3">

@@ -37,6 +37,8 @@ import { notificationsRouter } from './routes/notifications';
 import { followsRouter } from './routes/follows';
 import { eventsRouter } from './routes/events';
 import { roommatesRouter } from './routes/roommates';
+// Discovery/Profile module — college profile admin, drafts, dataset import.
+import { discoveryAdminRouter } from './routes/discoveryAdmin';
 
 export function createApp(): Express {
   const env = getEnv();
@@ -52,7 +54,9 @@ export function createApp(): Express {
   // Phase 3 — Razorpay webhook needs the raw body for HMAC verification, so
   // it is mounted BEFORE express.json() (the webhook router parses raw itself).
   app.use('/api/payments/webhook', paymentsWebhookRouter);
-  app.use(express.json({ limit: '100kb' }));
+  // 2mb: dataset import rows (<=1000) and multi-step draft form_data are
+  // larger than ordinary payloads; everything else stays small in practice.
+  app.use(express.json({ limit: '2mb' }));
 
   // 100 requests / 15 min per IP on all API routes.
   app.use(
@@ -109,6 +113,8 @@ export function createApp(): Express {
   app.use('/api/students', followsRouter);
   app.use('/api/events', eventsRouter);
   app.use('/api/roommates', roommatesRouter);
+  // Discovery/Profile — super-admin / college-admin profile management.
+  app.use('/api/discovery-admin', discoveryAdminRouter);
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({ error: 'Not found' });

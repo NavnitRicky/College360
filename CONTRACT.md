@@ -595,3 +595,51 @@ Cross-worker contracts reconciled after the four parallel builds:
   verification/reset, Storage buckets, and auth flows have never run
   against real services. Nothing in this programme changes that — it
   must be proven on the user's machine with real keys (see README).
+
+## College Discovery & Detailed Profile module (built 2026-12-11)
+
+Stack: Supabase Postgres/Auth/Storage only (brief's MongoDB/Cloudinary/JWT
+explicitly NOT used). Migrations `013_discovery_profile.sql` →
+`014_rls_discovery_profile.sql` (re-runnable, run after 012). New tables:
+college_images (18 categories), college_fees (breakdown), college_placements
+(year/department rows), college_facilities, college_faculty,
+college_rankings, college_accreditations, college_documents,
+college_verification, college_links, college_nearby, api_sync_logs,
+college_drafts, review_photos. Colleges extended: stream[], ugc_recognized,
+aicte_approved, status draft/published/archived, verification_label
+(verified_official/admin_verified/college_submitted/pending_verification/
+not_available/outdated) + source/verified fields, about_* + campus_overview
++ academic_environment, latitude/longitude/map_url, admission contacts.
+data_sources is the official-source registry (AISHE/UGC/AICTE/NAAC/NIRF/
+Data.gov.in seeded as dataset_import — no public API assumed, authorized
+exports only, never scrape).
+
+API: GET /api/colleges (filters q/state/city/district/university/affiliation/
+course/specialization/type/exam/stream/naac/nirf/ugc/aicte/fee range/hostel/
+placement; sorts incl. name/established/nirf; published only; summaries add
+popular_courses + verified-only starting_fee), GET /api/colleges/:slug (full
+profile sections, defensive empty arrays pre-013, unpublished 404),
+GET /api/compare 2–5 (extended sections), review photo upload
+(POST /api/reviews/:id/photos/request-upload|confirm, pending moderation),
+/api/discovery-admin/* (super admin = all/create/import/sources; college
+admin = own college only; college CRUD + publish/unpublish/archive, generic
+whitelisted section CRUD for 13 sections, signed image uploads to public
+bucket `college-images`, drafts CRUD + publish, data-sources, import
+preview/commit with validation + name/city dedupe + api_sync_logs; imports
+land as drafts pending verification, never overwrite).
+
+Frontend: Explore (URL-param search/filters, sidebar + mobile drawer, cards
+with real cover photo or branded fallback, verified-only fee), CollegeDetail
+(12 tabs incl. 18-category gallery + lightbox, about, courses, admissions with
+participating rule, fee breakdown, placements SVG charts from real rows,
+facilities, faculty, reviews + photos, keyless map + nearby, links/documents;
+sticky mobile actions), Compare (19 rows, verified-only best highlights),
+AdminCollegeForm (12 steps, draft save/resume, section sync, image uploads),
+AdminBulkImport (CSV + dependency-free XLSX parser, column mapping, preview,
+per-row errors, commit, sync logs, source registry).
+
+User setup: run 013 then 014; create PUBLIC Storage bucket `college-images`
+(then uncomment/run the guarded storage-policy block at the end of 014);
+optional COLLEGE_IMAGES_BUCKET env (default college-images). Gallery starts
+empty — no stock/generated campus photos. Review photos stay pending until
+moderated (no admin moderation endpoint yet).
