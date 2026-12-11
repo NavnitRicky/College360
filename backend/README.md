@@ -1,4 +1,4 @@
-# College360 — Backend API (Phases 1–2)
+# College360 — Backend API (Phases 1–6)
 
 Node.js + Express + TypeScript REST API for College360, a college discovery and
 admission platform for India. Data lives in Supabase (Postgres); this service
@@ -23,7 +23,11 @@ cp .env.example .env   # then fill in your own values — never commit .env
 | --- | --- |
 | `SUPABASE_URL` | Supabase project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Service-role key (server only, never expose to the frontend) |
-| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Razorpay keys (Phase 2 payments; unused in Phase 1) |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Razorpay keys (Phase 3 payments) |
+| `RAZORPAY_WEBHOOK_SECRET` | Razorpay webhook secret (Phase 3; Dashboard → Settings → Webhooks) |
+| `SUPER_ADMIN_EMAILS` | Comma-separated super-admin emails (Phases 4–5 cutoffs + /api/admin) |
+| `GROQ_API_KEY` | Groq API key, free tier (Phase 6 AI; leave empty and AI reports not configured) |
+| `DAILY_API_KEY` | Video provider key (Phase 3, future — no code reads it yet) |
 | `PORT` | API port, default `8080` |
 | `ALLOWED_ORIGINS` | Comma-separated CORS allowlist, default `http://localhost:5173` |
 
@@ -120,9 +124,61 @@ Base: `http://localhost:8080/api`. Errors are always `{ "error": "message" }`.
 - Phase 2 notes: review `averages` are computed from real review rows only
   (overall + each category rating present; `null` when no rows rate it).
   The feed's trending sort scores a post as `like_count + comment_count`.
-  Fetching messages does not mark them read (`read_at` is left for a later
-  pass), so `unread_count` only drops when messages are read through a
-  future read-marking endpoint.
+- Phase 6 fixed message read-marking: `POST /api/conversations/:id/read`
+  sets `read_at` for the other participant's unread messages, and the
+  Messages page calls it after loading/sending, so `unread_count` drops.
+
+### Phases 3–6
+
+| Endpoint | Description |
+| --- | --- |
+| `GET /api/mentors?q&college&branch&year&sort` | Public mentor directory (public fields only) |
+| `GET /api/mentors/:userId` | Mentor profile + availability + reviews |
+| `PUT /api/mentors/me` | Become/update mentor (auth) |
+| `GET /api/mentors/me/availability`, `PUT /api/mentors/me/availability` | Weekly slots (auth, mentor only) |
+| `POST /api/mentors/:userId/book` | Book a session (overlap → 409, self-book 400) |
+| `GET /api/mentors/me/earnings` | Paid earnings for completed sessions (auth, mentor only) |
+| `GET /api/sessions`, `GET /api/sessions/:id` | My bookings (student + mentor views) |
+| `POST /api/sessions/:id/accept` | Mentor accepts (402 if a paid session is unpaid) |
+| `POST /api/sessions/:id/reject` / `cancel` / `complete` / `review` | Session lifecycle + rating |
+| `POST /api/payments/create-order` `{ purpose, purpose_id }` | Server-priced Razorpay order (mentoring_session; free → 400) |
+| `POST /api/payments/verify` | HMAC + live captured check, idempotent |
+| `POST /api/payments/webhook` | Razorpay webhook (signature-protected, raw body) |
+| `GET /api/payments/me` | Own payments |
+| `GET /api/admission-info?college_id` | Public admission info for a college |
+| `GET /api/applications`, `POST /api/applications` | My applications / create draft |
+| `GET /api/applications/:id`, `PUT /api/applications/:id`, `DELETE /api/applications/:id` | Detail / edit / delete (draft only) |
+| `POST /api/applications/:id/submit` | Submit (fee > 0 → payment_pending) |
+| `POST /api/applications/:id/create-payment-order`, `POST /api/applications/:id/verify-payment` | Application-fee Razorpay flow |
+| `POST /api/applications/:id/withdraw` | Withdraw an application |
+| `GET /api/applications/:id/documents`, `POST .../documents/request-upload`, `POST .../documents/confirm` | Document upload via signed Storage URLs (bucket `application-documents`, pdf/jpg/png ≤ 10 MB) |
+| `GET /api/applications/:id/history` | Status timeline |
+| `GET /api/counselling`, `POST /api/counselling` | Counselling records (upsert by user+exam+year) |
+| `GET /api/counselling/:id`, `PUT /api/counselling/:id` | Record detail / round + allotment updates |
+| `GET /api/counselling/:id/preferences`, `POST ...`, `PUT ...` (reorder), `DELETE .../preferences/:prefId` | Preference list management |
+| `GET /api/cutoffs?college_id&course_id&exam&year` | Public cutoffs (with verification status + source) |
+| `POST /api/cutoffs`, `DELETE /api/cutoffs/:id` | Super admin only (SUPER_ADMIN_EMAILS) |
+| `GET /api/college-admin/:collegeId/overview` | College-admin overview (own college only) |
+| `PUT /api/college-admin/:collegeId/profile` | Update own college profile (whitelisted fields) |
+| `GET /api/college-admin/:collegeId/courses`, `POST ...`, `PUT .../courses/:id`, `DELETE ...` | Own courses + fees |
+| `GET /api/college-admin/:collegeId/applications`, `POST .../applications/:applicationId/status` | Applications + status changes (enforced transitions) |
+| `GET /api/college-admin/:collegeId/reviews`, `POST .../reviews/:reviewId/respond` | Own reviews + responses |
+| `GET /api/college-admin/:collegeId/events`, `POST ...`, `DELETE .../events/:eventId` | Own events |
+| `GET /api/college-admin/:collegeId/analytics` | Real aggregates only |
+| `POST /api/college-admin/:collegeId/verify-request` | Request institution verification (409 if pending) |
+| `GET /api/admin/overview` | Platform counts (super admin only) |
+| `GET /api/admin/users`, `GET /api/admin/colleges` | User + college tables |
+| `POST /api/admin/colleges/:collegeId/verify` | Approve/reject institution |
+| `GET /api/admin/verifications`, `POST /api/admin/verifications/:id/review` | Student verification queue |
+| `GET /api/admin/institution-verifications`, `POST .../:id/review` | Institution verification queue |
+| `GET /api/admin/reports`, `POST /api/admin/reports/:id/review` | Reports queue (review/dismiss/delete_content) |
+| `GET /api/admin/reviews`, `DELETE /api/admin/reviews/:id` | Review moderation |
+| `GET /api/admin/payments`, `POST /api/admin/refunds`, `POST /api/admin/refunds/:id/review` | Payments + refund management |
+| `GET /api/admin/audit-logs` | Audit log |
+| `GET /api/admin/settings` | `{ superAdminConfigured: boolean }` only |
+| `GET /api/ai/status` | `{ configured: boolean }` |
+| `POST /api/ai/chat` `{ message, history? }` | Groq-grounded assistant (503 unconfigured, 502 on provider failure) |
+| `POST /api/conversations/:id/read` | Mark the other participant's messages read (returns `{ marked }`) |
 - Phase 2 tests run against an in-memory fake Supabase
   (`tests/fake-supabase.ts`, installed via `setSupabaseClientForTests()`)
   because the VM has no real Supabase project: a token

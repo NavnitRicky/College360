@@ -15,6 +15,9 @@ export interface Env {
   supabaseServiceRoleKey: string | undefined;
   allowedOrigins: string[];
   nodeEnv: string;
+  razorpayKeyId: string | undefined;
+  razorpayKeySecret: string | undefined;
+  razorpayWebhookSecret: string | undefined;
 }
 
 function readEnv(): Env {
@@ -28,6 +31,9 @@ function readEnv(): Env {
     supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || undefined,
     allowedOrigins: origins,
     nodeEnv: process.env.NODE_ENV ?? 'development',
+    razorpayKeyId: process.env.RAZORPAY_KEY_ID || undefined,
+    razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || undefined,
+    razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || undefined,
   };
 }
 

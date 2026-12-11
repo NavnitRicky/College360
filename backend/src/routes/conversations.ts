@@ -1,10 +1,14 @@
 /**
  * GET /api/conversations, POST /api/conversations,
- * GET /api/conversations/:id/messages, POST /api/conversations/:id/messages.
+ * GET /api/conversations/:id/messages, POST /api/conversations/:id/messages,
+ * POST /api/conversations/:id/read.
  * Auth-required (Bearer Supabase JWT). Conversations are 1:1: creating one
  * requires an accepted connection, and a blocked pair cannot start or
- * continue a conversation. Messages are immutable once sent; fetching
- * messages does not mark them read (read_at is left for a later pass).
+ * continue a conversation. Messages are immutable once sent.
+ * POST /:id/read marks the other participant's unread messages as read
+ * (read_at = now) and returns { marked }; fetching messages alone does not
+ * mark them read — the client calls the read endpoint after loading a
+ * thread (and after sending), so unread_count drops on the next list call.
  */
 import { Router, type Response } from 'express';
 import { z } from 'zod';
@@ -274,3 +278,42 @@ conversationsRouter.post(
     }
   },
 );
+
+/**
+ * POST /api/conversations/:id/read — mark the other participant's unread
+ * messages as read. Participant only (404 otherwise, same as the message
+ * endpoints). Returns { marked } — the number of messages newly marked.
+ * Own messages are never touched.
+ */
+conversationsRouter.post('/:id/read', async (req: AuthedRequest, res: Response) => {
+  const sb = getSupabase();
+  if (!sb) {
+    serviceUnavailable(res);
+    return;
+  }
+  const parsed = uuidSchema.safeParse(req.params.id);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid conversation id' });
+    return;
+  }
+  const me = req.user!.id;
+  try {
+    const parts = await requireParticipant(sb, parsed.data, me);
+    if (!parts) {
+      res.status(404).json({ error: 'Conversation not found' });
+      return;
+    }
+    const { data, error } = await sb
+      .from('messages')
+      .update({ read_at: new Date().toISOString() })
+      .eq('conversation_id', parsed.data)
+      .neq('sender_id', me)
+      .is('read_at', null)
+      .select('id');
+    if (error) throw error;
+    res.json({ marked: (data ?? []).length });
+  } catch (err) {
+    const e = err as { code?: string };
+    res.status(dbErrorStatus(e)).json({ error: 'Failed to mark messages as read' });
+  }
+});

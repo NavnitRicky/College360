@@ -29,6 +29,20 @@ import { ConnectionsPage } from './pages/Connections'
 import { MessagesPage } from './pages/Messages'
 import { CommunityPage } from './pages/Community'
 import { ProfileEditPage } from './pages/ProfileEdit'
+import { MentorsPage } from './pages/Mentors'
+import { MentorProfilePage } from './pages/MentorProfile'
+import { MySessionsPage } from './pages/MySessions'
+import { AvailabilityManagerPage } from './pages/AvailabilityManager'
+import { SessionRoomPage } from './pages/SessionRoom'
+import { AdmissionsPage } from './pages/Admissions'
+import { ApplyPage } from './pages/ApplyPage'
+import { MyApplicationsPage } from './pages/MyApplications'
+import { ApplicationDetailPage } from './pages/ApplicationDetail'
+import { CounsellingPage } from './pages/Counselling'
+import { ScholarshipToolsPage } from './pages/ScholarshipTools'
+import { CollegeAdminPage } from './pages/CollegeAdmin'
+import { SuperAdminPage } from './pages/SuperAdmin'
+import { AiAssistantPage } from './pages/AiAssistant'
 import { NotFoundPage } from './pages/NotFound'
 
 const queryClient = new QueryClient({
@@ -96,6 +110,90 @@ export default function App() {
               <Route path="/network" element={<NetworkPage />} />
               <Route path="/network/:userId" element={<StudentProfilePage />} />
               <Route path="/community" element={<CommunityPage />} />
+              <Route path="/mentors" element={<MentorsPage />} />
+              <Route path="/mentors/:userId" element={<MentorProfilePage />} />
+              <Route path="/admissions" element={<AdmissionsPage />} />
+              <Route path="/scholarships/tools" element={<ScholarshipToolsPage />} />
+              <Route
+                path="/sessions"
+                element={
+                  <ProtectedRoute>
+                    <MySessionsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/sessions/:id/room"
+                element={
+                  <ProtectedRoute>
+                    <SessionRoomPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/mentor/availability"
+                element={
+                  <ProtectedRoute>
+                    <AvailabilityManagerPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/applications"
+                element={
+                  <ProtectedRoute>
+                    <MyApplicationsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/applications/new"
+                element={
+                  <ProtectedRoute>
+                    <ApplyPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/applications/:id"
+                element={
+                  <ProtectedRoute>
+                    <ApplicationDetailPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/counselling"
+                element={
+                  <ProtectedRoute>
+                    <CounsellingPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/college-admin/:collegeId"
+                element={
+                  <ProtectedRoute>
+                    <CollegeAdminPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin"
+                element={
+                  <ProtectedRoute>
+                    <SuperAdminPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/ai"
+                element={
+                  <ProtectedRoute>
+                    <AiAssistantPage />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="/connections"
                 element={

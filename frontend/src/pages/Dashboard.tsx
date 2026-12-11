@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Bell, Bookmark, MessageSquare, MessagesSquare, Pencil, Scale, Trash2, User, UserCheck, Users } from 'lucide-react'
+import { Bell, Bookmark, CalendarClock, CalendarCog, FileText, GraduationCap, ListChecks, MessageSquare, MessagesSquare, Pencil, Scale, Sparkles, Trash2, User, UserCheck, Users } from 'lucide-react'
 import { api } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { USER_ROLES } from '../lib/types'
@@ -178,6 +178,45 @@ export function DashboardPage() {
                 <Link to="/community">
                   <Button variant="outline" size="sm" className="w-full justify-start">
                     <MessagesSquare className="h-4 w-4" aria-hidden /> Community
+                  </Button>
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Your tools — Phases 3–6: mentoring, applications, counselling, AI. */}
+          <Card>
+            <CardHeader title="Your tools" subtitle="Mentoring, applications and more." />
+            <CardContent>
+              <div className="flex flex-col gap-2">
+                <Link to="/mentors">
+                  <Button variant="outline" size="sm" className="w-full justify-start">
+                    <GraduationCap className="h-4 w-4" aria-hidden /> Find a mentor
+                  </Button>
+                </Link>
+                <Link to="/sessions">
+                  <Button variant="outline" size="sm" className="w-full justify-start">
+                    <CalendarClock className="h-4 w-4" aria-hidden /> My sessions
+                  </Button>
+                </Link>
+                <Link to="/applications">
+                  <Button variant="outline" size="sm" className="w-full justify-start">
+                    <FileText className="h-4 w-4" aria-hidden /> My applications
+                  </Button>
+                </Link>
+                <Link to="/counselling">
+                  <Button variant="outline" size="sm" className="w-full justify-start">
+                    <ListChecks className="h-4 w-4" aria-hidden /> Counselling tracker
+                  </Button>
+                </Link>
+                <Link to="/ai">
+                  <Button variant="outline" size="sm" className="w-full justify-start">
+                    <Sparkles className="h-4 w-4" aria-hidden /> AI assistant
+                  </Button>
+                </Link>
+                <Link to="/mentor/availability">
+                  <Button variant="outline" size="sm" className="w-full justify-start">
+                    <CalendarCog className="h-4 w-4" aria-hidden /> Mentor availability
                   </Button>
                 </Link>
               </div>

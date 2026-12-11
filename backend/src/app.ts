@@ -23,6 +23,15 @@ import { connectionsRouter } from './routes/connections';
 import { conversationsRouter } from './routes/conversations';
 import { postsRouter, reportsRouter } from './routes/posts';
 import { reviewsRouter } from './routes/reviews';
+import { mentorsRouter } from './routes/mentors';
+import { sessionsRouter } from './routes/sessions';
+import { paymentsRouter, paymentsWebhookRouter } from './routes/payments';
+import { applicationsRouter } from './routes/applications';
+import { counsellingRouter } from './routes/counselling';
+import { cutoffsRouter } from './routes/cutoffs';
+import { collegeAdminRouter } from './routes/collegeAdmin';
+import { superAdminRouter } from './routes/superAdmin';
+import { aiRouter } from './routes/ai';
 
 export function createApp(): Express {
   const env = getEnv();
@@ -35,6 +44,9 @@ export function createApp(): Express {
       credentials: true,
     }),
   );
+  // Phase 3 — Razorpay webhook needs the raw body for HMAC verification, so
+  // it is mounted BEFORE express.json() (the webhook router parses raw itself).
+  app.use('/api/payments/webhook', paymentsWebhookRouter);
   app.use(express.json({ limit: '100kb' }));
 
   // 100 requests / 15 min per IP on all API routes.
@@ -72,6 +84,20 @@ export function createApp(): Express {
   // Reviews router is mounted at /api and defines its full paths
   // (/colleges/:slug/reviews, /reviews/:id/...) itself.
   app.use('/api', reviewsRouter);
+  // Phase 3 — Mentoring + payments.
+  app.use('/api/mentors', mentorsRouter);
+  app.use('/api/sessions', sessionsRouter);
+  app.use('/api/payments', paymentsRouter);
+  // Phase 4 — Admissions. Routers define their full paths
+  // (/applications, /admission-info, /counselling, /cutoffs) themselves.
+  app.use('/api', applicationsRouter);
+  app.use('/api', counsellingRouter);
+  app.use('/api', cutoffsRouter);
+  // Phase 5 — Admin dashboards.
+  app.use('/api/college-admin', collegeAdminRouter);
+  app.use('/api/admin', superAdminRouter);
+  // Phase 6 — AI assistant.
+  app.use('/api/ai', aiRouter);
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({ error: 'Not found' });

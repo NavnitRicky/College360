@@ -4,11 +4,11 @@
 // started from a profile or the Connections page — creating one requires
 // an accepted connection, enforced by the backend (403 is surfaced
 // honestly where the conversation is started).
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { MessageSquare, Send } from 'lucide-react'
-import { api, ApiClientError } from '../lib/api'
+import { api, API_URL, ApiClientError } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { profileDisplayName } from '../components/ConnectButton'
 import { EmptyState } from '../components/EmptyState'
@@ -52,6 +52,33 @@ export function MessagesPage() {
   const active = (conversations.data?.data ?? []).find((c) => c.id === conversationId) ?? null
   const activeName = active ? profileDisplayName(active.other_participant) : 'Conversation'
 
+  // Mark the other participant's messages as read (POST /api/conversations/:id/read).
+  // Best-effort: a failure here must never break the chat view. The call uses
+  // the same VITE_API_URL + Bearer-token pattern as the queries above.
+  const markRead = useCallback(
+    async (id: string) => {
+      try {
+        const token = await getToken()
+        if (!token) return
+        await fetch(`${API_URL}/api/conversations/${encodeURIComponent(id)}/read`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        })
+        await queryClient.invalidateQueries({ queryKey: ['conversations'] })
+      } catch {
+        // Read-marking is best-effort; ignore failures silently.
+      }
+    },
+    [getToken, queryClient],
+  )
+
+  // Mark as read once the thread loads successfully.
+  useEffect(() => {
+    if (messages.isSuccess && conversationId) {
+      void markRead(conversationId)
+    }
+  }, [messages.isSuccess, conversationId, markRead])
+
   // Auto-scroll to the latest message when the thread loads or grows.
   useEffect(() => {
     const el = scrollRef.current
@@ -77,6 +104,8 @@ export function MessagesPage() {
       setDraft('')
       await queryClient.invalidateQueries({ queryKey: ['messages', conversationId] })
       await queryClient.invalidateQueries({ queryKey: ['conversations'] })
+      // Sending also marks the other participant's messages as read.
+      await markRead(conversationId)
     } catch (err) {
       setSendError(err instanceof ApiClientError ? err.message : 'Message could not be sent. Please try again.')
     } finally {

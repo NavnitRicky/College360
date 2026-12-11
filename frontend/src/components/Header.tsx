@@ -10,6 +10,8 @@ const NAV_LINKS = [
   { to: '/compare', label: 'Compare' },
   { to: '/network', label: 'Network' },
   { to: '/community', label: 'Community' },
+  { to: '/mentors', label: 'Mentors' },
+  { to: '/admissions', label: 'Admissions' },
   { to: '/exams', label: 'Exams' },
   { to: '/scholarships', label: 'Scholarships' },
   { to: '/about', label: 'About' },
@@ -51,7 +53,7 @@ export function Header() {
           <Button
             variant="ghost"
             size="sm"
-            className="hidden sm:inline-flex"
+            className="hidden whitespace-nowrap sm:inline-flex"
             onClick={() => navigate('/explore')}
             aria-label="Search colleges"
           >
@@ -70,6 +72,7 @@ export function Header() {
               <Button
                 variant="ghost"
                 size="sm"
+                className="whitespace-nowrap"
                 onClick={async () => {
                   await signOut()
                   navigate('/')
@@ -82,10 +85,10 @@ export function Header() {
             </>
           ) : (
             <>
-              <Button variant="ghost" size="sm" onClick={() => navigate('/login')}>
+              <Button variant="ghost" size="sm" className="whitespace-nowrap" onClick={() => navigate('/login')}>
                 Log in
               </Button>
-              <Button variant="primary" size="sm" onClick={() => navigate('/register')}>
+              <Button variant="primary" size="sm" className="whitespace-nowrap" onClick={() => navigate('/register')}>
                 Sign up
               </Button>
             </>

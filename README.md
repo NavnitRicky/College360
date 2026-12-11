@@ -16,9 +16,14 @@ backend routes `students`, `profile`, `verification`, `connections`,
 `conversations`, `posts`, `reports`, `reviews`; frontend pages `/network`,
 `/network/:userId`, `/connections`, `/messages`, `/community`,
 `/profile/edit`, plus the rewired Reviews tab on college detail pages).
-Mentoring bookings, applications / counselling, admin dashboards, AI
-assistant and payments are **later phases** and are intentionally not in
-this codebase yet.
+**Phases 3–6 status (built 2026-12-11, verified locally):** mentoring with
+Razorpay payments (`005`+`006`), multi-college applications + counselling +
+cutoffs + scholarship tools (`007`+`008`), college-admin and super-admin
+dashboards (`009`+`010`), and a Groq-grounded AI assistant (no new SQL).
+Run the migrations in order 001–010 in the Supabase SQL Editor (005 must run
+before 007 and 009). The user must also create the private Storage bucket
+`application-documents` and set `SUPER_ADMIN_EMAILS`, `RAZORPAY_WEBHOOK_SECRET`
+and `GROQ_API_KEY` — see `backend/.env.example`.
 
 ## Architecture
 
@@ -38,9 +43,14 @@ College360/
   only for writes.
 - **Auth:** Supabase Auth (email/password) with role selection on register:
   student / current student / alumni / parent.
-- **Payments:** Razorpay is a Phase 2+ integration — the backend has
-  `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` placeholders in `.env.example`
-  but no payment code yet.
+- **Payments:** Razorpay is implemented (Phase 3): server-side order creation
+  from server-computed prices, HMAC-SHA256 verification + live payment fetch,
+  webhook handling, duplicate prevention. Test keys in `backend/.env`
+  (`RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET`);
+  register `https://<backend>/api/payments/webhook` in the Razorpay dashboard.
+  Video calling is NOT connected — mentoring sessions use the mentor's
+  external meeting link; the AI assistant needs `GROQ_API_KEY` (free tier)
+  or it reports "not configured" honestly.
 
 ## Honest data policy
 
