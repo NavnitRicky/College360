@@ -19,7 +19,7 @@ import {
 
 export const collegesRouter = Router();
 
-const sortEnum = z.enum(['relevance', 'fees_asc', 'fees_desc', 'rank', 'popularity', 'recent']);
+const sortEnum = z.enum(['relevance', 'fees_asc', 'fees_desc', 'rank', 'nirf', 'popularity', 'recent']);
 
 const listQuerySchema = z.object({
   q: z.string().trim().max(200).optional(),
@@ -172,6 +172,7 @@ collegesRouter.get('/', validateQuery(listQuerySchema), async (req: Request, res
     let qb = applyFilters(sb.from('colleges').select('*', { count: 'exact' }));
     switch (query.sort) {
       case 'rank':
+      case 'nirf':
         qb = qb.order('nirf_rank', { ascending: true, nullsFirst: false });
         break;
       case 'recent':
