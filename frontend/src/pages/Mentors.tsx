@@ -9,6 +9,7 @@ import { BadgeCheck, GraduationCap, Search, Star } from 'lucide-react'
 import { api } from '../lib/api'
 import { formatPrice, mentoringApi, type MentorProfile } from '../lib/apiMentoring'
 import { useAuth } from '../context/AuthContext'
+import { ProfileAvatar } from '../components/ProfileAvatar'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
@@ -16,22 +17,15 @@ import { Pagination } from '../components/Pagination'
 import { Button } from '../components/ui/button'
 import { Input, Select } from '../components/ui/input'
 import { Badge } from '../components/ui/badge'
-import { Card } from '../components/ui/card'
 
 const PAGE_SIZE = 12
 
 function MentorCard({ mentor }: { mentor: MentorProfile }) {
   const name = mentor.profile.full_name ?? 'Mentor'
-  const initial = name.trim().charAt(0).toUpperCase() || '?'
   return (
-    <Card className="flex flex-col p-5">
+    <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:border-slate-300 hover:shadow-md">
       <div className="flex items-start gap-3">
-        <span
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-navy text-lg font-bold text-white"
-          aria-hidden
-        >
-          {initial}
-        </span>
+        <ProfileAvatar profile={mentor.profile} size="md" />
         <div className="min-w-0">
           <Link to={`/mentors/${mentor.user_id}`} className="font-semibold text-ink hover:underline">
             {name}
@@ -71,7 +65,7 @@ function MentorCard({ mentor }: { mentor: MentorProfile }) {
           <Button size="sm">View profile</Button>
         </Link>
       </div>
-    </Card>
+    </div>
   )
 }
 
@@ -124,8 +118,8 @@ export function MentorsPage() {
     <div className="container-x py-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold text-ink">Find a mentor</h1>
-          <p className="mt-1 text-muted">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Find a mentor</h1>
+          <p className="mt-1 text-slate-600">
             Book a 1:1 session with a student or alumnus from a college — for guidance on courses, exams, or
             careers.
           </p>

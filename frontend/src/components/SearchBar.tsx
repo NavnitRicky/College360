@@ -47,7 +47,7 @@ export function SearchBar({
         aria-label="City"
         className={size === 'lg' ? 'h-12 sm:w-44' : 'sm:w-44'}
       />
-      <Button type="submit" variant="secondary" size={size === 'lg' ? 'lg' : 'md'} className="shrink-0">
+      <Button type="submit" size={size === 'lg' ? 'lg' : 'md'} className="shrink-0">
         <Search className="h-4 w-4" aria-hidden /> Search
       </Button>
     </form>

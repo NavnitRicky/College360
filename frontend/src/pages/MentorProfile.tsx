@@ -19,6 +19,7 @@ import {
 } from '../lib/apiMentoring'
 import { ApiClientError } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
+import { ProfileAvatar } from '../components/ProfileAvatar'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
@@ -167,15 +168,10 @@ export function MentorProfilePage() {
         <div className="space-y-6">
           <Card>
             <CardContent className="flex flex-wrap items-start gap-4">
-              <span
-                className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-navy text-2xl font-bold text-white"
-                aria-hidden
-              >
-                {name.trim().charAt(0).toUpperCase() || '?'}
-              </span>
+              <ProfileAvatar profile={mentor.profile} size="lg" />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-extrabold text-ink">{name}</h1>
+                  <h1 className="text-2xl font-bold tracking-tight text-slate-900">{name}</h1>
                   {mentor.verified && (
                     <Badge tone="green">
                       <BadgeCheck className="h-3 w-3" aria-hidden /> Verified mentor

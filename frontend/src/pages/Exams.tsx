@@ -13,8 +13,8 @@ export function ExamsPage() {
 
   return (
     <div className="container-x py-8">
-      <h1 className="text-3xl font-extrabold text-ink">Entrance exams</h1>
-      <p className="mt-1 text-muted">
+      <h1 className="page-title">Entrance exams</h1>
+      <p className="page-subtitle">
         Major entrance exams for admission in India. Always verify dates on the official exam website.
       </p>
       <div className="mt-6">
@@ -27,10 +27,10 @@ export function ExamsPage() {
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {exams.data.data.map((e) => (
-              <Card key={e.id} className="p-5">
+              <Card key={e.id} className="p-5 transition hover:border-slate-300 hover:shadow-md">
                 <CardContent className="px-0 py-0">
                   <div className="flex items-start gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-navy-50 text-navy">
+                    <span className="icon-chip">
                       <ClipboardList className="h-5 w-5" aria-hidden />
                     </span>
                     <div>

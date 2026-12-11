@@ -11,6 +11,7 @@ import { MessageSquare, Send } from 'lucide-react'
 import { api, API_URL, ApiClientError } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { profileDisplayName } from '../components/ConnectButton'
+import { ProfileAvatar } from '../components/ProfileAvatar'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
@@ -115,12 +116,12 @@ export function MessagesPage() {
 
   return (
     <div className="container-x py-8">
-      <h1 className="text-3xl font-extrabold text-ink">Messages</h1>
-      <p className="mt-1 text-muted">Private messages with your connections.</p>
+      <h1 className="text-2xl font-bold tracking-tight text-slate-900">Messages</h1>
+      <p className="mt-1 text-slate-600">Private messages with your connections.</p>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-[340px_1fr]">
         {/* Conversation list */}
-        <aside className="card overflow-hidden" aria-label="Conversations">
+        <aside className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-label="Conversations">
           {conversations.isPending ? (
             <div className="p-5"><LoadingSkeleton lines={4} /></div>
           ) : conversations.isError ? (
@@ -148,9 +149,7 @@ export function MessagesPage() {
                     }`}
                     aria-current={c.id === conversationId ? 'true' : undefined}
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-navy text-sm font-bold text-white" aria-hidden>
-                      {profileDisplayName(c.other_participant).trim().charAt(0).toUpperCase() || '?'}
-                    </span>
+                    <ProfileAvatar profile={c.other_participant} size="sm" />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
                         <span className="truncate font-semibold text-ink">{profileDisplayName(c.other_participant)}</span>
@@ -170,7 +169,7 @@ export function MessagesPage() {
         </aside>
 
         {/* Chat view */}
-        <section className="card flex min-h-[480px] flex-col overflow-hidden" aria-label="Chat">
+        <section className="flex min-h-[480px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-label="Chat">
           {!conversationId ? (
             <div className="flex flex-1 items-center justify-center p-6">
               <EmptyState

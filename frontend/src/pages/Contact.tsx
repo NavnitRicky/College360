@@ -24,12 +24,12 @@ export function ContactPage() {
 
   return (
     <div className="container-x max-w-2xl py-12">
-      <h1 className="text-3xl font-extrabold text-ink">Contact us</h1>
-      <p className="mt-2 text-muted">
+      <h1 className="page-title">Contact us</h1>
+      <p className="page-subtitle">
         Questions about College360, a correction to a listing, or feedback? Send us a message.
       </p>
 
-      <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+      <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
         <strong>Note:</strong> College360 has no contact-form backend yet. Submitting this
         form opens your own email app with a pre-filled message — nothing is sent
         from this site.
@@ -52,11 +52,11 @@ export function ContactPage() {
           <Send className="h-4 w-4" aria-hidden /> Open email app to send
         </Button>
         {notice && (
-          <p className="text-sm text-muted" role="status">{notice}</p>
+          <p className="text-sm text-slate-600" role="status">{notice}</p>
         )}
       </form>
 
-      <p className="mt-6 flex items-center gap-2 text-sm text-muted">
+      <p className="mt-6 flex items-center gap-2 text-sm text-slate-600">
         <Mail className="h-4 w-4 text-royal" aria-hidden />
         Prefer email directly? Write to{' '}
         <a href="mailto:hello@college360.in" className="font-semibold text-royal hover:underline">hello@college360.in</a>

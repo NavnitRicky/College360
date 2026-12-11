@@ -244,6 +244,20 @@ export function SuperAdminPage() {
     onError: (e) => setMsg(e instanceof Error ? e.message : 'Could not update the college.'),
   })
 
+  const participatingToggle = useMutation({
+    mutationFn: async (v: { id: string; participating: boolean }) =>
+      adminApi.setCollegeParticipating(await tokenOrThrow(), v.id, v.participating),
+    onSuccess: async (_row, v) => {
+      setMsg(
+        v.participating
+          ? 'College is now participating — students can apply directly on College360.'
+          : 'College is no longer participating — students are sent to the college’s own admission portal.',
+      )
+      await invalidate([['super-admin-colleges'], ['super-admin-overview']])
+    },
+    onError: (e) => setMsg(e instanceof Error ? e.message : 'Could not update the college.'),
+  })
+
   const studentVerReview = useMutation({
     mutationFn: async (v: { id: string; status: 'approved' | 'rejected'; reason: string | null }) =>
       adminApi.reviewStudentVerification(await tokenOrThrow(), v.id, v.status, v.reason),
@@ -365,8 +379,8 @@ export function SuperAdminPage() {
 
   return (
     <div className="container-x py-8">
-      <h1 className="text-3xl font-extrabold text-ink">Super admin</h1>
-      <p className="mt-1 text-muted">Platform moderation, verifications, payments and audit log.</p>
+      <h1 className="text-2xl font-bold tracking-tight text-slate-900">Super admin</h1>
+      <p className="mt-1 text-slate-600">Platform moderation, verifications, payments and audit log.</p>
       {msg && <p className="mt-3 text-sm text-muted" role="status">{msg}</p>}
 
       <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Super admin sections">
@@ -524,23 +538,51 @@ export function SuperAdminPage() {
                           <th className="px-4 py-3 font-medium">College</th>
                           <th className="px-4 py-3 font-medium">City</th>
                           <th className="px-4 py-3 font-medium">Verification</th>
+                          <th className="px-4 py-3 font-medium">Direct apply</th>
                           <th className="px-4 py-3 font-medium">Verify</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {colleges.data.data.map((c) => (
-                          <tr key={c.id} className="border-b border-slate-50 align-top">
-                            <td className="px-4 py-3 font-semibold text-ink">{c.name}</td>
-                            <td className="px-4 py-3 text-muted">{c.city}, {c.state}</td>
-                            <td className="px-4 py-3"><Badge tone={tone(c.verification_status)}>{c.verification_status.replace(/_/g, ' ')}</Badge></td>
-                            <td className="px-4 py-3">
-                              <ApproveReject
-                                busy={collegeVerify.isPending}
-                                onReview={(status, reason) => collegeVerify.mutate({ id: c.id, status, reason })}
-                              />
-                            </td>
-                          </tr>
-                        ))}
+                        {colleges.data.data.map((c) => {
+                          const participating =
+                            c.participating === true
+                          const toggling =
+                            participatingToggle.isPending && participatingToggle.variables?.id === c.id
+                          return (
+                            <tr key={c.id} className="border-b border-slate-50 align-top">
+                              <td className="px-4 py-3 font-semibold text-ink">{c.name}</td>
+                              <td className="px-4 py-3 text-muted">{c.city}, {c.state}</td>
+                              <td className="px-4 py-3"><Badge tone={tone(c.verification_status)}>{c.verification_status.replace(/_/g, ' ')}</Badge></td>
+                              <td className="px-4 py-3">
+                                <button
+                                  type="button"
+                                  role="switch"
+                                  aria-checked={participating}
+                                  aria-label={`Direct apply for ${c.name}`}
+                                  disabled={toggling}
+                                  onClick={() =>
+                                    participatingToggle.mutate({ id: c.id, participating: !participating })
+                                  }
+                                  className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                                    participating ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-600'
+                                  }`}
+                                >
+                                  <span
+                                    className={`h-2 w-2 rounded-full ${participating ? 'bg-green-600' : 'bg-slate-400'}`}
+                                    aria-hidden
+                                  />
+                                  {toggling ? 'Saving…' : participating ? 'Participating' : 'Not participating'}
+                                </button>
+                              </td>
+                              <td className="px-4 py-3">
+                                <ApproveReject
+                                  busy={collegeVerify.isPending}
+                                  onReview={(status, reason) => collegeVerify.mutate({ id: c.id, status, reason })}
+                                />
+                              </td>
+                            </tr>
+                          )
+                        })}
                       </tbody>
                     </table>
                   </TableWrap>

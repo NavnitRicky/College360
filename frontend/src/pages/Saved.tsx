@@ -31,10 +31,10 @@ export function SavedPage() {
 
   return (
     <div className="container-x py-8">
-      <h1 className="flex items-center gap-2 text-3xl font-extrabold text-ink">
+      <h1 className="page-title flex items-center gap-2">
         <Bookmark className="h-7 w-7 text-royal" aria-hidden /> Saved colleges
       </h1>
-      <p className="mt-1 text-muted">Colleges you bookmarked, stored against your account.</p>
+      <p className="page-subtitle">Colleges you bookmarked, stored against your account.</p>
 
       <div className="mt-6">
         {saved.isPending ? (

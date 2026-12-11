@@ -32,6 +32,12 @@ import { Input, Select } from '../components/ui/input'
 import { DemoBadgeIf } from '../components/DemoBadge'
 import type { VerificationStatus } from '../lib/types'
 
+/** Only participating colleges get the direct apply flow on College360;
+ * everyone else links out to the college's own admission portal. */
+function isParticipating(college: { participating?: boolean } | null | undefined): boolean {
+  return college?.participating === true
+}
+
 function verificationLabel(status: VerificationStatus): string {
   switch (status) {
     case 'officially_verified':
@@ -185,8 +191,8 @@ export function AdmissionsPage() {
 
   return (
     <div className="container-x py-8">
-      <h1 className="text-3xl font-extrabold text-ink">Admissions</h1>
-      <p className="mt-1 max-w-3xl text-muted">
+      <h1 className="text-2xl font-bold tracking-tight text-slate-900">Admissions</h1>
+      <p className="mt-1 max-w-3xl text-slate-600">
         How admissions work, what each college asks for, application deadlines and published cutoffs.
         Everything here comes from the colleges&apos; own published information — where it is missing,
         the page says so.
@@ -194,7 +200,7 @@ export function AdmissionsPage() {
 
       {/* Admission guides */}
       <section aria-label="Admission guides" className="mt-8">
-        <h2 className="flex items-center gap-2 text-xl font-bold text-ink">
+        <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900">
           <BookOpen className="h-5 w-5 text-royal" aria-hidden /> Admission guides
         </h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -216,7 +222,7 @@ export function AdmissionsPage() {
 
       {/* Per-college admission information */}
       <section aria-label="College admission information" className="mt-10">
-        <h2 className="flex items-center gap-2 text-xl font-bold text-ink">
+        <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900">
           <GraduationCap className="h-5 w-5 text-royal" aria-hidden /> Admission information by college
         </h2>
         <div className="mt-4">
@@ -263,12 +269,25 @@ export function AdmissionsPage() {
                 title={selectedCollege.name}
                 subtitle={`${selectedCollege.city}, ${selectedCollege.state}`}
                 action={
-                  <Link to={`/applications/new?college=${selectedCollege.slug}`}>
-                    <Button size="sm">Apply now</Button>
-                  </Link>
+                  isParticipating(selectedCollege) ? (
+                    <Link to={`/applications/new?college=${selectedCollege.slug}`}>
+                      <Button size="sm">Apply now</Button>
+                    </Link>
+                  ) : info.application_url ? (
+                    <a href={info.application_url} target="_blank" rel="noreferrer">
+                      <Button size="sm" variant="outline">Apply on the college portal</Button>
+                    </a>
+                  ) : undefined
                 }
               />
               <CardContent>
+                {!isParticipating(selectedCollege) && (
+                  <p className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                    {selectedCollege.name} is not taking direct applications on College360 yet — it is
+                    not a participating institution. Apply through the college&apos;s own admission portal
+                    using the link below, and use the information on this page to prepare.
+                  </p>
+                )}
                 <div className="flex flex-wrap gap-2">
                   <Badge tone={verificationTone(info.verification_status)}>
                     {verificationLabel(info.verification_status)}
@@ -413,7 +432,7 @@ export function AdmissionsPage() {
 
       {/* Deadlines */}
       <section aria-label="Application deadlines" className="mt-10">
-        <h2 className="flex items-center gap-2 text-xl font-bold text-ink">
+        <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900">
           <CalendarDays className="h-5 w-5 text-royal" aria-hidden /> Application deadlines
         </h2>
         <div className="mt-4">
@@ -466,7 +485,7 @@ export function AdmissionsPage() {
 
       {/* Cutoffs browser */}
       <section aria-label="Cutoffs" className="mt-10">
-        <h2 className="flex items-center gap-2 text-xl font-bold text-ink">
+        <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900">
           <Scale className="h-5 w-5 text-royal" aria-hidden /> Published cutoffs
         </h2>
         <p className="mt-1 text-sm text-muted">

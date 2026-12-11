@@ -4,17 +4,15 @@ type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'ghostLight' | 'd
 type Size = 'sm' | 'md' | 'lg'
 
 const variants: Record<Variant, string> = {
-  primary:
-    'bg-navy text-white hover:bg-indigo shadow-soft focus-visible:ring-navy',
-  secondary:
-    'bg-royal text-white hover:bg-blue-700 focus-visible:ring-royal',
-  outline:
-    'border border-slate-300 bg-white text-ink hover:border-navy hover:text-navy focus-visible:ring-navy',
-  ghost: 'text-ink hover:bg-slate-100 focus-visible:ring-navy',
+  // Shared system: primary is Indigo #1E2A78, hover Deep Navy #0B1F4B.
+  primary: 'bg-[#1E2A78] text-white hover:bg-[#0B1F4B] shadow-sm',
+  // Secondary is a white button with a slate border (works on light and dark).
+  secondary: 'border border-slate-300 bg-white text-slate-900 hover:bg-slate-50',
+  outline: 'border border-slate-300 bg-white text-ink hover:border-navy hover:bg-slate-50 hover:text-navy',
+  ghost: 'text-ink hover:bg-slate-100',
   // For use on dark backgrounds — transparent bg, white text/border.
-  ghostLight:
-    'border border-white/40 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white',
-  danger: 'bg-danger text-white hover:bg-red-700 focus-visible:ring-danger',
+  ghostLight: 'border border-white/40 bg-transparent text-white hover:bg-white/10 hover:text-white',
+  danger: 'bg-danger text-white hover:bg-red-700',
 }
 
 const sizes: Record<Size, string> = {
@@ -33,7 +31,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     <button
       ref={ref}
       type={type}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${variants[variant]} ${sizes[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl font-medium transition disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${variants[variant]} ${sizes[size]} ${className}`}
       {...props}
     />
   ),

@@ -68,6 +68,63 @@ const STEPS = ['Personal details', 'Academic details', 'Documents', 'Review & su
 
 type PayState = 'idle' | 'creating-order' | 'checkout' | 'verifying' | 'error'
 
+/** Only participating colleges get the direct apply flow; everyone else
+ * is sent to the college's own admission portal. */
+function isParticipatingCollege(college: { participating?: boolean } | null | undefined): boolean {
+  return college?.participating === true
+}
+
+/** Shown when the college is not a participating institution: no apply
+ * form, just an honest explanation and the official portal link. */
+function NonParticipatingCard({
+  college,
+  info,
+  infoLoading,
+}: {
+  college: { name: string; city: string; state: string; website?: string | null }
+  info: { application_url?: string | null } | null
+  infoLoading: boolean
+}) {
+  return (
+    <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <h2 className="text-lg font-semibold tracking-tight text-slate-900">
+        {college.name} does not take direct applications here
+      </h2>
+      <p className="mt-2 text-sm leading-relaxed text-slate-600">
+        {college.name} ({college.city}, {college.state}) is not a participating institution on
+        College360, so applications cannot be submitted through this site. Apply directly on the
+        college&apos;s own admission portal instead — the link below goes to the college&apos;s
+        official application page.
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {infoLoading ? (
+          <p className="text-sm text-slate-600" aria-busy="true">Finding the official application link…</p>
+        ) : info?.application_url ? (
+          <a href={info.application_url} target="_blank" rel="noreferrer">
+            <Button>
+              Apply on the college&apos;s official portal
+            </Button>
+          </a>
+        ) : college.website ? (
+          <a href={college.website} target="_blank" rel="noreferrer">
+            <Button>
+              Visit the college website to apply
+            </Button>
+          </a>
+        ) : (
+          <p className="text-sm text-slate-600">
+            No official application link is listed for this college yet — check the college&apos;s
+            website directly.
+          </p>
+        )}
+        <Link to="/admissions">
+          <Button variant="outline">Back to admissions</Button>
+        </Link>
+      </div>
+    </div>
+  )
+}
+
 export function ApplyPage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -266,7 +323,7 @@ export function ApplyPage() {
       <Link to="/admissions" className="inline-flex items-center gap-1 text-sm font-semibold text-royal hover:underline">
         <ArrowLeft className="h-4 w-4" aria-hidden /> Back to admissions
       </Link>
-      <h1 className="mt-4 text-3xl font-extrabold text-ink">Apply</h1>
+      <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">Apply</h1>
 
       {college.isPending ? (
         <div className="mt-6"><LoadingSkeleton lines={5} /></div>
@@ -274,9 +331,11 @@ export function ApplyPage() {
         <div className="mt-6">
           <ErrorState error={college.error} onRetry={() => college.refetch()} title="Could not load this college" />
         </div>
+      ) : !isParticipatingCollege(college.data) ? (
+        <NonParticipatingCard college={college.data} info={info} infoLoading={admissionInfo.isPending} />
       ) : (
         <>
-          <p className="mt-1 text-muted">
+          <p className="mt-1 text-slate-600">
             {college.data.name} — {college.data.city}, {college.data.state}
             {fee > 0 ? ` · Application fee ${formatINR(fee)}` : ' · Free application'}
           </p>

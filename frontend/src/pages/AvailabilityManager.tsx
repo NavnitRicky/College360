@@ -96,7 +96,7 @@ function BecomeMentorForm({ onDone }: { onDone: () => void }) {
     <Card>
       <CardHeader
         title="Become a mentor"
-        subtitle="List yourself in the mentor directory. Students will be able to book 1:1 sessions with you — free, or at the prices you set."
+        subtitle="List yourself in the mentor directory. Students will be able to book 1:1 sessions with you — free, or at the prices you set. Only verified students or alumni can list as mentors; complete student verification from your profile first if you have not already."
       />
       <CardContent>
         <form onSubmit={submit} className="space-y-4">
@@ -336,8 +336,8 @@ export function AvailabilityManagerPage() {
   if (myMentor.isError || !myMentor.data) {
     return (
       <div className="container-x py-8">
-        <h1 className="text-3xl font-extrabold text-ink">Mentor settings</h1>
-        <p className="mt-1 text-muted">Set your weekly availability and session prices.</p>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Mentor settings</h1>
+        <p className="mt-1 text-slate-600">Set your weekly availability and session prices.</p>
         <div className="mt-6">
           <BecomeMentorForm onDone={refreshAll} />
         </div>
@@ -351,8 +351,8 @@ export function AvailabilityManagerPage() {
     <div className="container-x py-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold text-ink">Mentor settings</h1>
-          <p className="mt-1 text-muted">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Mentor settings</h1>
+          <p className="mt-1 text-slate-600">
             Your weekly slots and prices, as students see them on{' '}
             <Link to={`/mentors/${mentor.user_id}`} className="font-medium text-royal hover:underline">
               your mentor profile

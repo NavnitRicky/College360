@@ -398,3 +398,200 @@ invalidates the conversations query so unread_count drops.
 RAZORPAY_WEBHOOK_SECRET (Phase 3 webhook), SUPER_ADMIN_EMAILS (Phases 4–5,
 comma-separated), GROQ_API_KEY (Phase 6), DAILY_API_KEY (Phase 3 video, future —
 no code reads it yet).
+
+## Audit + Redesign (built 2026-12-11, backend + database only)
+
+Migrations run in order after 001–010: `011_audit_redesign.sql` (tables +
+columns) → `012_rls_audit_redesign.sql` (RLS policies). Both are
+re-runnable (`IF NOT EXISTS` / `DROP POLICY IF EXISTS` / `ADD COLUMN IF
+NOT EXISTS`). No seed data in either. All FK targets already exist:
+`roommate_listings.college_id` → `colleges (id)` (001); `notifications`,
+`student_follows` user ids are plain uuid with NO FK to auth.users (same
+decoupling as Phases 1–2); `community_posts.post_type` is a column only.
+
+### 1. Participating flag — direct applications only for opt-in colleges
+
+- `colleges.participating boolean NOT NULL DEFAULT false` (011). All 8
+  demo colleges stay non-participating until a super admin opts one in.
+- Gate (400 with a clear message pointing at the college's official
+  admission portal): POST /api/applications, POST
+  /api/applications/:id/submit, POST
+  /api/applications/:id/create-payment-order. A missing / false value is
+  treated as not participating.
+- PATCH /api/admin/colleges/:id `{ participating: boolean }` (super admin
+  only, via requireSuperAdmin; audit-logged). `GET /api/colleges` and
+  `GET /api/colleges/:slug` already select `*`, so `participating`
+  surfaces there with no code change.
+- Admission portal link: GET /api/admission-info already returns
+  `application_url` (it selects `*` from `admission_information`, which
+  has had `application_url` since 007). Non-participating colleges link
+  out to that URL instead of the in-app apply flow. No code change needed.
+
+### 2. Notifications (in-app, DB-backed)
+
+Tables (011): `notifications` (id, user_id uuid NOT NULL, type text NOT
+NULL, title text NOT NULL, body text, link text, read_at timestamptz,
+metadata jsonb NOT NULL DEFAULT '{}', created_at; index on (user_id,
+created_at DESC) + partial index on unread). RLS (012): owner-only
+SELECT / UPDATE (read_at); NO public INSERT / DELETE — rows are written
+by the backend (service role) only.
+Backend: `backend/src/lib/notifications.ts` — `notify(supabase, userId,
+{ type, title, body, link })` (service-role insert, never throws — catch
+and log). Routes (`backend/src/routes/notifications.ts`, mounted
+/api/notifications): GET /api/notifications (auth, paginated, returns
+{ data, total, page, totalPages, unread_count }, optional
+unread_only=true), POST /api/notifications/:id/read, POST
+/api/notifications/read-all → { marked }. There is deliberately NO
+client-facing create endpoint.
+Notify call sites (each small and guarded): connections accept (notify
+requester), messages create (notify the other participant), session
+booking create (notify mentor) + accept/reject/cancel/complete (notify
+the other party), application status changes — applicant submit/withdraw/
+verify-payment via transitionApplication + college-admin status changes
+(notify applicant), student + institution verification approve/reject
+(notify requester), refund status change (notify user), report reviewed
+(notify reporter).
+
+### 3. Follow / unfollow
+
+Table (011): `student_follows` (follower_id uuid NOT NULL, following_id
+uuid NOT NULL, created_at; UNIQUE(follower_id, following_id); CHECK
+(follower_id <> following_id); indexes on both columns). RLS (012):
+public SELECT; INSERT / DELETE by the follower only
+(auth.uid() = follower_id); no UPDATE policy. Routes
+(`backend/src/routes/follows.ts`, mounted at /api/students): POST
+/api/students/:userId/follow (409 already following, 400 self-follow, 404
+unknown target — target must have a student or alumni profile), DELETE
+/api/students/:userId/follow (404 when not following), GET
+/api/students/:userId/followers, GET /api/students/:userId/following
+(public, paginated public profiles), GET
+/api/students/:userId/follow-status (auth; { following, followers_count,
+following_count }).
+
+### 4. Public events API
+
+Tables `college_events` / `event_registrations` already exist (009) but
+had NO public policies (service-role only). RLS (012): public SELECT on
+college_events (all rows); event_registrations SELECT of own rows only,
+INSERT / DELETE by the owner only (auth.uid() = user_id). Routes
+(`backend/src/routes/events.ts`, mounted /api/events): GET /api/events
+(public; filters event_type, college_id, from (ISO date/datetime,
+event_date >= from); sorted by event_date ascending; each event carries
+registration_count), GET /api/events/:id (public; + registration_count
+and registered_by_me with a valid token), POST /api/events/:id/register
+(auth; 409 if already registered), DELETE /api/events/:id/register
+(auth; 404 when not registered), GET /api/events/me/registrations
+(auth; registrations with the event attached). Event creation/deletion
+stays with college admins (collegeAdmin.ts).
+
+### 5. Roommate discovery
+
+Table (011): `roommate_listings` (user_id uuid NOT NULL, college_id FK
+colleges ON DELETE SET NULL, title text NOT NULL, description text,
+budget_min int, budget_max int (both >= 0, budget_max >= budget_min),
+location text, looking_for text, move_in_date date, status CHECK IN
+('open','closed') DEFAULT 'open', created_at, updated_at; index on
+(college_id, status)). RLS (012): public SELECT where status='open' plus
+own rows; INSERT / UPDATE / DELETE by the owner only. Routes
+(`backend/src/routes/roommates.ts`, mounted /api/roommates): GET
+/api/roommates (public; filters college_id, max_budget — a listing
+matches when budget_min is null or <= max_budget — status=open default;
+pagination), GET /api/roommates/:id, POST /api/roommates (auth, Zod),
+PUT /api/roommates/:id (owner only; a partial budget update is checked
+against the stored row), DELETE /api/roommates/:id (owner only), POST
+/api/roommates/:id/close (owner only; 400 when already closed).
+
+### 6. Communities + project posts
+
+Column (011): `community_posts.post_type text NOT NULL DEFAULT
+'discussion' CHECK IN ('discussion','project','question','announcement')`.
+GET /api/posts gains a `post_type` filter (existing `college_id` /
+`course_tag` / `sort` filters preserved, applied to the count query and
+both sort paths); POST /api/posts accepts an optional `post_type`
+(default 'discussion'). College / course communities are served by these
+filters — no new tables. No new RLS policy: the public SELECT from 004
+already covers the new column.
+
+### 7. Profile photos
+
+New PUBLIC Supabase Storage bucket named `profile-photos` (the user
+creates it in the dashboard: Storage → New bucket → name
+`profile-photos` → PUBLIC bucket, because profile photos are meant to be
+visible). Routes in `backend/src/routes/profile.ts`: POST
+/api/profile/me/photo/request-upload (auth; body { fileName, mimeType,
+size } — image/jpeg, image/png, image/webp only, ≤ 5 MB; returns a signed
+upload URL via service-role storage from bucket `profile-photos`, path
+`<userId>/<uuid>.<ext>`, 1-hour expiry; 503 with a clear message if the
+bucket is missing) and POST /api/profile/me/photo/confirm (auth; body
+{ path }; validates the path starts with the caller's own userId; updates
+avatar_url on student_profiles AND alumni_profiles when present, and
+returns the public URL). Migration 012 ends with a COMMENTED conditional
+DO block creating the storage.objects policies (public read; own-file
+upload/update/delete) — uncomment and run it AFTER creating the bucket;
+it guards on the bucket existing, so it never fails when the bucket is
+absent. Note: `alumni_profiles` had no `avatar_url` column before this
+change — 011 adds it (ADD COLUMN IF NOT EXISTS), and
+`mapAlumniProfile` now surfaces it.
+
+### Env vars (Audit + Redesign)
+None added. The bucket name is a constant, not a secret; no new keys or
+configuration are needed. `backend/.env.example` is unchanged.
+
+### Integration notes (coordinator, 2026-12-11)
+
+Cross-worker contracts reconciled after the four parallel builds:
+
+- **Roommate contract fixed (real bug found in integration):** the
+  social-side frontend originally sent `room_type` / `monthly_budget` /
+  `available_from`, which the backend Zod schemas silently strip — budgets
+  would always have been null and the filter/display dead. Frontend
+  (`lib/apiRoommates.ts`, `pages/Roommates.tsx`) now uses the backend
+  contract exactly: `budget_min` / `budget_max` (rupees/month),
+  `looking_for`, `move_in_date`; display via `formatBudgetRange()`.
+  Backend `routes/roommates.ts` now enriches list + detail with
+  `college_name` + `lister` (public profile) via `lib/networking.ts`
+  helpers — the frontend previously read both from raw rows that never
+  carried them. Tests added for the enrichment.
+- **Mentor verification gate (audit H3 fixed):** `PUT /api/mentors/me`
+  now returns 403 for first-time mentor sign-ups unless the caller has a
+  verified student/alumni profile or an approved `student_verifications`
+  row. Existing mentors may keep updating their profile. The directory
+  already shows a verified badge (`mentor.verified`). Test in
+  `backend/tests/audit-redesign.test.ts`.
+- **Shared API clients (no more local fetch helpers):** `post_type` is
+  now a first-class field — `lib/api.ts` `listPosts`/`createPost`,
+  `types.ts` `CommunityPost.post_type`, and `Community.tsx` uses them
+  (local helpers deleted). `participating` is typed on `CollegeSummary`
+  (so `CollegeDetail` inherits it) and `AdminCollegeRow`; the toggle
+  lives in `lib/apiAdmin.ts` `setCollegeParticipating` and `SuperAdmin`
+  uses it. Admissions/ApplyPage narrow casts removed.
+- **Header:** Roommates added to the "More" menu; the notifications bell
+  carries a live unread-count badge (refetch every 60s, logged-in only).
+- **ErrorBoundary:** `frontend/src/components/ErrorBoundary.tsx` wraps
+  `<App />` in `main.tsx` — render crashes show a recovery screen
+  instead of a blank page.
+- **Logos/covers rendered (audit: zero `<img>` tags before):**
+  `CollegeCard` shows `logo_url` (fallback: graduation-cap chip);
+  `CollegeDetail` shows `cover_url` as a banner and `logo_url` in the
+  header (both hidden on load error). Demo seed sets no URLs, so nothing
+  renders until a college admin adds them.
+- **Forgot-password not-configured notice:** the submit button is
+  disabled when Supabase is unconfigured; the page now also shows the
+  reason inline (previously the reason only appeared after a submit
+  that could never happen). Login/Register already showed this notice.
+
+### Still open after the audit + redesign (not fixed here)
+
+- **Main bundle ~870 kB** (audit Medium): new pages are lazy-loaded, but
+  the core bundle is still large. Further code-splitting (lazy-loading
+  the big static pages) is a follow-up, not a functional gap.
+- **Recruiter role** (audit Medium): exists only as a `recruiters`
+  company table, not a user role. No recruiter module was built — it was
+  not in the original six-role brief; needs a product decision.
+- **Message polling:** Messages refetch on navigation/send but do not
+  poll or use realtime; new messages from the other side appear on
+  refetch. Supabase Realtime is a follow-up.
+- **Live proof (audit H4):** migrations 001–012, Razorpay, Groq, email
+  verification/reset, Storage buckets, and auth flows have never run
+  against real services. Nothing in this programme changes that — it
+  must be proven on the user's machine with real keys (see README).

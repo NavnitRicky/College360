@@ -235,7 +235,7 @@ export function ApplicationDetailPage() {
         <>
           <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h1 className="text-2xl font-extrabold text-ink">
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
                 {app.college_slug ? (
                   <Link to={`/colleges/${app.college_slug}`} className="text-navy hover:text-royal">
                     {app.college_name ?? 'College'}
@@ -245,7 +245,7 @@ export function ApplicationDetailPage() {
                 )}
                 {app.course_name ? ` — ${app.course_name}` : ''}
               </h1>
-              <p className="mt-1 text-muted">
+              <p className="mt-1 text-slate-600">
                 {app.application_number}
                 {app.created_at ? ` · Created ${formatDate(app.created_at)}` : ''}
               </p>

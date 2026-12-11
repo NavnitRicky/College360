@@ -24,6 +24,7 @@
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { getSupabase } from '../lib/supabase';
+import { notify } from '../lib/notifications';
 import { requireAuth, type AuthedRequest } from '../lib/auth';
 import { getCollegeNames, getProfilesByUserIds, publicProfileFor } from '../lib/networking';
 import {
@@ -328,6 +329,36 @@ mentorsRouter.put('/me', requireAuth, validateBody(mentorProfileBodySchema), asy
   }
   const body = b<MentorProfileBody>(req);
   try {
+    // Audit H3: only verified students/alumni may list as mentors.
+    // Existing mentors may keep updating their profile; the gate applies
+    // to first-time mentor sign-ups only.
+    const existing = await loadMentorByUserId(sb, req.user!.id);
+    if (!existing) {
+      const [studentRes, alumniRes, verificationRes] = await Promise.all([
+        sb.from('student_profiles').select('verified').eq('user_id', req.user!.id).maybeSingle(),
+        sb.from('alumni_profiles').select('verified').eq('user_id', req.user!.id).maybeSingle(),
+        sb
+          .from('student_verifications')
+          .select('id')
+          .eq('user_id', req.user!.id)
+          .eq('status', 'approved')
+          .maybeSingle(),
+      ]);
+      if (studentRes.error) throw studentRes.error;
+      if (alumniRes.error) throw alumniRes.error;
+      if (verificationRes.error) throw verificationRes.error;
+      const verified =
+        (studentRes.data as Row | null)?.verified === true ||
+        (alumniRes.data as Row | null)?.verified === true ||
+        verificationRes.data !== null;
+      if (!verified) {
+        res.status(403).json({
+          error:
+            'Only verified students or alumni can list as mentors. Please complete student verification from your profile first.',
+        });
+        return;
+      }
+    }
     const row: Record<string, unknown> = { user_id: req.user!.id, is_mentor: true };
     for (const key of [
       'college_id',
@@ -538,6 +569,13 @@ mentorsRouter.post(
         .single();
       if (error) throw error;
       const booking = data as Row;
+      // Audit + Redesign: tell the mentor a session was requested.
+      await notify(sb, mentor.user_id as string, {
+        type: 'session',
+        title: 'New session request',
+        body: `A student requested a ${body.duration_min}-minute mentoring session.`,
+        link: '/sessions',
+      });
       res.status(201).json({ ...booking, payment_required: pricePaise > 0, price_paise: pricePaise });
     } catch (err) {
       const e = err as { code?: string };

@@ -38,12 +38,12 @@ export function CourseDetailPage() {
       <Link to="/courses" className="text-sm font-semibold text-royal hover:underline">← Back to Courses</Link>
       <div className="card mt-4 p-6">
         <div className="flex flex-wrap items-start gap-3">
-          <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-navy text-white">
+          <span className="icon-chip-lg">
             <BookOpen className="h-6 w-6" aria-hidden />
           </span>
           <div>
-            <h1 className="text-3xl font-extrabold text-ink">{c.name}</h1>
-            <p className="mt-1 text-muted">{c.degree ?? c.category}</p>
+            <h1 className="page-title">{c.name}</h1>
+            <p className="mt-1 text-slate-600">{c.degree ?? c.category}</p>
           </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">

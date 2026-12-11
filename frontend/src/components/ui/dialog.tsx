@@ -38,7 +38,7 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-md rounded-xl bg-white p-5 shadow-lift"
+        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-lift"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-3 flex items-start justify-between gap-4">

@@ -1,18 +1,25 @@
 import { Link } from 'react-router-dom'
-import { SearchX } from 'lucide-react'
-import { Button } from '../components/ui/button'
+import { Compass, SearchX } from 'lucide-react'
+import { EmptyState } from '../components/EmptyState'
 
 export function NotFoundPage() {
   return (
-    <div className="container-x flex flex-col items-center py-20 text-center">
-      <SearchX className="h-12 w-12 text-muted" aria-hidden />
-      <h1 className="mt-4 text-3xl font-extrabold text-ink">Page not found</h1>
-      <p className="mt-2 max-w-md text-muted">
-        The page you’re looking for doesn’t exist or was moved.
-      </p>
-      <Link to="/" className="mt-6">
-        <Button>Back to Home</Button>
-      </Link>
+    <div className="container-x py-20">
+      <EmptyState
+        title="Page not found"
+        description="The page you’re looking for doesn’t exist or was moved. Check the address, or head back to somewhere that does exist."
+        icon={<SearchX className="h-6 w-6" aria-hidden />}
+        action={
+          <span className="flex flex-wrap justify-center gap-3">
+            <Link to="/" className="btn-primary">
+              <Compass className="h-4 w-4" aria-hidden /> Back to Home
+            </Link>
+            <Link to="/explore" className="btn-secondary">
+              Explore colleges
+            </Link>
+          </span>
+        }
+      />
     </div>
   )
 }

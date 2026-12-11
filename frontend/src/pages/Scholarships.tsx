@@ -23,8 +23,8 @@ export function ScholarshipsPage() {
 
   return (
     <div className="container-x py-8">
-      <h1 className="text-3xl font-extrabold text-ink">Scholarships</h1>
-      <p className="mt-1 text-muted">
+      <h1 className="page-title">Scholarships</h1>
+      <p className="page-subtitle">
         Scholarships and funding opportunities. Always confirm eligibility and deadlines on the official provider page.
       </p>
 
@@ -48,10 +48,10 @@ export function ScholarshipsPage() {
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {scholarships.data.data.map((s) => (
-              <Card key={s.id} className="p-5">
+              <Card key={s.id} className="p-5 transition hover:border-slate-300 hover:shadow-md">
                 <CardContent className="px-0 py-0">
                   <div className="flex items-start gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet">
                       <Award className="h-5 w-5" aria-hidden />
                     </span>
                     <div>

@@ -32,6 +32,11 @@ import { cutoffsRouter } from './routes/cutoffs';
 import { collegeAdminRouter } from './routes/collegeAdmin';
 import { superAdminRouter } from './routes/superAdmin';
 import { aiRouter } from './routes/ai';
+// Audit + Redesign.
+import { notificationsRouter } from './routes/notifications';
+import { followsRouter } from './routes/follows';
+import { eventsRouter } from './routes/events';
+import { roommatesRouter } from './routes/roommates';
 
 export function createApp(): Express {
   const env = getEnv();
@@ -98,6 +103,12 @@ export function createApp(): Express {
   app.use('/api/admin', superAdminRouter);
   // Phase 6 — AI assistant.
   app.use('/api/ai', aiRouter);
+  // Audit + Redesign — notifications, follows (mounted alongside the
+  // student directory), public events, roommate discovery.
+  app.use('/api/notifications', notificationsRouter);
+  app.use('/api/students', followsRouter);
+  app.use('/api/events', eventsRouter);
+  app.use('/api/roommates', roommatesRouter);
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({ error: 'Not found' });

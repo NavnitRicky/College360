@@ -45,6 +45,7 @@ type Sb = NonNullable<ReturnType<typeof getSupabase>>;
 const listQuerySchema = z.object({
   college_id: uuidSchema.optional(),
   course_tag: z.string().trim().max(100).optional(),
+  post_type: z.enum(['discussion', 'project', 'question', 'announcement']).optional(),
   sort: z.enum(['latest', 'trending']).default('latest'),
   ...paginationSchema,
 });
@@ -83,6 +84,7 @@ postsRouter.get('/', optionalAuth, validateQuery(listQuerySchema), async (req: R
       let countQb = sb.from('community_posts').select('id', { count: 'exact', head: true });
       if (query.college_id) countQb = countQb.eq('college_id', query.college_id);
       if (query.course_tag) countQb = countQb.eq('course_tag', query.course_tag);
+      if (query.post_type) countQb = countQb.eq('post_type', query.post_type);
       const { count, error } = await countQb;
       if (error) throw error;
       total = count ?? 0;
@@ -97,6 +99,7 @@ postsRouter.get('/', optionalAuth, validateQuery(listQuerySchema), async (req: R
       let qb = sb.from('community_posts').select('*');
       if (query.college_id) qb = qb.eq('college_id', query.college_id);
       if (query.course_tag) qb = qb.eq('course_tag', query.course_tag);
+      if (query.post_type) qb = qb.eq('post_type', query.post_type);
       const { from, to } = paginationRange(query.page, query.limit);
       const { data, error } = await qb.order('created_at', { ascending: false }).range(from, to);
       if (error) throw error;
@@ -107,6 +110,7 @@ postsRouter.get('/', optionalAuth, validateQuery(listQuerySchema), async (req: R
       let qb = sb.from('community_posts').select('*');
       if (query.college_id) qb = qb.eq('college_id', query.college_id);
       if (query.course_tag) qb = qb.eq('course_tag', query.course_tag);
+      if (query.post_type) qb = qb.eq('post_type', query.post_type);
       const { data, error } = await qb.order('created_at', { ascending: false }).limit(1000);
       if (error) throw error;
       const all = (data ?? []) as Row[];
@@ -166,6 +170,7 @@ const postBodySchema = z.object({
   body: z.string().trim().min(1).max(5000),
   college_id: uuidSchema.optional().nullable(),
   course_tag: z.string().trim().max(100).optional().nullable(),
+  post_type: z.enum(['discussion', 'project', 'question', 'announcement']).optional().default('discussion'),
   media_url: httpUrlSchema.optional().nullable(),
 });
 
@@ -197,6 +202,7 @@ postsRouter.post('/', requireAuth, validateBody(postBodySchema), async (req: Aut
         author_id: req.user!.id,
         college_id: body.college_id ?? null,
         course_tag: body.course_tag ?? null,
+        post_type: body.post_type,
         body: body.body,
         media_url: body.media_url ?? null,
       })

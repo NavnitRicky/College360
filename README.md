@@ -151,17 +151,30 @@ Without Supabase env configured, data endpoints answer
 
 ## Verification (done in the VM, 2026-12-11)
 
-- Backend: `npm run build` (tsc, zero errors); `npm test` **14/14 pass**
-  (10 API behaviour tests + 4 row-mapper unit tests). Live boot:
-  `/api/health` → 200, `/api/colleges` → 503 (no env, expected),
-  `/api/compare` with 1 id → 400, `/api/saved` without token → 401.
-- Frontend: `npm run build` passes (one chunk-size warning: 532 kB single
-  bundle — code-splitting is a Phase 2 optimisation). Served via
-  `vite preview` against a temporary mock API and checked with headless
-  Chromium: **10 pages, 0 console errors, 0 horizontal overflow** at
-  1440px and 390px (Home, Explore, College detail, Compare, Exams,
-  Scholarships, Courses). Screenshots inspected: demo badges render,
-  compare highlights differences, empty states are honest.
+- Backend: `npm run build` (tsc, zero errors); `npm test` **123/123 pass**
+  (API behaviour, networking, mentoring + Razorpay, admissions, admin,
+  AI, read-marking, and audit/redesign suites — all against an in-memory
+  fake Supabase). Live boot: `/api/health` → 200, `/api/colleges` → 503
+  (no env, expected), `/api/compare` with 1 id → 400, `/api/saved`
+  without token → 401.
+- Frontend: `npm run build` passes (one chunk-size warning: the main
+  chunk is ~870 kB — the new pages are lazy-loaded, but the core bundle
+  is still large; further code-splitting is a known optimisation).
+  Served via `vite preview` against the real backend (no env) and checked
+  with headless Chromium: **32 routes × 1440px and 390px = 64 checks,
+  0 console errors, 0 horizontal overflow**, plus 22 interaction checks
+  (validation states, menus, retry buttons, honest not-configured states)
+  all passing. Migrations 001–012 and Razorpay/Groq/email flows are still
+  **not proven live** — they need the user's Supabase project + keys.
+- Audit + Redesign (2026-12-11): full codebase audit — see
+  `~/workspace/College360-audit-report-2026-12-11.md` (33 findings: 0
+  Critical, 4 High, 17 Medium, 12 Low). All 4 High findings are fixed in
+  code: password reset flow, email-verification UX, mentor sign-up now
+  requires verification, and the remaining "not proven live" risk is
+  documented, not hidden. Premium redesign applied to every page; new
+  features: notifications, follow/unfollow, public events, roommate
+  discovery, profile-photo uploads, participating-college gating for
+  direct applications. Migrations 011–012 run after 001–010.
 - Integration fixes applied during verification: backend now flattens
   embedded Supabase relations into the frontend's flat shapes
   (`backend/src/lib/mappers.ts` — course names, fee course names, saved

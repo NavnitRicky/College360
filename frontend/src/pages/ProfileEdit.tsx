@@ -8,9 +8,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { BadgeCheck, ShieldCheck, ShieldAlert, ShieldQuestion } from 'lucide-react'
-import { api, ApiClientError } from '../lib/api'
+import { BadgeCheck, Camera, Loader2, ShieldCheck, ShieldAlert, ShieldQuestion, Upload } from 'lucide-react'
+import { api, API_URL, ApiClientError, authHeaders } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
+import { ProfileAvatar } from '../components/ProfileAvatar'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
@@ -46,6 +47,88 @@ const profileSchema = z.object({
 
 type ProfileValues = z.infer<typeof profileSchema>
 
+const PHOTO_MIME = ['image/jpeg', 'image/png', 'image/webp']
+const PHOTO_MAX_BYTES = 5 * 1024 * 1024
+
+/** PUT a file to a signed URL with real upload progress (fetch has none). */
+function putFileWithProgress(
+  url: string,
+  file: File,
+  onProgress: (pct: number) => void,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('PUT', url)
+    xhr.setRequestHeader('Content-Type', file.type)
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100))
+    }
+    xhr.onload = () =>
+      xhr.status >= 200 && xhr.status < 300
+        ? resolve()
+        : reject(new Error('The file upload failed. Please try again.'))
+    xhr.onerror = () => reject(new Error('The file upload failed. Check your connection and try again.'))
+    xhr.send(file)
+  })
+}
+
+/**
+ * Profile-photo upload endpoints (audit contract). The shared api client
+ * does not carry them, so they are called directly with the same base
+ * URL, auth header and error shape. The public `profile-photos` bucket
+ * is created in the Supabase dashboard; until it exists the endpoint
+ * answers 503, which is shown honestly instead of a fake success.
+ */
+async function requestPhotoUpload(
+  token: string,
+  input: { fileName: string; mimeType: string; size: number },
+): Promise<{ uploadUrl: string; path: string }> {
+  const res = await fetch(`${API_URL}/api/profile/me/photo/request-upload`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
+    body: JSON.stringify(input),
+  })
+  let body: unknown = null
+  try {
+    body = await res.json()
+  } catch {
+    body = null
+  }
+  if (!res.ok) {
+    const msg =
+      body && typeof body === 'object' && 'error' in body && typeof (body as { error: unknown }).error === 'string'
+        ? (body as { error: string }).error
+        : `Request failed (${res.status})`
+    throw new ApiClientError(msg, res.status)
+  }
+  return body as { uploadUrl: string; path: string }
+}
+
+async function confirmPhotoUpload(
+  token: string,
+  input: { path: string },
+): Promise<{ avatar_url?: string | null }> {
+  const res = await fetch(`${API_URL}/api/profile/me/photo/confirm`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
+    body: JSON.stringify(input),
+  })
+  let body: unknown = null
+  try {
+    body = await res.json()
+  } catch {
+    body = null
+  }
+  if (!res.ok) {
+    const msg =
+      body && typeof body === 'object' && 'error' in body && typeof (body as { error: unknown }).error === 'string'
+        ? (body as { error: string }).error
+        : `Request failed (${res.status})`
+    throw new ApiClientError(msg, res.status)
+  }
+  return body as { avatar_url?: string | null }
+}
+
 function splitList(value?: string): string[] {
   return (value ?? '')
     .split(',')
@@ -62,6 +145,12 @@ export function ProfileEditPage() {
   const [verifyError, setVerifyError] = useState<string | null>(null)
   const [documentUrl, setDocumentUrl] = useState('')
   const [requesting, setRequesting] = useState(false)
+  const [photoFile, setPhotoFile] = useState<File | null>(null)
+  const [photoProgress, setPhotoProgress] = useState<number | null>(null)
+  const [photoUploading, setPhotoUploading] = useState(false)
+  const [photoMsg, setPhotoMsg] = useState<string | null>(null)
+  const [photoError, setPhotoError] = useState<string | null>(null)
+  const [photoNotConfigured, setPhotoNotConfigured] = useState(false)
 
   const myProfile = useQuery({
     queryKey: ['my-profile'],
@@ -101,6 +190,7 @@ export function ProfileEditPage() {
     reset,
     watch,
     control,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<ProfileValues>({
     resolver: zodResolver(profileSchema),
@@ -172,6 +262,55 @@ export function ProfileEditPage() {
     }
   }
 
+  /** File picker → request-upload → PUT to the signed URL → confirm.
+   * The confirmed photo becomes the profile avatar immediately. */
+  const uploadPhoto = async () => {
+    setPhotoMsg(null)
+    setPhotoError(null)
+    setPhotoNotConfigured(false)
+    if (!photoFile) return
+    if (!PHOTO_MIME.includes(photoFile.type)) {
+      setPhotoError('Only JPEG, PNG and WebP photos are accepted.')
+      return
+    }
+    if (photoFile.size > PHOTO_MAX_BYTES) {
+      setPhotoError('Photos must be 5 MB or smaller.')
+      return
+    }
+    const token = await getToken()
+    if (!token) return
+    setPhotoUploading(true)
+    setPhotoProgress(0)
+    try {
+      const { uploadUrl, path } = await requestPhotoUpload(token, {
+        fileName: photoFile.name,
+        mimeType: photoFile.type,
+        size: photoFile.size,
+      })
+      await putFileWithProgress(uploadUrl, photoFile, setPhotoProgress)
+      const confirmed = await confirmPhotoUpload(token, { path })
+      // The confirm response may not carry the public URL — re-read
+      // the profile so the form holds the real avatar URL.
+      const fresh = confirmed.avatar_url ? null : await api.getMyProfile(token)
+      const url = confirmed.avatar_url ?? fresh?.avatar_url ?? null
+      if (url) setValue('avatar_url', url)
+      setPhotoMsg(`${photoFile.name} uploaded — this is now your profile photo.`)
+      setPhotoFile(null)
+      await queryClient.invalidateQueries({ queryKey: ['my-profile'] })
+      await queryClient.invalidateQueries({ queryKey: ['students'] })
+      await queryClient.invalidateQueries({ queryKey: ['student'] })
+    } catch (e) {
+      if (e instanceof ApiClientError && e.status === 503) {
+        setPhotoNotConfigured(true)
+      } else {
+        setPhotoError(e instanceof ApiClientError ? e.message : 'The photo upload failed. Please try again.')
+      }
+    } finally {
+      setPhotoUploading(false)
+      setPhotoProgress(null)
+    }
+  }
+
   const requestVerification = async () => {
     setVerifyMsg(null)
     setVerifyError(null)
@@ -212,12 +351,65 @@ export function ProfileEditPage() {
 
   return (
     <div className="container-x max-w-3xl py-8">
-      <h1 className="text-3xl font-extrabold text-ink">Edit my profile</h1>
-      <p className="mt-1 text-muted">
+      <h1 className="text-2xl font-bold tracking-tight text-slate-900">Edit my profile</h1>
+      <p className="mt-1 text-slate-600">
         This is the public profile other students see in the Network directory.
       </p>
 
-      <form onSubmit={handleSubmit(onSave)} className="card mt-6 space-y-4 p-5" noValidate>
+      <form onSubmit={handleSubmit(onSave)} className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" noValidate>
+        <div>
+          <span className="label">Profile photo</span>
+          <div className="mt-1 flex flex-wrap items-center gap-4">
+            <ProfileAvatar
+              profile={{ avatar_url: watch('avatar_url')?.trim() || null, full_name: watch('full_name') }}
+              size="lg"
+            />
+            <div className="min-w-0 flex-1">
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => {
+                  setPhotoFile(e.target.files?.[0] ?? null)
+                  setPhotoMsg(null)
+                  setPhotoError(null)
+                }}
+                aria-label="Choose a profile photo"
+                className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border file:border-slate-300 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-900 hover:file:bg-slate-50"
+              />
+              <p className="mt-1 text-xs text-slate-600">JPEG, PNG or WebP, up to 5 MB.</p>
+            </div>
+            <Button onClick={uploadPhoto} disabled={!photoFile || photoUploading} size="sm">
+              {photoUploading ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              ) : (
+                <Upload className="h-4 w-4" aria-hidden />
+              )}
+              {photoUploading ? 'Uploading…' : 'Upload photo'}
+            </Button>
+          </div>
+          {photoProgress !== null && (
+            <div className="mt-3" aria-label={`Upload progress ${photoProgress}%`}>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                <div className="h-full bg-[#1E2A78] transition-all" style={{ width: `${photoProgress}%` }} />
+              </div>
+              <p className="mt-1 text-xs text-slate-600">Uploading… {photoProgress}%</p>
+            </div>
+          )}
+          {photoMsg && (
+            <p className="mt-2 text-sm font-medium text-green-700" role="status">{photoMsg}</p>
+          )}
+          {photoError && (
+            <p className="mt-2 text-sm text-danger" role="alert">{photoError}</p>
+          )}
+          {photoNotConfigured && (
+            <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800" role="alert">
+              <Camera className="mr-1 inline h-4 w-4" aria-hidden />
+              Photo uploads are not set up yet — the <code>profile-photos</code> storage bucket has not
+              been created in the Supabase dashboard. You can still paste a photo URL below.
+            </p>
+          )}
+        </div>
+
         <div>
           <label htmlFor="pe-name" className="label">Full name *</label>
           <Input id="pe-name" {...register('full_name')} />
@@ -314,7 +506,7 @@ export function ProfileEditPage() {
       </form>
 
       {/* Verification */}
-      <section className="card mt-6 p-5" aria-label="Enrolment verification">
+      <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-label="Enrolment verification">
         <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
           <ShieldCheck className="h-5 w-5 text-royal" aria-hidden /> Enrolment verification
         </h2>

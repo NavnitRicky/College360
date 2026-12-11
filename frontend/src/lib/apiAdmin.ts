@@ -214,6 +214,8 @@ export interface AdminCollegeRow {
   state: string
   city: string
   verification_status: string
+  /** Audit/redesign: direct applications only when true (default false). */
+  participating?: boolean
   created_at?: string
 }
 
@@ -442,6 +444,14 @@ export const adminApi = {
       method: 'POST',
       headers: authHeaders(token),
       body: JSON.stringify({ status, reason: reason ?? null }),
+    }),
+
+  /** Audit/redesign: mark a college as participating in direct applications (or not). */
+  setCollegeParticipating: (token: string, collegeId: string, participating: boolean) =>
+    request<AdminCollegeRow>(`/api/admin/colleges/${encodeURIComponent(collegeId)}`, {
+      method: 'PATCH',
+      headers: authHeaders(token),
+      body: JSON.stringify({ participating }),
     }),
 
   listStudentVerifications: (token: string, f: { status?: string; page?: number; limit?: number } = {}) =>

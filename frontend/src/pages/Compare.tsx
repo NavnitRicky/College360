@@ -95,10 +95,10 @@ export function ComparePage() {
 
   return (
     <div className="container-x py-8">
-      <h1 className="flex items-center gap-2 text-3xl font-extrabold text-ink">
+      <h1 className="page-title flex items-center gap-2">
         <Scale className="h-7 w-7 text-royal" aria-hidden /> Compare colleges
       </h1>
-      <p className="mt-1 text-muted">
+      <p className="page-subtitle">
         Compare {COMPARE_MIN}–{COMPARE_MAX} colleges side by side. Add colleges from Explore or a college page.
       </p>
 
@@ -134,8 +134,11 @@ export function ComparePage() {
             <ErrorState error={compare.error} onRetry={() => compare.refetch()} title="Could not load the comparison" />
           ) : (
             <>
-              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-soft">
+              <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <table className="w-full min-w-[640px] border-collapse text-sm">
+                  <caption className="sr-only">
+                    Side-by-side comparison of the selected colleges. Rows where the colleges differ are highlighted.
+                  </caption>
                   <thead>
                     <tr className="bg-navy text-white">
                       <th className="p-4 text-left font-semibold">Criteria</th>

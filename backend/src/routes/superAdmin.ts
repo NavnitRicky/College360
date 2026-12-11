@@ -18,6 +18,7 @@
 import { Router, type Response } from 'express';
 import { z } from 'zod';
 import { getSupabase } from '../lib/supabase';
+import { notify } from '../lib/notifications';
 import { requireAuth, type AuthedRequest } from '../lib/auth';
 import { isSuperAdminEmail, requireSuperAdmin } from '../middleware/requireAdmin';
 import {
@@ -261,6 +262,52 @@ const collegeVerifyBodySchema = z.object({
   reason: z.string().trim().max(1000).optional().nullable(),
 });
 
+// ---------------------------------------------------------------------------
+// PATCH /api/admin/colleges/:id — Audit + Redesign: set `participating`
+// ---------------------------------------------------------------------------
+const collegeParticipatingBodySchema = z.object({
+  participating: z.boolean(),
+});
+
+superAdminRouter.patch(
+  '/colleges/:id',
+  validateBody(collegeParticipatingBodySchema),
+  async (req: AuthedRequest, res: Response) => {
+    const sb = getSupabase();
+    if (!sb) {
+      serviceUnavailable(res);
+      return;
+    }
+    const { participating } = b<z.infer<typeof collegeParticipatingBodySchema>>(req);
+    try {
+      const { data: college, error: collegeError } = await sb
+        .from('colleges')
+        .select('id')
+        .eq('id', req.params.id)
+        .maybeSingle();
+      if (collegeError) throw collegeError;
+      if (!college) {
+        res.status(404).json({ error: 'College not found' });
+        return;
+      }
+      const { data, error } = await sb
+        .from('colleges')
+        .update({ participating })
+        .eq('id', req.params.id)
+        .select()
+        .maybeSingle();
+      if (error) throw error;
+      await writeAudit(sb, req.user?.id, 'college.participating.changed', 'college', req.params.id, {
+        participating,
+      });
+      res.json(data ?? college);
+    } catch (err) {
+      const e = err as { code?: string };
+      res.status(dbErrorStatus(e)).json({ error: 'Failed to update college' });
+    }
+  },
+);
+
 superAdminRouter.post(
   '/colleges/:collegeId/verify',
   validateBody(collegeVerifyBodySchema),
@@ -366,6 +413,16 @@ superAdminRouter.post(
       // Set the flag on whichever profile the user has (student, alumni, or both).
       await sb.from('student_profiles').update({ verified }).eq('user_id', userId);
       await sb.from('alumni_profiles').update({ verified }).eq('user_id', userId);
+      // Audit + Redesign: tell the requester the decision.
+      await notify(sb, userId, {
+        type: 'verification',
+        title: `Enrolment verification ${status}`,
+        body:
+          status === 'approved'
+            ? 'Your enrolment verification was approved.'
+            : 'Your enrolment verification was rejected.' + (reason ? ` Reason: ${reason}` : ''),
+        link: '/verification',
+      });
       await writeAudit(sb, req.user?.id, `student.verification.${status}`, 'student_verification', req.params.id, {
         user_id: userId,
         reason: reason ?? null,
@@ -436,6 +493,16 @@ superAdminRouter.post(
         .from('colleges')
         .update({ verification_status: verificationStatus })
         .eq('id', (verification as Row).college_id as string);
+      // Audit + Redesign: tell the college admin who requested it.
+      await notify(sb, (verification as Row).requested_by as string, {
+        type: 'verification',
+        title: `Institution verification ${status}`,
+        body:
+          status === 'approved'
+            ? 'Your institution verification was approved.'
+            : 'Your institution verification was rejected.' + (reason ? ` Reason: ${reason}` : ''),
+        link: '/admin',
+      });
       await writeAudit(sb, req.user?.id, `institution.verification.${status}`, 'institution_verification', req.params.id, {
         college_id: (verification as Row).college_id,
         verification_status: verificationStatus,
@@ -561,6 +628,18 @@ superAdminRouter.post(
         .select()
         .maybeSingle();
       if (error) throw error;
+      // Audit + Redesign: tell the reporter their report was reviewed.
+      if (report.reporter_id) {
+        await notify(sb, report.reporter_id as string, {
+          type: 'report',
+          title: 'Your report was reviewed',
+          body:
+            status === 'reviewed'
+              ? 'A report you submitted was reviewed by the moderation team.'
+              : 'A report you submitted was dismissed by the moderation team.',
+          link: '/community',
+        });
+      }
       await writeAudit(sb, req.user?.id, `report.${status}`, 'report', req.params.id, {
         kind: report.kind,
         action,
@@ -747,7 +826,7 @@ superAdminRouter.post(
     try {
       const { data: refund, error: refundError } = await sb
         .from('refunds')
-        .select('id')
+        .select('id, user_id')
         .eq('id', req.params.id)
         .maybeSingle();
       if (refundError) throw refundError;
@@ -762,6 +841,15 @@ superAdminRouter.post(
         .select()
         .maybeSingle();
       if (error) throw error;
+      // Audit + Redesign: tell the user the refund decision.
+      if ((refund as Row).user_id) {
+        await notify(sb, (refund as Row).user_id as string, {
+          type: 'refund',
+          title: `Refund ${status}`,
+          body: `Your refund request was ${status}.`,
+          link: '/payments',
+        });
+      }
       await writeAudit(sb, req.user?.id, `refund.${status}`, 'refund', req.params.id, {
         reason: reason ?? null,
       });

@@ -1,16 +1,44 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useMemo, useState, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Bell, Bookmark, CalendarClock, CalendarCog, FileText, GraduationCap, ListChecks, MessageSquare, MessagesSquare, Pencil, Scale, Sparkles, Trash2, User, UserCheck, Users } from 'lucide-react'
-import { api } from '../lib/api'
+import {
+  ArrowRight,
+  Award,
+  Bookmark,
+  CalendarClock,
+  CalendarCog,
+  CalendarDays,
+  ClipboardList,
+  Compass,
+  Eye,
+  FileText,
+  GraduationCap,
+  History,
+  ListChecks,
+  MessageSquare,
+  MessagesSquare,
+  Pencil,
+  Scale,
+  Sparkles,
+  Trash2,
+  User,
+  UserCheck,
+  Users,
+} from 'lucide-react'
+import { api, ApiClientError } from '../lib/api'
+import { apiAdmissions, APPLICATION_STATUS_LABELS } from '../lib/apiAdmissions'
+import { mentoringApi } from '../lib/apiMentoring'
 import { useAuth } from '../context/AuthContext'
-import { USER_ROLES } from '../lib/types'
+import { USER_ROLES, type MyProfile } from '../lib/types'
+import { clearRecentlyViewed, getRecentlyViewed } from '../lib/recentlyViewed'
+import { setCompareIds } from '../lib/compare'
+import { profileDisplayName, profileSummary } from '../components/ConnectButton'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
-import { LoadingSkeleton } from '../components/LoadingSkeleton'
+import { LoadingSkeleton, ListSkeleton } from '../components/LoadingSkeleton'
 import { CollegeCard } from '../components/CollegeCard'
 import { Button } from '../components/ui/button'
 import { Input, Select } from '../components/ui/input'
@@ -24,16 +52,84 @@ const profileSchema = z.object({
 
 type ProfileValues = z.infer<typeof profileSchema>
 
+/** Fields that make up the student-profile completion score. Every item is
+ *  a real field on the profile row — nothing is invented or assumed. */
+const COMPLETION_FIELDS: { label: string; filled: (p: MyProfile) => boolean }[] = [
+  { label: 'Full name', filled: (p) => !!p.full_name?.trim() },
+  { label: 'College', filled: (p) => !!p.college_id },
+  { label: 'Course', filled: (p) => !!p.course?.trim() },
+  { label: 'Branch', filled: (p) => !!p.branch?.trim() },
+  { label: 'Academic year', filled: (p) => p.academic_year != null },
+  { label: 'Graduation year', filled: (p) => p.graduation_year != null },
+  { label: 'Bio', filled: (p) => !!p.bio?.trim() },
+  { label: 'Skills', filled: (p) => (p.skills?.length ?? 0) > 0 },
+  { label: 'Interests', filled: (p) => (p.interests?.length ?? 0) > 0 },
+  { label: 'Achievements', filled: (p) => !!p.achievements?.trim() },
+  { label: 'Profile photo', filled: (p) => !!p.avatar_url?.trim() },
+]
+
+const ACTIVE_APP_STATUSES = [
+  'submitted',
+  'payment_pending',
+  'under_review',
+  'documents_required',
+  'shortlisted',
+  'interview_scheduled',
+  'offer_received',
+]
+
+function appTone(status: string): 'green' | 'red' | 'amber' | 'blue' {
+  if (status === 'accepted' || status === 'offer_received') return 'green'
+  if (status === 'rejected' || status === 'withdrawn') return 'red'
+  if (status === 'payment_pending' || status === 'documents_required') return 'amber'
+  return 'blue'
+}
+
+const fmtDate = (d: string) =>
+  new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })
+
+/** Small link-list card used for the Dashboard's navigation groups. */
+function LinkListCard({
+  title,
+  subtitle,
+  links,
+}: {
+  title: string
+  subtitle?: string
+  links: { to: string; label: string; icon: ReactNode }[]
+}) {
+  return (
+    <Card>
+      <CardHeader title={title} subtitle={subtitle} />
+      <CardContent>
+        <div className="flex flex-col gap-2">
+          {links.map((l) => (
+            <Link key={l.to} to={l.to}>
+              <Button variant="outline" size="sm" className="w-full justify-start">
+                {l.icon} {l.label}
+              </Button>
+            </Link>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
 export function DashboardPage() {
   const { user, role, getToken, updateProfile } = useAuth()
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
   const [profileMsg, setProfileMsg] = useState<string | null>(null)
+  const [recent, setRecent] = useState(getRecentlyViewed())
+
+  const getAuthedToken = async () => getToken()
 
   const saved = useQuery({
     queryKey: ['saved'],
     queryFn: async () => {
-      const token = await getToken()
+      const token = await getAuthedToken()
       if (!token) return { data: [] as never[] }
       return api.listSaved(token)
     },
@@ -41,10 +137,107 @@ export function DashboardPage() {
   const comparisons = useQuery({
     queryKey: ['comparisons'],
     queryFn: async () => {
-      const token = await getToken()
+      const token = await getAuthedToken()
       if (!token) return { data: [] as never[] }
       return api.listComparisons(token)
     },
+  })
+
+  // Own student profile — 404 means "no profile yet", not an error.
+  const myProfile = useQuery({
+    queryKey: ['profile', 'me'],
+    queryFn: async () => {
+      const token = await getAuthedToken()
+      if (!token) return null
+      try {
+        return await api.getMyProfile(token)
+      } catch (e) {
+        if (e instanceof ApiClientError && e.status === 404) return null
+        throw e
+      }
+    },
+    enabled: !!user,
+  })
+
+  const applications = useQuery({
+    queryKey: ['applications', 'dashboard'],
+    queryFn: async () => {
+      const token = await getAuthedToken()
+      if (!token) return { data: [], total: 0, page: 1, totalPages: 1 }
+      return apiAdmissions.listApplications(token, { limit: 20 })
+    },
+    enabled: !!user,
+  })
+
+  const admissionInfo = useQuery({
+    queryKey: ['admission-info', 'dashboard'],
+    queryFn: () => apiAdmissions.listAdmissionInfo(undefined, 1, 100),
+  })
+
+  const collegesAll = useQuery({
+    queryKey: ['colleges', 'all-for-dashboard'],
+    queryFn: () => api.listColleges({ limit: 100 }),
+    staleTime: 5 * 60_000,
+  })
+
+  const scholarships = useQuery({
+    queryKey: ['scholarships', 'dashboard'],
+    queryFn: () => api.listScholarships(),
+  })
+
+  const conversations = useQuery({
+    queryKey: ['conversations'],
+    queryFn: async () => {
+      const token = await getAuthedToken()
+      if (!token) return { data: [] as never[] }
+      return api.listConversations(token)
+    },
+    enabled: !!user,
+  })
+
+  const profile = myProfile.data ?? null
+  const savedIdsKey = (saved.data?.data ?? []).map((c) => c.id).join(',')
+
+  // Recommended colleges: same course as the profile first; popular
+  // colleges when the profile has no course yet. Saved ones are excluded.
+  const recommended = useQuery({
+    queryKey: ['dashboard-recommended', profile?.course ?? null, savedIdsKey],
+    queryFn: async () => {
+      const savedIds = new Set((saved.data?.data ?? []).map((c) => c.id))
+      if (profile?.course) {
+        const res = await api.listColleges({ course: profile.course, limit: 6 })
+        const filtered = res.data.filter((c) => !savedIds.has(c.id)).slice(0, 4)
+        if (filtered.length > 0) return { data: filtered, basis: 'course' as const }
+      }
+      const res = await api.listColleges({ limit: 4, sort: 'nirf' })
+      return { data: res.data.filter((c) => !savedIds.has(c.id)).slice(0, 4), basis: 'popular' as const }
+    },
+    enabled: !!user,
+  })
+
+  const recStudents = useQuery({
+    queryKey: ['dashboard-students', profile?.college_id ?? null, profile?.course ?? null],
+    queryFn: async () => {
+      const res = await api.listStudents({
+        college_id: profile?.college_id ?? undefined,
+        course: profile?.course ?? undefined,
+        limit: 3,
+      })
+      return { ...res, data: res.data.filter((s) => s.user_id !== user?.id) }
+    },
+    enabled: !!user,
+  })
+
+  const recMentors = useQuery({
+    queryKey: ['dashboard-mentors', profile?.branch ?? null, profile?.course ?? null],
+    queryFn: () =>
+      mentoringApi.listMentors({
+        branch: profile?.branch ?? undefined,
+        q: profile?.course ?? undefined,
+        sort: 'rating',
+        limit: 3,
+      }),
+    enabled: !!user,
   })
 
   const {
@@ -85,31 +278,94 @@ export function DashboardPage() {
     await queryClient.invalidateQueries({ queryKey: ['saved'] })
   }
 
+  const openComparison = (ids: string[]) => {
+    setCompareIds(ids)
+    navigate('/compare')
+  }
+
   const fullName = (user?.user_metadata?.full_name as string | undefined) ?? ''
   const roleLabel = USER_ROLES.find((r) => r.value === role)?.label ?? 'Not set'
 
+  // --- Derived: profile completion -------------------------------------------
+  const completion = useMemo(() => {
+    if (!profile) return { filled: 0, total: COMPLETION_FIELDS.length, pct: 0, missing: COMPLETION_FIELDS.map((f) => f.label) }
+    const filledFields = COMPLETION_FIELDS.filter((f) => f.filled(profile))
+    return {
+      filled: filledFields.length,
+      total: COMPLETION_FIELDS.length,
+      pct: Math.round((filledFields.length / COMPLETION_FIELDS.length) * 100),
+      missing: COMPLETION_FIELDS.filter((f) => !f.filled(profile)).map((f) => f.label),
+    }
+  }, [profile])
+
+  // --- Derived: applications --------------------------------------------------
+  const apps = applications.data?.data ?? []
+  const activeApps = apps.filter((a) => ACTIVE_APP_STATUSES.includes(a.status))
+  const draftApps = apps.filter((a) => a.status === 'draft')
+  const decidedApps = apps.filter((a) => a.status === 'accepted' || a.status === 'rejected')
+  const recentApps = [...apps]
+    .sort((a, b) => (b.updated_at ?? b.created_at ?? '').localeCompare(a.updated_at ?? a.created_at ?? ''))
+    .slice(0, 3)
+
+  // --- Derived: admission deadlines -------------------------------------------
+  const collegeById = useMemo(
+    () => new Map((collegesAll.data?.data ?? []).map((c) => [c.id, c])),
+    [collegesAll.data],
+  )
+  const today = useMemo(() => {
+    const t = new Date()
+    t.setHours(0, 0, 0, 0)
+    return t
+  }, [])
+  const deadlines = useMemo(
+    () =>
+      (admissionInfo.data?.data ?? [])
+        .filter((a) => a.application_deadline && new Date(a.application_deadline) >= today)
+        .sort((a, b) => (a.application_deadline as string).localeCompare(b.application_deadline as string))
+        .slice(0, 5),
+    [admissionInfo.data, today],
+  )
+
+  // --- Derived: scholarships + messages ---------------------------------------
+  const upcomingScholarships = useMemo(
+    () =>
+      (scholarships.data?.data ?? [])
+        .filter((s) => s.deadline && new Date(s.deadline) >= today)
+        .sort((a, b) => (a.deadline as string).localeCompare(b.deadline as string))
+        .slice(0, 4),
+    [scholarships.data, today],
+  )
+  const convos = conversations.data?.data ?? []
+  const unreadTotal = convos.reduce((s, c) => s + (c.unread_count ?? 0), 0)
+  const topConvos = [...convos]
+    .sort((a, b) => (b.unread_count - a.unread_count) || (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))
+    .slice(0, 3)
+
   return (
     <div className="container-x py-8">
-      <h1 className="text-3xl font-extrabold text-ink">Dashboard</h1>
-      <p className="mt-1 text-muted">Your saved colleges, comparisons and profile.</p>
+      <h1 className="page-title">Dashboard</h1>
+      <p className="page-subtitle">Your saved colleges, applications, messages and recommendations — all from your real data.</p>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-[320px_1fr]">
-        {/* Profile summary */}
+        {/* Left column */}
         <div className="space-y-5">
           <Card>
-            <CardHeader title="Profile" action={
-              <Button variant="ghost" size="sm" onClick={() => setEditing((v) => !v)}>
-                <Pencil className="h-4 w-4" aria-hidden /> {editing ? 'Cancel' : 'Edit'}
-              </Button>
-            } />
+            <CardHeader
+              title="Profile"
+              action={
+                <Button variant="ghost" size="sm" onClick={() => setEditing((v) => !v)}>
+                  <Pencil className="h-4 w-4" aria-hidden /> {editing ? 'Cancel' : 'Edit'}
+                </Button>
+              }
+            />
             <CardContent>
               <div className="flex items-center gap-3">
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-navy text-white">
                   <User className="h-6 w-6" aria-hidden />
                 </span>
                 <div>
-                  <p className="font-bold text-ink">{fullName || 'No name set'}</p>
-                  <p className="text-sm text-muted">{user?.email}</p>
+                  <p className="font-bold text-slate-900">{fullName || 'No name set'}</p>
+                  <p className="text-sm text-slate-600">{user?.email}</p>
                   <Badge tone="navy" className="mt-1">{roleLabel}</Badge>
                 </div>
               </div>
@@ -143,107 +399,246 @@ export function DashboardPage() {
                   <Button type="submit" disabled={isSubmitting}>
                     {isSubmitting ? 'Saving…' : 'Save profile'}
                   </Button>
-                  {profileMsg && <p className="text-sm text-muted" role="status">{profileMsg}</p>}
+                  {profileMsg && <p className="text-sm text-slate-600" role="status">{profileMsg}</p>}
                 </form>
               )}
-              {profileMsg && !editing && <p className="mt-3 text-sm text-muted" role="status">{profileMsg}</p>}
+              {profileMsg && !editing && <p className="mt-3 text-sm text-slate-600" role="status">{profileMsg}</p>}
             </CardContent>
           </Card>
 
-          {/* Network — Phase 2 */}
+          {/* Profile completion — computed from the real profile fields */}
           <Card>
-            <CardHeader title="Network" subtitle="Students, connections and messages." />
+            <CardHeader title="Profile completion" subtitle="Complete your student profile to unlock personalised recommendations." />
             <CardContent>
-              <div className="flex flex-col gap-2">
-                <Link to="/profile/edit">
-                  <Button variant="outline" size="sm" className="w-full justify-start">
-                    <Pencil className="h-4 w-4" aria-hidden /> Edit my profile
-                  </Button>
-                </Link>
-                <Link to="/network">
-                  <Button variant="outline" size="sm" className="w-full justify-start">
-                    <Users className="h-4 w-4" aria-hidden /> Browse the student network
-                  </Button>
-                </Link>
-                <Link to="/connections">
-                  <Button variant="outline" size="sm" className="w-full justify-start">
-                    <UserCheck className="h-4 w-4" aria-hidden /> My connections
-                  </Button>
-                </Link>
-                <Link to="/messages">
-                  <Button variant="outline" size="sm" className="w-full justify-start">
-                    <MessageSquare className="h-4 w-4" aria-hidden /> Messages
-                  </Button>
-                </Link>
-                <Link to="/community">
-                  <Button variant="outline" size="sm" className="w-full justify-start">
-                    <MessagesSquare className="h-4 w-4" aria-hidden /> Community
-                  </Button>
-                </Link>
-              </div>
+              {myProfile.isPending ? (
+                <LoadingSkeleton lines={3} />
+              ) : myProfile.isError ? (
+                <p className="text-sm text-danger">Could not load your profile right now.</p>
+              ) : !profile ? (
+                <>
+                  <p className="text-sm text-slate-600">
+                    You have not created a student profile yet. Add your college, course and interests so College360
+                    can recommend colleges, students and mentors for you.
+                  </p>
+                  <Link to="/profile/edit" className="btn-primary mt-4 w-full">
+                    Create your student profile
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="font-semibold text-slate-900">{completion.pct}% complete</span>
+                    <span className="text-slate-600">
+                      {completion.filled} of {completion.total} fields
+                    </span>
+                  </div>
+                  <div
+                    className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200"
+                    role="progressbar"
+                    aria-valuenow={completion.pct}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label="Profile completion"
+                  >
+                    <div className="h-full rounded-full bg-royal transition-all" style={{ width: `${completion.pct}%` }} />
+                  </div>
+                  {completion.missing.length > 0 ? (
+                    <p className="mt-3 text-sm text-slate-600">
+                      Still to add: {completion.missing.slice(0, 3).join(', ')}
+                      {completion.missing.length > 3 ? ` and ${completion.missing.length - 3} more` : ''}.
+                    </p>
+                  ) : (
+                    <p className="mt-3 text-sm font-medium text-green-700">Your profile is complete.</p>
+                  )}
+                  <Link to="/profile/edit" className="btn-secondary mt-4 w-full">
+                    <Pencil className="h-4 w-4" aria-hidden /> Edit student profile
+                  </Link>
+                </>
+              )}
             </CardContent>
           </Card>
 
-          {/* Your tools — Phases 3–6: mentoring, applications, counselling, AI. */}
-          <Card>
-            <CardHeader title="Your tools" subtitle="Mentoring, applications and more." />
-            <CardContent>
-              <div className="flex flex-col gap-2">
-                <Link to="/mentors">
-                  <Button variant="outline" size="sm" className="w-full justify-start">
-                    <GraduationCap className="h-4 w-4" aria-hidden /> Find a mentor
-                  </Button>
-                </Link>
-                <Link to="/sessions">
-                  <Button variant="outline" size="sm" className="w-full justify-start">
-                    <CalendarClock className="h-4 w-4" aria-hidden /> My sessions
-                  </Button>
-                </Link>
-                <Link to="/applications">
-                  <Button variant="outline" size="sm" className="w-full justify-start">
-                    <FileText className="h-4 w-4" aria-hidden /> My applications
-                  </Button>
-                </Link>
-                <Link to="/counselling">
-                  <Button variant="outline" size="sm" className="w-full justify-start">
-                    <ListChecks className="h-4 w-4" aria-hidden /> Counselling tracker
-                  </Button>
-                </Link>
-                <Link to="/ai">
-                  <Button variant="outline" size="sm" className="w-full justify-start">
-                    <Sparkles className="h-4 w-4" aria-hidden /> AI assistant
-                  </Button>
-                </Link>
-                <Link to="/mentor/availability">
-                  <Button variant="outline" size="sm" className="w-full justify-start">
-                    <CalendarCog className="h-4 w-4" aria-hidden /> Mentor availability
-                  </Button>
-                </Link>
-              </div>
-            </CardContent>
-          </Card>
+          <LinkListCard
+            title="Network"
+            subtitle="Students, connections and messages."
+            links={[
+              { to: '/profile/edit', label: 'Edit my profile', icon: <Pencil className="h-4 w-4" aria-hidden /> },
+              { to: '/network', label: 'Browse the student network', icon: <Users className="h-4 w-4" aria-hidden /> },
+              { to: '/connections', label: 'My connections', icon: <UserCheck className="h-4 w-4" aria-hidden /> },
+              { to: '/messages', label: 'Messages', icon: <MessageSquare className="h-4 w-4" aria-hidden /> },
+              { to: '/community', label: 'Community', icon: <MessagesSquare className="h-4 w-4" aria-hidden /> },
+            ]}
+          />
 
-          {/* Notifications — real data only; none exists in Phase 1 */}
-          <Card>
-            <CardHeader title="Notifications" />
-            <CardContent>
-              <EmptyState
-                title="No notifications yet"
-                description="Notifications about saved colleges, exam dates and deadlines will appear here when they are available."
-                icon={<Bell className="h-6 w-6" aria-hidden />}
-              />
-            </CardContent>
-          </Card>
+          <LinkListCard
+            title="Your tools"
+            subtitle="Mentoring, applications and more."
+            links={[
+              { to: '/mentors', label: 'Find a mentor', icon: <GraduationCap className="h-4 w-4" aria-hidden /> },
+              { to: '/sessions', label: 'My sessions', icon: <CalendarClock className="h-4 w-4" aria-hidden /> },
+              { to: '/applications', label: 'My applications', icon: <FileText className="h-4 w-4" aria-hidden /> },
+              { to: '/counselling', label: 'Counselling tracker', icon: <ListChecks className="h-4 w-4" aria-hidden /> },
+              { to: '/ai', label: 'AI assistant', icon: <Sparkles className="h-4 w-4" aria-hidden /> },
+              { to: '/mentor/availability', label: 'Mentor availability', icon: <CalendarCog className="h-4 w-4" aria-hidden /> },
+            ]}
+          />
         </div>
 
+        {/* Right column */}
         <div className="space-y-5">
+          {/* Application tracking summary — real applications only */}
+          <section aria-label="Application tracking">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="section-title flex items-center gap-2">
+                <ClipboardList className="h-5 w-5 text-royal" aria-hidden /> Application tracking
+              </h2>
+              <Link to="/applications" className="text-sm font-medium text-royal hover:underline">
+                View all →
+              </Link>
+            </div>
+            {applications.isPending ? (
+              <LoadingSkeleton lines={3} />
+            ) : applications.isError ? (
+              <ErrorState error={applications.error} onRetry={() => applications.refetch()} title="Could not load applications" />
+            ) : apps.length === 0 ? (
+              <EmptyState
+                title="No applications yet"
+                description="Applications you start from the Admissions centre will be tracked here, with their real status at each step."
+                icon={<FileText className="h-6 w-6" aria-hidden />}
+                action={<Link to="/admissions" className="btn-primary">Open the Admissions centre</Link>}
+              />
+            ) : (
+              <Card>
+                <CardContent>
+                  <div className="flex flex-wrap gap-2" aria-label="Application summary">
+                    <Badge tone="blue">{activeApps.length} in progress</Badge>
+                    <Badge tone="outline">{draftApps.length} draft{draftApps.length === 1 ? '' : 's'}</Badge>
+                    <Badge tone="green">{decidedApps.filter((a) => a.status === 'accepted').length} accepted</Badge>
+                    <Badge tone="red">{decidedApps.filter((a) => a.status === 'rejected').length} rejected</Badge>
+                  </div>
+                  <ul className="mt-4 space-y-3">
+                    {recentApps.map((a) => (
+                      <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 first:border-0 first:pt-0">
+                        <div>
+                          <Link to={`/applications/${a.id}`} className="font-medium text-slate-900 hover:text-royal">
+                            {a.college_name ?? 'College application'}
+                          </Link>
+                          <p className="text-sm text-slate-600">
+                            {a.course_name ?? 'Course not listed'} · {a.application_number}
+                          </p>
+                        </div>
+                        <Badge tone={appTone(a.status)}>
+                          {APPLICATION_STATUS_LABELS[a.status] ?? a.status}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+            )}
+          </section>
+
+          {/* Upcoming admission deadlines — real admission_information rows */}
+          <section aria-label="Upcoming admission deadlines">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="section-title flex items-center gap-2">
+                <CalendarDays className="h-5 w-5 text-royal" aria-hidden /> Upcoming admission deadlines
+              </h2>
+              <Link to="/admissions" className="text-sm font-medium text-royal hover:underline">
+                Admissions centre →
+              </Link>
+            </div>
+            {admissionInfo.isPending || collegesAll.isPending ? (
+              <ListSkeleton rows={2} />
+            ) : admissionInfo.isError ? (
+              <ErrorState error={admissionInfo.error} onRetry={() => admissionInfo.refetch()} title="Could not load deadlines" />
+            ) : deadlines.length === 0 ? (
+              <EmptyState
+                title="No upcoming deadlines listed"
+                description="No college has published an upcoming application deadline here yet. Deadlines appear here as colleges publish them."
+                icon={<CalendarDays className="h-6 w-6" aria-hidden />}
+              />
+            ) : (
+              <Card>
+                <CardContent>
+                  <ul className="space-y-3">
+                    {deadlines.map((d) => {
+                      const college = collegeById.get(d.college_id)
+                      return (
+                        <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 first:border-0 first:pt-0">
+                          <div>
+                            {college ? (
+                              <Link to={`/colleges/${college.slug}`} className="font-medium text-slate-900 hover:text-royal">
+                                {college.name}
+                              </Link>
+                            ) : (
+                              <span className="font-medium text-slate-900">College application</span>
+                            )}
+                            <p className="text-sm text-slate-600">
+                              {d.application_fee > 0 ? `Application fee ₹${d.application_fee.toLocaleString('en-IN')}` : 'No application fee listed'}
+                              {d.academic_year ? ` · ${d.academic_year}` : ''}
+                            </p>
+                          </div>
+                          <Badge tone="amber">
+                            <CalendarDays className="h-3 w-3" aria-hidden />
+                            {fmtDate(d.application_deadline as string)}
+                          </Badge>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </CardContent>
+              </Card>
+            )}
+          </section>
+
+          {/* Recommended colleges */}
+          <section aria-label="Recommended colleges">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="section-title flex items-center gap-2">
+                <Compass className="h-5 w-5 text-royal" aria-hidden /> Recommended for you
+              </h2>
+              <Link to="/explore" className="text-sm font-medium text-royal hover:underline">
+                Explore all →
+              </Link>
+            </div>
+            {recommended.isPending ? (
+              <div className="grid gap-5 sm:grid-cols-2">
+                <LoadingSkeleton lines={4} />
+                <LoadingSkeleton lines={4} />
+              </div>
+            ) : recommended.isError ? (
+              <ErrorState error={recommended.error} onRetry={() => recommended.refetch()} title="Could not load recommendations" />
+            ) : recommended.data.data.length === 0 ? (
+              <EmptyState
+                title="No recommendations yet"
+                description="Complete your student profile with a course, and recommendations will appear here."
+                icon={<Compass className="h-6 w-6" aria-hidden />}
+                action={<Link to="/profile/edit" className="btn-primary">Complete your profile</Link>}
+              />
+            ) : (
+              <>
+                <p className="mb-3 text-sm text-slate-600">
+                  {recommended.data.basis === 'course' && profile?.course
+                    ? `Because your profile lists ${profile.course}.`
+                    : 'Popular colleges to explore — add a course to your profile for personalised picks.'}
+                </p>
+                <div className="grid gap-5 sm:grid-cols-2">
+                  {recommended.data.data.map((c) => (
+                    <CollegeCard key={c.id} college={c} />
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+
           {/* Saved colleges */}
-          <section>
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-xl font-bold text-ink">
+          <section aria-label="Saved colleges">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="section-title flex items-center gap-2">
                 <Bookmark className="h-5 w-5 text-royal" aria-hidden /> Saved colleges
               </h2>
-              <Link to="/saved" className="text-sm font-semibold text-royal hover:underline">View all →</Link>
+              <Link to="/saved" className="text-sm font-medium text-royal hover:underline">View all →</Link>
             </div>
             {saved.isPending ? (
               <LoadingSkeleton lines={4} />
@@ -253,22 +648,222 @@ export function DashboardPage() {
               <EmptyState
                 title="No saved colleges yet"
                 description="Tap the bookmark icon on any college to save it here."
-                action={<Link to="/explore"><Button>Explore colleges</Button></Link>}
+                action={<Link to="/explore" className="btn-primary">Explore colleges</Link>}
               />
             ) : (
               <div className="grid gap-5 sm:grid-cols-2">
                 {saved.data.data.slice(0, 4).map((c) => (
-                  <div key={c.id} className="flex flex-col gap-2">
-                    <CollegeCard college={c} saved onToggleSave={() => unsave(c.id)} />
-                  </div>
+                  <CollegeCard key={c.id} college={c} saved onToggleSave={() => unsave(c.id)} />
                 ))}
               </div>
             )}
           </section>
 
+          {/* Messages — real unread count */}
+          <section aria-label="Messages">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="section-title flex items-center gap-2">
+                <MessageSquare className="h-5 w-5 text-royal" aria-hidden /> Messages
+                {unreadTotal > 0 && <Badge tone="red">{unreadTotal} unread</Badge>}
+              </h2>
+              <Link to="/messages" className="text-sm font-medium text-royal hover:underline">
+                Open messages →
+              </Link>
+            </div>
+            {conversations.isPending ? (
+              <ListSkeleton rows={2} />
+            ) : conversations.isError ? (
+              <ErrorState error={conversations.error} onRetry={() => conversations.refetch()} title="Could not load messages" />
+            ) : convos.length === 0 ? (
+              <EmptyState
+                title="No messages yet"
+                description="Messages from students you connect with will appear here."
+                icon={<MessageSquare className="h-6 w-6" aria-hidden />}
+                action={<Link to="/network" className="btn-primary">Find students to connect with</Link>}
+              />
+            ) : (
+              <Card>
+                <CardContent>
+                  <ul className="space-y-3">
+                    {topConvos.map((conv) => (
+                      <li key={conv.id} className="border-t border-slate-100 pt-3 first:border-0 first:pt-0">
+                        <Link to={`/messages/${conv.id}`} className="flex items-center justify-between gap-3">
+                          <span>
+                            <span className="font-medium text-slate-900">
+                              {profileDisplayName(conv.other_participant)}
+                            </span>
+                            <span className="block truncate text-sm text-slate-600">
+                              {conv.last_message?.body ?? 'No messages yet'}
+                            </span>
+                          </span>
+                          {conv.unread_count > 0 && (
+                            <Badge tone="red">{conv.unread_count} new</Badge>
+                          )}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+            )}
+          </section>
+
+          {/* Recommended students & mentors — real rows only */}
+          <section aria-label="Recommended students and mentors">
+            <h2 className="section-title mb-3 flex items-center gap-2">
+              <Users className="h-5 w-5 text-royal" aria-hidden /> People you may want to meet
+            </h2>
+            <div className="grid gap-5 lg:grid-cols-2">
+              <Card>
+                <CardHeader title="Students" subtitle={profile?.college_id ? 'From your college and course.' : 'Students on College360.'} />
+                <CardContent>
+                  {recStudents.isPending ? (
+                    <LoadingSkeleton lines={3} />
+                  ) : recStudents.isError ? (
+                    <p className="text-sm text-danger">Could not load students right now.</p>
+                  ) : recStudents.data.data.length === 0 ? (
+                    <p className="text-sm text-slate-600">No matching student profiles yet.</p>
+                  ) : (
+                    <ul className="space-y-3">
+                      {recStudents.data.data.map((s) => (
+                        <li key={s.user_id}>
+                          <Link to={`/network/${s.user_id}`} className="font-medium text-slate-900 hover:text-royal">
+                            {profileDisplayName(s)}
+                          </Link>
+                          <p className="text-sm text-slate-600">{profileSummary(s) || 'College360 member'}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <Link to="/network" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-royal hover:underline">
+                    Browse the network <ArrowRight className="h-4 w-4" aria-hidden />
+                  </Link>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader title="Mentors" subtitle={profile?.course ? `Mentors in ${profile.course}.` : 'Top-rated mentors.'} />
+                <CardContent>
+                  {recMentors.isPending ? (
+                    <LoadingSkeleton lines={3} />
+                  ) : recMentors.isError ? (
+                    <p className="text-sm text-danger">Could not load mentors right now.</p>
+                  ) : recMentors.data.data.length === 0 ? (
+                    <p className="text-sm text-slate-600">No matching mentors yet.</p>
+                  ) : (
+                    <ul className="space-y-3">
+                      {recMentors.data.data.map((m) => (
+                        <li key={m.user_id}>
+                          <Link to={`/mentors/${m.user_id}`} className="font-medium text-slate-900 hover:text-royal">
+                            {profileDisplayName(m.profile)}
+                          </Link>
+                          <p className="text-sm text-slate-600">
+                            {m.college_name ?? 'College not listed'}
+                            {m.rating_avg != null ? ` · ${m.rating_avg.toFixed(1)} / 5` : ''}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <Link to="/mentors" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-royal hover:underline">
+                    Find a mentor <ArrowRight className="h-4 w-4" aria-hidden />
+                  </Link>
+                </CardContent>
+              </Card>
+            </div>
+          </section>
+
+          {/* Scholarships with upcoming deadlines */}
+          <section aria-label="Scholarships">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="section-title flex items-center gap-2">
+                <Award className="h-5 w-5 text-royal" aria-hidden /> Scholarships closing soon
+              </h2>
+              <Link to="/scholarships" className="text-sm font-medium text-royal hover:underline">
+                All scholarships →
+              </Link>
+            </div>
+            {scholarships.isPending ? (
+              <ListSkeleton rows={2} />
+            ) : scholarships.isError ? (
+              <ErrorState error={scholarships.error} onRetry={() => scholarships.refetch()} title="Could not load scholarships" />
+            ) : upcomingScholarships.length === 0 ? (
+              <EmptyState
+                title="No upcoming scholarship deadlines"
+                description="No scholarships with a future deadline are listed right now."
+                icon={<Award className="h-6 w-6" aria-hidden />}
+                action={<Link to="/scholarships/tools" className="btn-primary">Check eligibility</Link>}
+              />
+            ) : (
+              <Card>
+                <CardContent>
+                  <ul className="space-y-3">
+                    {upcomingScholarships.map((s) => (
+                      <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 first:border-0 first:pt-0">
+                        <div>
+                          <Link to={`/scholarships/${s.id}`} className="font-medium text-slate-900 hover:text-royal">
+                            {s.name}
+                          </Link>
+                          <p className="text-sm text-slate-600">{s.provider ?? 'Provider not listed'}</p>
+                        </div>
+                        <Badge tone="amber">
+                          <CalendarDays className="h-3 w-3" aria-hidden />
+                          {fmtDate(s.deadline as string)}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+            )}
+          </section>
+
+          {/* Recently viewed — local browser history only */}
+          <section aria-label="Recently viewed colleges">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="section-title flex items-center gap-2">
+                <History className="h-5 w-5 text-royal" aria-hidden /> Recently viewed
+              </h2>
+              {recent.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearRecentlyViewed()
+                    setRecent([])
+                  }}
+                  className="rounded text-sm font-medium text-royal hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            {recent.length === 0 ? (
+              <EmptyState
+                title="Nothing viewed recently"
+                description="Colleges you open are remembered in this browser only, and shown here for quick access."
+                icon={<Eye className="h-6 w-6" aria-hidden />}
+                action={<Link to="/explore" className="btn-primary">Explore colleges</Link>}
+              />
+            ) : (
+              <Card>
+                <CardContent>
+                  <ul className="space-y-3">
+                    {recent.map((c) => (
+                      <li key={c.slug} className="border-t border-slate-100 pt-3 first:border-0 first:pt-0">
+                        <Link to={`/colleges/${c.slug}`} className="font-medium text-slate-900 hover:text-royal">
+                          {c.name}
+                        </Link>
+                        <p className="text-sm text-slate-600">{c.city}, {c.state}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+            )}
+          </section>
+
           {/* My comparisons */}
-          <section>
-            <h2 className="mb-3 flex items-center gap-2 text-xl font-bold text-ink">
+          <section aria-label="My comparisons">
+            <h2 className="section-title mb-3 flex items-center gap-2">
               <Scale className="h-5 w-5 text-royal" aria-hidden /> My comparisons
             </h2>
             {comparisons.isPending ? (
@@ -279,25 +874,18 @@ export function DashboardPage() {
               <EmptyState
                 title="No saved comparisons yet"
                 description="Save a comparison from the Compare page and it will appear here."
-                action={<Link to="/compare"><Button>Go to Compare</Button></Link>}
+                action={<Link to="/compare" className="btn-primary">Go to Compare</Link>}
               />
             ) : (
               <div className="space-y-3">
                 {comparisons.data.data.map((comp) => (
                   <div key={comp.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
                     <div>
-                      <p className="font-semibold text-ink">{comp.name}</p>
-                      <p className="text-sm text-muted">{comp.college_ids.length} colleges</p>
+                      <p className="font-semibold text-slate-900">{comp.name}</p>
+                      <p className="text-sm text-slate-600">{comp.college_ids.length} colleges</p>
                     </div>
                     <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          localStorage.setItem('college360:compare', JSON.stringify(comp.college_ids))
-                          window.location.href = '/compare'
-                        }}
-                      >
+                      <Button variant="outline" size="sm" onClick={() => openComparison(comp.college_ids)}>
                         Open
                       </Button>
                       <Button variant="ghost" size="sm" onClick={() => deleteComparison(comp.id)} aria-label={`Delete comparison ${comp.name}`}>

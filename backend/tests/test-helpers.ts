@@ -25,8 +25,12 @@ export const authHeader = (userId: string): Record<string, string> => ({
 /** Colleges + public profiles for A/B, a private profile + alumni row for C. */
 export function seedBase(fake: FakeSupabase): void {
   fake.seed('colleges', [
-    { id: COLLEGE_ID, name: 'Test College', slug: 'test-college', type: 'government', state: 'Test State', city: 'Test City' },
-    { id: COLLEGE2_ID, name: 'Second College', slug: 'test-college-2', type: 'private', state: 'Test State', city: 'Other City' },
+    // Audit + Redesign: the shared fixture colleges are participating
+    // (011 defaults new rows to false), so the existing admissions
+    // tests that create applications keep working; tests for the
+    // participating gate seed their own non-participating college.
+    { id: COLLEGE_ID, name: 'Test College', slug: 'test-college', type: 'government', state: 'Test State', city: 'Test City', participating: true },
+    { id: COLLEGE2_ID, name: 'Second College', slug: 'test-college-2', type: 'private', state: 'Test State', city: 'Other City', participating: true },
   ]);
   fake.seed('student_profiles', [
     {

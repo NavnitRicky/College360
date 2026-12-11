@@ -146,8 +146,8 @@ export function ScholarshipToolsPage() {
 
   return (
     <div className="container-x py-8">
-      <h1 className="text-3xl font-extrabold text-ink">Scholarship & cost tools</h1>
-      <p className="mt-1 max-w-3xl text-muted">
+      <h1 className="page-title">Scholarship &amp; cost tools</h1>
+      <p className="page-subtitle max-w-3xl">
         Check scholarship eligibility, work out what a course really costs, and plan a loan — all from
         real college data and your own inputs. Nothing here is estimated on your behalf.
       </p>
@@ -222,7 +222,7 @@ export function ScholarshipToolsPage() {
               ) : (
                 <ul className="space-y-3">
                   {filtered.map(({ scholarship: s, match }) => (
-                    <li key={s.id} className="rounded-xl border border-slate-100 px-4 py-3">
+                    <li key={s.id} className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <p className="flex items-center gap-2 font-semibold text-ink">

@@ -23,7 +23,7 @@ export function Tabs({ tabs, defaultTab }: { tabs: TabItem[]; defaultTab?: strin
             role="tab"
             aria-selected={active === t.id}
             onClick={() => setActive(t.id)}
-            className={`whitespace-nowrap rounded-t-lg px-3 py-2.5 text-sm font-semibold transition ${
+            className={`whitespace-nowrap rounded-t-lg px-3 py-2.5 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
               active === t.id
                 ? 'border-b-2 border-royal text-royal'
                 : 'text-muted hover:text-ink'

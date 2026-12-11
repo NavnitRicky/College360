@@ -6,6 +6,8 @@ import { useQuery } from '@tanstack/react-query'
 import { BadgeCheck, Briefcase, GraduationCap, MapPin, User, Users } from 'lucide-react'
 import { api, ApiClientError } from '../lib/api'
 import { ConnectButton, profileDisplayName, profileSummary } from '../components/ConnectButton'
+import { FollowButton } from '../components/FollowButton'
+import { ProfileAvatar } from '../components/ProfileAvatar'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
@@ -76,15 +78,13 @@ export function StudentProfilePage() {
     <div className="container-x py-8">
       <Link to="/network" className="text-sm font-semibold text-royal hover:underline">← Back to Network</Link>
 
-      <div className="card mt-4 overflow-hidden">
-        <div className="bg-navy px-6 py-8 text-white">
+      <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="bg-[#0B1F4B] px-6 py-8 text-white">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-start gap-4">
-              <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white/15 text-2xl font-bold" aria-hidden>
-                {name.trim().charAt(0).toUpperCase() || '?'}
-              </span>
+              <ProfileAvatar profile={main} size="xl" className="ring-4 ring-white/20" />
               <div>
-                <h1 className="flex flex-wrap items-center gap-2 text-3xl font-extrabold leading-tight">
+                <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold tracking-tight">
                   {name}
                   {verified && (
                     <Badge tone="green">
@@ -100,23 +100,52 @@ export function StudentProfilePage() {
                 )}
               </div>
             </div>
-            <ConnectButton userId={userId} size="md" />
+            <div className="flex flex-wrap items-center gap-2">
+              <FollowButton userId={userId} size="md" showCounts />
+              <ConnectButton userId={userId} size="md" />
+            </div>
           </div>
         </div>
 
         <div className="space-y-6 px-6 py-6">
           {main?.bio ? (
             <section>
-              <h2 className="text-lg font-bold text-ink">About</h2>
-              <p className="mt-2 leading-relaxed text-ink">{main.bio}</p>
+              <h2 className="text-lg font-semibold tracking-tight text-slate-900">About</h2>
+              <p className="mt-2 leading-relaxed text-slate-600">{main.bio}</p>
             </section>
           ) : (
             <EmptyState title="No bio yet" description="This student has not written a bio." />
           )}
 
+          <section>
+            <h2 className="text-lg font-semibold tracking-tight text-slate-900">Education</h2>
+            <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-slate-600">College</dt>
+                <dd className="font-semibold text-slate-900">{main?.college_name ?? 'Not listed'}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-600">Course</dt>
+                <dd className="font-semibold text-slate-900">
+                  {[main?.course, main?.branch].filter(Boolean).join(' — ') || 'Not listed'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-600">Academic year</dt>
+                <dd className="font-semibold text-slate-900">
+                  {main?.academic_year ? `Year ${main.academic_year}` : 'Not listed'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-600">Graduation year</dt>
+                <dd className="font-semibold text-slate-900">{main?.graduation_year ?? 'Not listed'}</dd>
+              </div>
+            </dl>
+          </section>
+
           <div className="grid gap-6 sm:grid-cols-2">
             <section>
-              <h2 className="text-lg font-bold text-ink">Skills</h2>
+              <h2 className="text-lg font-semibold tracking-tight text-slate-900">Skills</h2>
               {(main?.skills ?? []).length === 0 ? (
                 <p className="mt-2 text-sm text-muted">No skills listed.</p>
               ) : (
@@ -128,7 +157,7 @@ export function StudentProfilePage() {
               )}
             </section>
             <section>
-              <h2 className="text-lg font-bold text-ink">Interests</h2>
+              <h2 className="text-lg font-semibold tracking-tight text-slate-900">Interests</h2>
               {(main?.interests ?? []).length === 0 ? (
                 <p className="mt-2 text-sm text-muted">No interests listed.</p>
               ) : (
@@ -143,14 +172,14 @@ export function StudentProfilePage() {
 
           {main?.achievements && (
             <section>
-              <h2 className="text-lg font-bold text-ink">Achievements</h2>
-              <p className="mt-2 leading-relaxed text-ink">{main.achievements}</p>
+              <h2 className="text-lg font-semibold tracking-tight text-slate-900">Achievements</h2>
+              <p className="mt-2 leading-relaxed text-slate-600">{main.achievements}</p>
             </section>
           )}
 
           {alumni && (
-            <section className="card border-slate-200 bg-slate-50 p-5">
-              <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
+            <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+              <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900">
                 <Briefcase className="h-5 w-5 text-royal" aria-hidden /> Alumni info
               </h2>
               <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">

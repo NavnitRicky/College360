@@ -1,39 +1,96 @@
-import { useState } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { GraduationCap, LogOut, Menu, Search, User, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { Bell, ChevronDown, GraduationCap, LogOut, Menu, Search, User, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { notificationsApi } from '../lib/apiNotifications'
 import { Button } from './ui/button'
 
-const NAV_LINKS = [
+/** Primary nav — the sections most visitors need. Everything else lives
+ *  under "More" so the header stays clean at every width. All links are
+ *  real routes; nothing here is a placeholder. */
+const PRIMARY_LINKS = [
   { to: '/explore', label: 'Explore Colleges' },
   { to: '/courses', label: 'Courses' },
   { to: '/compare', label: 'Compare' },
+  { to: '/exams', label: 'Exams' },
+  { to: '/scholarships', label: 'Scholarships' },
+]
+
+const MORE_LINKS = [
   { to: '/network', label: 'Network' },
   { to: '/community', label: 'Community' },
   { to: '/mentors', label: 'Mentors' },
   { to: '/admissions', label: 'Admissions' },
-  { to: '/exams', label: 'Exams' },
-  { to: '/scholarships', label: 'Scholarships' },
+  { to: '/events', label: 'Events' },
+  { to: '/roommates', label: 'Roommates' },
   { to: '/about', label: 'About' },
   { to: '/help', label: 'Help' },
 ]
 
+const ALL_LINKS = [...PRIMARY_LINKS, ...MORE_LINKS]
+
 export function Header() {
-  const { user, signOut, loading } = useAuth()
+  const { user, signOut, loading, getToken } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
   const [mobileSearch, setMobileSearch] = useState(false)
   const navigate = useNavigate()
+  const location = useLocation()
+  const moreRef = useRef<HTMLDivElement>(null)
+
+  // Unread notification count for the bell badge (logged-in users only).
+  const unreadQuery = useQuery({
+    queryKey: ['notifications', 'unread-count'],
+    queryFn: async () => {
+      const token = await getToken()
+      if (!token) return { unread_count: 0 }
+      return notificationsApi.list(token)
+    },
+    enabled: !!user,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    retry: false,
+  })
+  const unreadCount = unreadQuery.data?.unread_count ?? 0
+
+  // Close menus on navigation and on Escape; close "More" on outside click.
+  useEffect(() => {
+    setMenuOpen(false)
+    setMoreOpen(false)
+    setMobileSearch(false)
+  }, [location.pathname])
+  useEffect(() => {
+    if (!moreOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreOpen(false)
+    }
+    const onClick = (e: MouseEvent) => {
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) setMoreOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('mousedown', onClick)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('mousedown', onClick)
+    }
+  }, [moreOpen])
 
   const linkCls = ({ isActive }: { isActive: boolean }) =>
-    `whitespace-nowrap rounded-lg px-2 py-2 text-sm font-medium transition ${
-      isActive ? 'bg-navy-50 text-navy' : 'text-ink hover:bg-slate-100'
+    `whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+      isActive ? 'bg-navy-50 text-navy' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
     }`
+  const moreActive = MORE_LINKS.some((l) => location.pathname === l.to || location.pathname.startsWith(`${l.to}/`))
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="container-x flex h-16 items-center justify-between gap-3">
-        <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="College360 home">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-navy text-white">
+        <Link
+          to="/"
+          className="flex shrink-0 items-center gap-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+          aria-label="College360 home"
+        >
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-navy text-white">
             <GraduationCap className="h-5 w-5" aria-hidden />
           </span>
           <span className="text-lg font-extrabold tracking-tight text-navy">
@@ -41,12 +98,43 @@ export function Header() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-1 xl:flex" aria-label="Primary">
-          {NAV_LINKS.map((l) => (
+        <nav className="hidden items-center gap-0.5 lg:flex" aria-label="Primary">
+          {PRIMARY_LINKS.map((l) => (
             <NavLink key={l.to} to={l.to} className={linkCls}>
               {l.label}
             </NavLink>
           ))}
+          <div className="relative" ref={moreRef}>
+            <button
+              type="button"
+              onClick={() => setMoreOpen((v) => !v)}
+              aria-expanded={moreOpen}
+              aria-haspopup="true"
+              className={`flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                moreOpen || moreActive ? 'bg-navy-50 text-navy' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              More
+              <ChevronDown className={`h-4 w-4 transition ${moreOpen ? 'rotate-180' : ''}`} aria-hidden />
+            </button>
+            {moreOpen && (
+              <div className="absolute right-0 top-full mt-2 w-56 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lift">
+                {MORE_LINKS.map((l) => (
+                  <NavLink
+                    key={l.to}
+                    to={l.to}
+                    className={({ isActive }) =>
+                      `block rounded-lg px-3 py-2 text-sm font-medium transition ${
+                        isActive ? 'bg-navy-50 text-navy' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                      }`
+                    }
+                  >
+                    {l.label}
+                  </NavLink>
+                ))}
+              </div>
+            )}
+          </div>
         </nav>
 
         <div className="flex items-center gap-2">
@@ -60,9 +148,28 @@ export function Header() {
             <Search className="h-4 w-4" aria-hidden /> Search
           </Button>
           {loading ? (
-            <span className="h-8 w-20 animate-pulse rounded-lg bg-slate-200" />
+            <span className="h-8 w-20 animate-pulse rounded-lg bg-slate-200" aria-hidden />
           ) : user ? (
             <>
+              <span className="relative">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => navigate('/notifications')}
+                  aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+                >
+                  <Bell className="h-4 w-4" aria-hidden />
+                  <span className="sr-only">Notifications</span>
+                </Button>
+                {unreadCount > 0 && (
+                  <span
+                    className="pointer-events-none absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white"
+                    aria-hidden
+                  >
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+              </span>
               <Button variant="outline" size="sm" onClick={() => navigate('/dashboard')}>
                 <User className="h-4 w-4" aria-hidden />
                 <span className="hidden max-w-24 truncate sm:inline">
@@ -88,7 +195,7 @@ export function Header() {
               <Button variant="ghost" size="sm" className="whitespace-nowrap" onClick={() => navigate('/login')}>
                 Log in
               </Button>
-              <Button variant="primary" size="sm" className="whitespace-nowrap" onClick={() => navigate('/register')}>
+              <Button size="sm" className="whitespace-nowrap" onClick={() => navigate('/register')}>
                 Sign up
               </Button>
             </>
@@ -96,7 +203,7 @@ export function Header() {
           <Button
             variant="ghost"
             size="sm"
-            className="xl:hidden"
+            className="lg:hidden"
             onClick={() => setMenuOpen((v) => !v)}
             aria-expanded={menuOpen}
             aria-label={menuOpen ? 'Close menu' : 'Open menu'}
@@ -107,25 +214,18 @@ export function Header() {
       </div>
 
       {menuOpen && (
-        <nav className="border-t border-slate-200 bg-white px-4 py-3 xl:hidden" aria-label="Mobile">
+        <nav className="border-t border-slate-200 bg-white px-4 py-3 lg:hidden" aria-label="Mobile">
           <div className="flex flex-col gap-1">
-            {NAV_LINKS.map((l) => (
-              <NavLink
-                key={l.to}
-                to={l.to}
-                className={linkCls}
-                onClick={() => setMenuOpen(false)}
-              >
+            {ALL_LINKS.map((l) => (
+              <NavLink key={l.to} to={l.to} className={linkCls} onClick={() => setMenuOpen(false)}>
                 {l.label}
               </NavLink>
             ))}
             <button
               type="button"
-              className="rounded-lg px-3 py-2 text-left text-sm font-medium text-ink hover:bg-slate-100"
-              onClick={() => {
-                setMenuOpen(false)
-                setMobileSearch((v) => !v)
-              }}
+              className="rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+              onClick={() => setMobileSearch((v) => !v)}
+              aria-expanded={mobileSearch}
             >
               Search colleges
             </button>
@@ -140,7 +240,9 @@ export function Header() {
                 }}
               >
                 <input name="q" className="input" placeholder="College, course or city…" aria-label="Search colleges" />
-                <Button type="submit" size="sm">Go</Button>
+                <Button type="submit" size="sm">
+                  Go
+                </Button>
               </form>
             )}
           </div>

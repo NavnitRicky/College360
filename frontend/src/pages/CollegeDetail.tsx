@@ -379,6 +379,17 @@ export function CollegeDetailPage() {
       <Link to="/explore" className="text-sm font-semibold text-royal hover:underline">← Back to Explore</Link>
 
       <div className="card mt-4 overflow-hidden">
+        {c.cover_url && (
+          <img
+            src={c.cover_url}
+            alt={`${c.name} campus`}
+            className="h-48 w-full object-cover sm:h-56"
+            loading="lazy"
+            onError={(e) => {
+              ;(e.currentTarget as HTMLImageElement).style.display = 'none'
+            }}
+          />
+        )}
         <div className="bg-navy px-6 py-8 text-white">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -391,8 +402,21 @@ export function CollegeDetailPage() {
                 )}
                 <DemoBadgeIf status={c.verification_status} />
               </div>
-              <h1 className="mt-3 flex items-start gap-3 text-3xl font-extrabold leading-tight">
-                <GraduationCap className="mt-1 h-8 w-8 shrink-0" aria-hidden /> {c.name}
+              <h1 className="mt-3 flex items-start gap-3 text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
+                {c.logo_url ? (
+                  <img
+                    src={c.logo_url}
+                    alt={`${c.name} logo`}
+                    className="mt-1 h-9 w-9 shrink-0 rounded-lg border border-white/20 bg-white object-contain p-0.5"
+                    loading="lazy"
+                    onError={(e) => {
+                      ;(e.currentTarget as HTMLImageElement).style.display = 'none'
+                    }}
+                  />
+                ) : (
+                  <GraduationCap className="mt-1 h-8 w-8 shrink-0" aria-hidden />
+                )}{' '}
+                {c.name}
               </h1>
               <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-300">
                 <span className="flex items-center gap-1"><MapPin className="h-4 w-4" aria-hidden /> {c.city}, {c.state}</span>
@@ -431,10 +455,16 @@ export function CollegeDetailPage() {
         </div>
       </div>
 
-      <div className="mt-6">
+      <div className="mt-6 flex flex-wrap gap-3">
         <Button variant="outline" onClick={() => navigate('/compare')}>
           <Scale className="h-4 w-4" aria-hidden /> Compare this college with others
         </Button>
+        <Link to={`/applications/new?college=${encodeURIComponent(slug)}`}>
+          <Button>Start an application</Button>
+        </Link>
+        <Link to="/admissions">
+          <Button variant="outline">Admissions centre</Button>
+        </Link>
       </div>
 
       <Dialog open={loginPrompt} onClose={() => setLoginPrompt(false)} title="Log in to save colleges">

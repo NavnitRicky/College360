@@ -101,8 +101,9 @@ function asStringArray(v: unknown): string[] {
 /**
  * The single public profile shape every Phase 2 endpoint returns: only
  * public fields, never email / phone (those columns do not even exist on
- * the profile tables). Alumni rows have no full_name / course / branch /
- * avatar, so those fields are null for alumni.
+ * the profile tables). Alumni rows have no full_name / course / branch,
+ * so those fields are null for alumni; avatar_url exists on alumni rows
+ * since 011_audit_redesign.sql.
  */
 function emptyPublicProfile(userId: string): Row {
   return {
@@ -157,6 +158,7 @@ export function mapAlumniProfile(row: Row | null | undefined, collegeName?: stri
     college_name: collegeName ?? null,
     graduation_year: asNumber(row.graduation_year),
     bio: asString(row.bio),
+    avatar_url: asString(row.avatar_url),
     verified: row.verified === true,
     current_position: asString(row.current_position),
     company: asString(row.company),

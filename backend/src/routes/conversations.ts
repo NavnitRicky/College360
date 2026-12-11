@@ -13,6 +13,7 @@
 import { Router, type Response } from 'express';
 import { z } from 'zod';
 import { getSupabase } from '../lib/supabase';
+import { notify } from '../lib/notifications';
 import { requireAuth, type AuthedRequest } from '../lib/auth';
 import { findConnectionBetween, getCollegeNames, getProfilesByUserIds, publicProfileFor } from '../lib/networking';
 import {
@@ -271,6 +272,17 @@ conversationsRouter.post(
         .select()
         .single();
       if (error) throw error;
+      // Audit + Redesign: notify the other participant(s).
+      for (const p of parts) {
+        const otherId = p.user_id as string;
+        if (otherId === me) continue;
+        await notify(sb, otherId, {
+          type: 'message',
+          title: 'New message',
+          body: body.length > 200 ? `${body.slice(0, 200)}…` : body,
+          link: `/messages/${parsed.data}`,
+        });
+      }
       res.status(201).json(data);
     } catch (err) {
       const e = err as { code?: string };

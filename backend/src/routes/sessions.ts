@@ -20,6 +20,7 @@
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { getSupabase } from '../lib/supabase';
+import { notify } from '../lib/notifications';
 import { requireAuth, type AuthedRequest } from '../lib/auth';
 import { getCollegeNames, getProfilesByUserIds, publicProfileFor } from '../lib/networking';
 import { loadMentorById } from './mentors';
@@ -64,6 +65,28 @@ async function loadBookingWithMentor(sb: Sb, bookingId: string): Promise<{ booki
 /** True when the caller is the student or the mentor of this booking. */
 function isParticipant(booking: Row, mentor: Row, userId: string): boolean {
   return booking.student_id === userId || mentor.user_id === userId;
+}
+
+/**
+ * Audit + Redesign: notify the party that did NOT perform the action
+ * (accept / reject / cancel / complete). Never throws (notify swallows
+ * its own errors), so the lifecycle update always wins.
+ */
+async function notifyOtherParty(
+  sb: Sb,
+  booking: Row,
+  mentor: Row,
+  actorId: string,
+  verb: string,
+): Promise<void> {
+  const otherId =
+    booking.student_id === actorId ? (mentor.user_id as string) : (booking.student_id as string);
+  await notify(sb, otherId, {
+    type: 'session',
+    title: `Session ${verb}`,
+    body: `Your mentoring session was ${verb}.`,
+    link: '/sessions',
+  });
 }
 
 /** Attach the other party's public profile + mentor info to bookings. */
@@ -275,6 +298,7 @@ sessionsRouter.post(
         .select()
         .single();
       if (error) throw error;
+      await notifyOtherParty(sb, found.booking, found.mentor, req.user!.id, 'accepted');
       res.json(data as Row);
     } catch (err) {
       const e = err as { code?: string };
@@ -316,6 +340,7 @@ sessionsRouter.post('/:id/reject', requireAuth, async (req: AuthedRequest, res: 
       .select()
       .single();
     if (error) throw error;
+    await notifyOtherParty(sb, found.booking, found.mentor, req.user!.id, 'rejected');
     res.json(data as Row);
   } catch (err) {
     const e = err as { code?: string };
@@ -356,6 +381,7 @@ sessionsRouter.post('/:id/cancel', requireAuth, async (req: AuthedRequest, res: 
       .select()
       .single();
     if (error) throw error;
+    await notifyOtherParty(sb, found.booking, found.mentor, req.user!.id, 'cancelled');
     res.json(data as Row);
   } catch (err) {
     const e = err as { code?: string };
@@ -400,6 +426,7 @@ sessionsRouter.post('/:id/complete', requireAuth, async (req: AuthedRequest, res
       .select()
       .single();
     if (error) throw error;
+    await notifyOtherParty(sb, found.booking, found.mentor, req.user!.id, 'completed');
     res.json(data as Row);
   } catch (err) {
     const e = err as { code?: string };

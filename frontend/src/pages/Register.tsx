@@ -3,8 +3,9 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Link, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
-import { UserPlus } from 'lucide-react'
+import { MailCheck, UserPlus } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { supabase } from '../lib/supabase'
 import { USER_ROLES } from '../lib/types'
 import { Button } from '../components/ui/button'
 import { Input, Select } from '../components/ui/input'
@@ -18,11 +19,22 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>
 
+/**
+ * After sign-up, Supabase either signs the user straight in (email
+ * confirmation off) or leaves them without a session until they click
+ * the confirmation link (email confirmation on). This page reports
+ * whichever actually happened: a signed-in redirect, or a "check your
+ * email" state with a working resend action — never a guess.
+ */
 export function RegisterPage() {
   const { signUp, configured } = useAuth()
   const navigate = useNavigate()
   const [error, setError] = useState<string | null>(null)
-  const [done, setDone] = useState(false)
+  const [done, setDone] = useState<'session' | 'verify' | null>(null)
+  const [registeredEmail, setRegisteredEmail] = useState('')
+  const [resendMsg, setResendMsg] = useState<string | null>(null)
+  const [resendError, setResendError] = useState<string | null>(null)
+  const [resending, setResending] = useState(false)
   const {
     register,
     handleSubmit,
@@ -40,14 +52,40 @@ export function RegisterPage() {
       setError(err)
       return
     }
-    setDone(true)
-    setTimeout(() => navigate('/dashboard'), 2500)
+    setRegisteredEmail(values.email.trim())
+    // Did Supabase sign us in straight away? Only then is the account
+    // usable without a confirmation click.
+    const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } }
+    if (data.session) {
+      setDone('session')
+      setTimeout(() => navigate('/dashboard'), 2500)
+    } else {
+      setDone('verify')
+    }
+  }
+
+  const resend = async () => {
+    setResendMsg(null)
+    setResendError(null)
+    if (!supabase) {
+      setResendError('Email verification is not configured yet.')
+      return
+    }
+    setResending(true)
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: registeredEmail,
+      options: { emailRedirectTo: `${window.location.origin}/verify-email` },
+    })
+    setResending(false)
+    if (error) setResendError(error.message)
+    else setResendMsg(`A new verification email was sent to ${registeredEmail}. Check your inbox (and spam folder).`)
   }
 
   return (
     <div className="container-x flex max-w-md flex-col py-12">
-      <h1 className="text-3xl font-extrabold text-ink">Create your account</h1>
-      <p className="mt-2 text-muted">Save colleges and comparisons, free forever.</p>
+      <h1 className="text-2xl font-bold tracking-tight text-slate-900">Create your account</h1>
+      <p className="mt-2 text-slate-600">Save colleges and comparisons, free forever.</p>
 
       {!configured && (
         <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
@@ -57,19 +95,45 @@ export function RegisterPage() {
         </div>
       )}
 
-      {done ? (
-        <div className="card mt-6 p-6" role="status">
-          <h2 className="font-bold text-ink">Account created</h2>
-          <p className="mt-2 text-sm text-muted">
-            Your account was created. If email confirmation is enabled, check your
-            inbox to confirm, then log in. Redirecting to your Dashboard…
+      {done === 'session' ? (
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" role="status">
+          <h2 className="text-lg font-semibold tracking-tight text-slate-900">Account created</h2>
+          <p className="mt-2 text-sm text-slate-600">
+            Your account was created and you are signed in. Redirecting to your Dashboard…
           </p>
           <Link to="/dashboard" className="mt-4 inline-block font-semibold text-royal hover:underline">
             Go to Dashboard →
           </Link>
         </div>
+      ) : done === 'verify' ? (
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" role="status">
+          <MailCheck className="h-8 w-8 text-royal" aria-hidden />
+          <h2 className="mt-3 text-lg font-semibold tracking-tight text-slate-900">Check your email to verify</h2>
+          <p className="mt-2 text-sm text-slate-600">
+            Your account was created. We sent a verification link to{' '}
+            <span className="font-semibold text-slate-900">{registeredEmail}</span> — click it to
+            activate your account, then log in. The link expires after an hour.
+          </p>
+          <p className="mt-2 text-sm text-slate-600">
+            No email yet? Check your spam folder, or send a new one:
+          </p>
+          {resendMsg && (
+            <p className="mt-3 text-sm font-medium text-green-700" role="status">{resendMsg}</p>
+          )}
+          {resendError && (
+            <p className="mt-3 text-sm text-danger" role="alert">{resendError}</p>
+          )}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button onClick={resend} disabled={resending} variant="outline">
+              {resending ? 'Sending…' : 'Resend verification email'}
+            </Button>
+            <Link to="/login">
+              <Button>Go to log in</Button>
+            </Link>
+          </div>
+        </div>
       ) : (
-        <form onSubmit={handleSubmit(onSubmit)} className="card mt-6 space-y-4 p-6" noValidate>
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" noValidate>
           <div>
             <label htmlFor="reg-name" className="label">Full name</label>
             <Input id="reg-name" autoComplete="name" placeholder="Your full name" {...register('fullName')} />
@@ -113,7 +177,7 @@ export function RegisterPage() {
           </Button>
         </form>
       )}
-      <p className="mt-4 text-center text-sm text-muted">
+      <p className="mt-4 text-center text-sm text-slate-600">
         Already have an account?{' '}
         <Link to="/login" className="font-semibold text-royal hover:underline">Log in</Link>
       </p>

@@ -4,9 +4,23 @@
  * user): fields present in the body overwrite, fields absent keep their
  * previous value on update and take defaults on first create.
  * Auth-required (Bearer Supabase JWT).
+ *
+ * Photo upload (Audit + Redesign):
+ *   POST /api/profile/me/photo/request-upload — validate the file
+ *        (image/jpeg, image/png, image/webp only, <= 5 MB) and return a
+ *        signed upload URL for the PUBLIC bucket `profile-photos`
+ *        (create it in the dashboard first: Storage -> New bucket ->
+ *        name `profile-photos` -> PUBLIC bucket). Path is
+ *        `<userId>/<uuid>.<ext>`, 1-hour expiry. 503 with a clear
+ *        message when the bucket is missing.
+ *   POST /api/profile/me/photo/confirm — body { path }; validates the
+ *        path starts with the caller's own userId and updates avatar_url
+ *        on student_profiles AND alumni_profiles when present.
  */
+import crypto from 'node:crypto';
 import { Router, type Response } from 'express';
 import { z } from 'zod';
+import { getEnv } from '../config/env';
 import { getSupabase } from '../lib/supabase';
 import { requireAuth, type AuthedRequest } from '../lib/auth';
 import { getCollegeNames } from '../lib/networking';
@@ -121,3 +135,152 @@ profileRouter.put('/me', validateBody(profileBodySchema), async (req: AuthedRequ
     res.status(dbErrorStatus(e)).json({ error: 'Failed to save profile' });
   }
 });
+
+// ---------------------------------------------------------------------------
+// Profile photo — signed upload + confirm (Audit + Redesign)
+// ---------------------------------------------------------------------------
+const PROFILE_PHOTO_BUCKET = 'profile-photos';
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB
+const PHOTO_MIME_TO_EXT: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+
+type StorageBucket = {
+  createSignedUploadUrl: (
+    path: string,
+    expiresIn: number,
+  ) => Promise<{
+    data: { signedUrl: string; token: string; path: string } | null;
+    error: { message: string } | null;
+  }>;
+};
+
+function getStorageBucket(
+  sb: NonNullable<ReturnType<typeof getSupabase>>,
+  bucket: string,
+): StorageBucket | null {
+  const storage = (sb as unknown as { storage?: { from: (b: string) => StorageBucket } }).storage;
+  if (!storage || typeof storage.from !== 'function') return null;
+  try {
+    return storage.from(bucket);
+  } catch {
+    return null;
+  }
+}
+
+const photoRequestBodySchema = z.object({
+  fileName: z.string().trim().min(1).max(255),
+  mimeType: z.string().trim().min(1).max(100),
+  size: z.number().int().positive(),
+});
+
+type PhotoRequestBody = z.infer<typeof photoRequestBodySchema>;
+
+function photoValidationError(body: PhotoRequestBody): string | null {
+  if (!PHOTO_MIME_TO_EXT[body.mimeType]) {
+    return 'Only JPEG, PNG and WebP images are accepted for profile photos';
+  }
+  if (body.size > MAX_PHOTO_BYTES) {
+    return 'Profile photos must be 5 MB or smaller';
+  }
+  return null;
+}
+
+profileRouter.post(
+  '/me/photo/request-upload',
+  validateBody(photoRequestBodySchema),
+  async (req: AuthedRequest, res: Response) => {
+    const sb = getSupabase();
+    if (!sb) {
+      serviceUnavailable(res);
+      return;
+    }
+    const body = b<PhotoRequestBody>(req);
+    const validationError = photoValidationError(body);
+    if (validationError) {
+      res.status(400).json({ error: validationError });
+      return;
+    }
+    try {
+      const bucket = getStorageBucket(sb, PROFILE_PHOTO_BUCKET);
+      if (!bucket) {
+        res.status(503).json({ error: 'Profile photo storage is not configured' });
+        return;
+      }
+      const ext = PHOTO_MIME_TO_EXT[body.mimeType] as string;
+      const path = `${req.user!.id}/${crypto.randomUUID()}.${ext}`;
+      let signed: { signedUrl: string; token: string; path: string };
+      try {
+        const { data, error } = await bucket.createSignedUploadUrl(path, 3600);
+        if (error || !data) {
+          res.status(503).json({
+            error:
+              'Profile photo bucket "profile-photos" is not set up yet. Create a public bucket with that name in the Supabase dashboard (Storage → New bucket → PUBLIC bucket).',
+          });
+          return;
+        }
+        signed = data;
+      } catch {
+        res.status(503).json({
+          error:
+            'Profile photo bucket "profile-photos" is not set up yet. Create a public bucket with that name in the Supabase dashboard (Storage → New bucket → PUBLIC bucket).',
+        });
+        return;
+      }
+      res.json({ uploadUrl: signed.signedUrl, path: signed.path, token: signed.token });
+    } catch (err) {
+      const e = err as { code?: string };
+      res.status(dbErrorStatus(e)).json({ error: 'Failed to prepare profile photo upload' });
+    }
+  },
+);
+
+const photoConfirmBodySchema = z.object({
+  path: z.string().trim().min(1).max(500),
+});
+
+profileRouter.post(
+  '/me/photo/confirm',
+  validateBody(photoConfirmBodySchema),
+  async (req: AuthedRequest, res: Response) => {
+    const sb = getSupabase();
+    if (!sb) {
+      serviceUnavailable(res);
+      return;
+    }
+    const { path } = b<z.infer<typeof photoConfirmBodySchema>>(req);
+    // The path must be one issued for this user — a path for another
+    // user is rejected before anything is written.
+    if (!path.startsWith(`${req.user!.id}/`)) {
+      res.status(400).json({ error: 'Invalid upload path for this user' });
+      return;
+    }
+    try {
+      // Public URL of the object in the public bucket. Without a
+      // configured SUPABASE_URL (e.g. in tests) the storage path itself
+      // is stored so the value still identifies the object.
+      const supabaseUrl = getEnv().supabaseUrl;
+      const avatarUrl = supabaseUrl
+        ? `${supabaseUrl.replace(/\/$/, '')}/storage/v1/object/public/${PROFILE_PHOTO_BUCKET}/${path}`
+        : path;
+      const [studentRes, alumniRes] = await Promise.all([
+        sb.from('student_profiles').update({ avatar_url: avatarUrl }).eq('user_id', req.user!.id).select().maybeSingle(),
+        sb.from('alumni_profiles').update({ avatar_url: avatarUrl }).eq('user_id', req.user!.id).select().maybeSingle(),
+      ]);
+      if (studentRes.error) throw studentRes.error;
+      if (alumniRes.error) throw alumniRes.error;
+      const updated = (studentRes.data as Record<string, unknown> | null) ??
+        (alumniRes.data as Record<string, unknown> | null);
+      if (!updated) {
+        res.status(404).json({ error: 'Profile not found — create your profile before adding a photo' });
+        return;
+      }
+      res.json({ avatar_url: avatarUrl, profile: updated });
+    } catch (err) {
+      const e = err as { code?: string };
+      res.status(dbErrorStatus(e)).json({ error: 'Failed to confirm profile photo' });
+    }
+  },
+);

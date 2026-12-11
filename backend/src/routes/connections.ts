@@ -12,6 +12,7 @@
 import { Router, type Response } from 'express';
 import { z } from 'zod';
 import { getSupabase } from '../lib/supabase';
+import { notify } from '../lib/notifications';
 import { requireAuth, type AuthedRequest } from '../lib/auth';
 import { findConnectionBetween, getCollegeNames, getProfilesByUserIds, publicProfileFor } from '../lib/networking';
 import {
@@ -191,6 +192,15 @@ function connectionActionHandler(action: ConnectionAction) {
         .select()
         .single();
       if (updateError) throw updateError;
+      // Audit + Redesign: tell the requester their request was accepted.
+      if (action === 'accept') {
+        await notify(sb, row.requester_id as string, {
+          type: 'connection',
+          title: 'Connection accepted',
+          body: 'Your connection request was accepted.',
+          link: '/connections',
+        });
+      }
       res.json(updated);
     } catch (err) {
       const e = err as { code?: string };

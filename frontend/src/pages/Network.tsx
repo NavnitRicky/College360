@@ -8,6 +8,8 @@ import { useQuery } from '@tanstack/react-query'
 import { BadgeCheck, Search, Users } from 'lucide-react'
 import { api } from '../lib/api'
 import { ConnectButton, profileDisplayName, profileSummary } from '../components/ConnectButton'
+import { FollowButton } from '../components/FollowButton'
+import { ProfileAvatar } from '../components/ProfileAvatar'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
@@ -63,9 +65,10 @@ export function NetworkPage() {
 
   return (
     <div className="container-x py-8">
-      <h1 className="text-3xl font-extrabold text-ink">Student network</h1>
-      <p className="mt-1 text-muted">
-        Find students and alumni across colleges. Connect to message them — only public profiles are listed here.
+      <h1 className="text-2xl font-bold tracking-tight text-slate-900">Student network</h1>
+      <p className="mt-1 text-slate-600">
+        Find students and alumni across colleges. Connect to message them, or follow them to keep
+        up with their public activity — only public profiles are listed here.
       </p>
 
       <form
@@ -157,11 +160,9 @@ export function NetworkPage() {
           <>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {students.data.data.map((s) => (
-                <article key={s.user_id} className="card flex flex-col gap-3 p-5">
+                <article key={s.user_id} className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:border-slate-300 hover:shadow-md">
                   <div className="flex items-start gap-3">
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-navy text-lg font-bold text-white" aria-hidden>
-                      {(s.full_name ?? '?').trim().charAt(0).toUpperCase() || '?'}
-                    </span>
+                    <ProfileAvatar profile={s} size="md" />
                     <div className="min-w-0">
                       <h2 className="truncate font-bold text-ink">
                         <Link to={`/network/${s.user_id}`} className="hover:underline">
@@ -184,8 +185,9 @@ export function NetworkPage() {
                     ))}
                   </div>
                   {s.bio && <p className="line-clamp-2 text-sm text-muted">{s.bio}</p>}
-                  <div className="mt-auto flex items-center gap-2 pt-1">
+                  <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
                     <ConnectButton userId={s.user_id} />
+                    <FollowButton userId={s.user_id} />
                     <Link to={`/network/${s.user_id}`}>
                       <Button variant="outline" size="sm">
                         View profile

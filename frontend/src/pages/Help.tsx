@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown, HelpCircle } from 'lucide-react'
 
-const SECTIONS: { title: string; items: { q: string; a: string }[] }[] = [
+const SECTIONS: { title: string; items: { q: string; a: ReactNode }[] }[] = [
   {
     title: 'Getting started',
     items: [
@@ -46,7 +46,12 @@ const SECTIONS: { title: string; items: { q: string; a: string }[] }[] = [
       },
       {
         q: 'I forgot my password. What do I do?',
-        a: 'Password reset is not available in this phase. If you cannot sign in, create a new account with a different email or contact us from the Contact page.',
+        a: (
+          <>
+            Use the <Link to="/forgot-password" className="font-medium text-royal hover:underline">Forgot password</Link> link
+            on the login page. We will email you a reset link — follow it to choose a new password.
+          </>
+        ),
       },
       {
         q: 'What data does College360 store about me?',
@@ -60,14 +65,14 @@ export function HelpPage() {
   const [open, setOpen] = useState<string | null>(null)
   return (
     <div className="container-x max-w-3xl py-12">
-      <h1 className="flex items-center gap-2 text-3xl font-extrabold text-ink">
+      <h1 className="page-title flex items-center gap-2">
         <HelpCircle className="h-7 w-7 text-royal" aria-hidden /> Help centre
       </h1>
-      <p className="mt-2 text-muted">Answers to the most common questions about using College360.</p>
+      <p className="page-subtitle">Answers to the most common questions about using College360.</p>
 
       {SECTIONS.map((section) => (
         <section key={section.title} className="mt-10">
-          <h2 className="text-xl font-bold text-ink">{section.title}</h2>
+          <h2 className="section-title">{section.title}</h2>
           <div className="mt-2">
             {section.items.map((item) => {
               const key = `${section.title}:${item.q}`
@@ -78,9 +83,9 @@ export function HelpPage() {
                     type="button"
                     onClick={() => setOpen(isOpen ? null : key)}
                     aria-expanded={isOpen}
-                    className="flex w-full items-center justify-between gap-4 text-left"
+                    className="flex w-full items-center justify-between gap-4 rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                   >
-                    <span className="font-semibold text-ink">{item.q}</span>
+                    <span className="font-semibold text-slate-900">{item.q}</span>
                     <ChevronDown className={`h-5 w-5 shrink-0 text-muted transition ${isOpen ? 'rotate-180' : ''}`} aria-hidden />
                   </button>
                   {isOpen && <p className="mt-2 text-sm leading-relaxed text-muted">{item.a}</p>}

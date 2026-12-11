@@ -123,8 +123,8 @@ export function ExplorePage() {
 
   return (
     <div className="container-x py-8">
-      <h1 className="text-3xl font-extrabold text-ink">Explore colleges</h1>
-      <p className="mt-1 text-muted">
+      <h1 className="page-title">Explore colleges</h1>
+      <p className="page-subtitle">
         Search and filter colleges across India. Figures labelled demo are sample values, not verified.
       </p>
 
@@ -159,11 +159,11 @@ export function ExplorePage() {
       </div>
 
       <div className="mt-4 grid gap-6 lg:grid-cols-[280px_1fr]">
-        <aside className={`${showFilters ? 'block' : 'hidden'} lg:block`}>
+        <aside className={`${showFilters ? 'block' : 'hidden'} lg:sticky lg:top-24 lg:block lg:self-start`}>
           <FilterPanel values={filters} onChange={(f) => { setFilters(f); setPage(1) }} onReset={resetFilters} />
           {compareIds.length > 0 && (
             <div className="card mt-4 p-4">
-              <p className="text-sm font-semibold text-ink">
+              <p className="text-sm font-semibold text-slate-900">
                 {compareIds.length} college{compareIds.length > 1 ? 's' : ''} selected to compare
               </p>
               <Link to="/compare">
@@ -173,7 +173,7 @@ export function ExplorePage() {
           )}
           {recent.length > 0 && (
             <div className="card mt-4 p-4">
-              <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+              <h2 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
                 <Eye className="h-4 w-4 text-royal" aria-hidden /> Recently viewed
               </h2>
               <ul className="mt-3 space-y-2">
@@ -221,12 +221,12 @@ export function ExplorePage() {
                       saving={savingId === c.id}
                       onToggleSave={toggleSave}
                     />
-                    <label className="flex cursor-pointer items-center gap-2 px-1 text-sm font-medium text-ink">
+                    <label className="flex cursor-pointer items-center gap-2 px-1 text-sm font-medium text-slate-900">
                       <input
                         type="checkbox"
                         checked={compareIds.includes(c.id)}
                         onChange={() => toggleCompare(c.id)}
-                        className="h-4 w-4 accent-royal"
+                        className="h-4 w-4 accent-royal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                       />
                       Add to compare
                     </label>

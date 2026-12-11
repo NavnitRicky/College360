@@ -104,16 +104,16 @@ export function AiAssistantPage() {
   return (
     <div className="container-x py-8">
       <div className="mx-auto max-w-3xl">
-        <h1 className="flex items-center gap-2 text-3xl font-extrabold text-ink">
+        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-slate-900">
           <Sparkles className="h-7 w-7 text-violet" aria-hidden /> AI Assistant
         </h1>
-        <p className="mt-1 text-muted">
+        <p className="mt-1 text-slate-600">
           Ask about colleges, courses, fees, placements, exams and scholarships.
         </p>
 
         <div className="mt-6">
           {status.isPending ? (
-            <div className="card p-5">
+            <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
               <LoadingSkeleton lines={4} />
             </div>
           ) : status.isError ? (
@@ -123,7 +123,7 @@ export function AiAssistantPage() {
               title="Could not reach the AI assistant"
             />
           ) : !status.data.configured ? (
-            <div className="card p-5">
+            <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
               <EmptyState
                 title="AI is not configured yet"
                 description="Set GROQ_API_KEY in the backend .env to enable the assistant. Until then, no AI answers are available — nothing here is faked."
@@ -131,7 +131,7 @@ export function AiAssistantPage() {
               />
             </div>
           ) : !user ? (
-            <div className="card p-5">
+            <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
               <EmptyState
                 title="Log in to use the AI assistant"
                 description="The assistant answers from your College360 account — log in to start asking about colleges and admissions."
@@ -144,7 +144,7 @@ export function AiAssistantPage() {
               />
             </div>
           ) : (
-            <section className="card flex min-h-[480px] flex-col overflow-hidden" aria-label="AI chat">
+            <section className="rounded-2xl border border-slate-200 bg-white shadow-sm flex min-h-[480px] flex-col overflow-hidden" aria-label="AI chat">
               <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-5 py-4" style={{ maxHeight: '56vh' }}>
                 {messages.length === 0 && !sending ? (
                   <EmptyState

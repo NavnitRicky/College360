@@ -39,8 +39,12 @@ export function FilterPanel({
   return (
     <div className="card space-y-4 p-5">
       <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold text-ink">Filters</h2>
-        <button type="button" onClick={onReset} className="text-sm font-medium text-royal hover:underline">
+        <h2 className="section-title">Filters</h2>
+        <button
+          type="button"
+          onClick={onReset}
+          className="rounded text-sm font-medium text-royal hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+        >
           Reset all
         </button>
       </div>

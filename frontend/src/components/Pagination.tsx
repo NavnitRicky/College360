@@ -15,7 +15,11 @@ export function Pagination({
   const start = Math.max(1, Math.min(page - 2, totalPages - 4))
   for (let p = start; p <= Math.min(totalPages, start + 4); p++) pages.push(p)
   return (
-    <nav aria-label="Pagination" className="mt-8 flex items-center justify-center gap-1">
+    <nav aria-label="Pagination" className="mt-8 flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
+      <p className="text-sm text-muted" aria-live="polite">
+        Page {page} of {totalPages}
+      </p>
+      <div className="flex items-center gap-1">
       <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Previous page">
         <ChevronLeft className="h-4 w-4" />
       </Button>
@@ -39,6 +43,7 @@ export function Pagination({
       >
         <ChevronRight className="h-4 w-4" />
       </Button>
+      </div>
     </nav>
   )
 }

@@ -10,13 +10,13 @@ import { CalendarClock, Check, Clock, Star, Video, X } from 'lucide-react'
 import { formatPrice, mentoringApi, type SessionBooking, type SessionStatus } from '../lib/apiMentoring'
 import { ApiClientError } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
+import { ProfileAvatar } from '../components/ProfileAvatar'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { Button } from '../components/ui/button'
 import { Input, Select, Textarea } from '../components/ui/input'
 import { Badge } from '../components/ui/badge'
-import { Card } from '../components/ui/card'
 
 const STATUS_TONE: Record<SessionStatus, 'amber' | 'blue' | 'green' | 'red' | 'default'> = {
   pending: 'amber',
@@ -153,9 +153,11 @@ function SessionCard({
   const showReviewForm = reviewingId === session.id
 
   return (
-    <Card className="p-5">
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:border-slate-300 hover:shadow-md">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-start gap-3">
+          <ProfileAvatar profile={session.other_party} size="md" />
+          <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold text-ink">{name}</span>
             <Badge tone={isMentor ? 'violet' : 'blue'}>{isMentor ? 'You mentor' : 'You booked'}</Badge>
@@ -175,6 +177,7 @@ function SessionCard({
               </Link>
             </p>
           )}
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {session.status === 'accepted' && (
@@ -230,7 +233,7 @@ function SessionCard({
           }}
         />
       )}
-    </Card>
+    </div>
   )
 }
 
@@ -283,10 +286,11 @@ export function MySessionsPage() {
 
   return (
     <div className="container-x py-8">
-      <h1 className="text-3xl font-extrabold text-ink">My sessions</h1>
-      <p className="mt-1 text-muted">
+      <h1 className="text-2xl font-bold tracking-tight text-slate-900">My sessions</h1>
+      <p className="mt-1 text-slate-600">
         Sessions you booked and sessions you mentor. Accept a booking to confirm it; the mentor shares the
-        meeting link once accepted.
+        meeting link once accepted. Session reminders arrive as{' '}
+        <Link to="/notifications" className="font-semibold text-royal hover:underline">notifications</Link>.
       </p>
 
       {actionError && (

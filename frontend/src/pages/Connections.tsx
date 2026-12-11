@@ -10,6 +10,8 @@ import { api, ApiClientError } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import type { Connection } from '../lib/types'
 import { profileDisplayName, profileSummary, startConversation } from '../components/ConnectButton'
+import { FollowButton } from '../components/FollowButton'
+import { ProfileAvatar } from '../components/ProfileAvatar'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
@@ -30,11 +32,9 @@ function ConnectionRow({
   const p = conn.other_profile
   const busy = busyId === conn.id
   return (
-    <li className="card flex flex-wrap items-center justify-between gap-3 p-4">
+    <li className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-all hover:border-slate-300 hover:shadow-md">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-navy text-base font-bold text-white" aria-hidden>
-          {profileDisplayName(p).trim().charAt(0).toUpperCase() || '?'}
-        </span>
+        <ProfileAvatar profile={p} size="md" />
         <div className="min-w-0">
           <Link to={`/network/${conn.other_user_id}`} className="font-semibold text-ink hover:underline">
             {profileDisplayName(p)}
@@ -64,6 +64,7 @@ function ConnectionRow({
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => onAction('message', conn)}>
               <MessageSquare className="h-4 w-4" aria-hidden /> Message
             </Button>
+            <FollowButton userId={conn.other_user_id} />
             <Link to={`/network/${conn.other_user_id}`}>
               <Button size="sm" variant="outline">View profile</Button>
             </Link>
@@ -133,8 +134,8 @@ export function ConnectionsPage() {
 
   return (
     <div className="container-x py-8">
-      <h1 className="text-3xl font-extrabold text-ink">Connections</h1>
-      <p className="mt-1 text-muted">People you have connected with, and requests waiting for you.</p>
+      <h1 className="text-2xl font-bold tracking-tight text-slate-900">Connections</h1>
+      <p className="mt-1 text-slate-600">People you have connected with, and requests waiting for you.</p>
 
       {error && (
         <p className="mt-4 rounded-lg bg-red-50 px-4 py-2 text-sm text-danger" role="alert">{error}</p>
@@ -157,7 +158,7 @@ export function ConnectionsPage() {
       ) : (
         <div className="mt-6 space-y-8">
           <section>
-            <h2 className="mb-3 flex items-center gap-2 text-xl font-bold text-ink">
+            <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900">
               <UserPlus className="h-5 w-5 text-royal" aria-hidden /> Incoming requests
               {incoming.length > 0 && <Badge tone="blue">{incoming.length}</Badge>}
             </h2>
@@ -173,7 +174,7 @@ export function ConnectionsPage() {
           </section>
 
           <section>
-            <h2 className="mb-3 flex items-center gap-2 text-xl font-bold text-ink">
+            <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900">
               <Users className="h-5 w-5 text-royal" aria-hidden /> Requests you sent
             </h2>
             {outgoing.length === 0 ? (
@@ -188,7 +189,7 @@ export function ConnectionsPage() {
           </section>
 
           <section>
-            <h2 className="mb-3 flex items-center gap-2 text-xl font-bold text-ink">
+            <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900">
               <UserCheck className="h-5 w-5 text-royal" aria-hidden /> Connected
               {acceptedList.length > 0 && <Badge tone="blue">{acceptedList.length}</Badge>}
             </h2>
@@ -209,7 +210,7 @@ export function ConnectionsPage() {
 
           {blockedList.length > 0 && (
             <section>
-              <h2 className="mb-3 flex items-center gap-2 text-xl font-bold text-ink">
+              <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900">
                 <Ban className="h-5 w-5 text-royal" aria-hidden /> Blocked
               </h2>
               <ul className="space-y-3">

@@ -29,3 +29,12 @@ export function recordViewed(college: RecentCollege) {
     // localStorage unavailable — viewing still works, just not remembered.
   }
 }
+
+/** Remove all recently-viewed colleges (Dashboard "Clear" action). */
+export function clearRecentlyViewed() {
+  try {
+    localStorage.removeItem(KEY)
+  } catch {
+    // ignore — nothing to clear
+  }
+}

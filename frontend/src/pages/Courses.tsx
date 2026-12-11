@@ -23,8 +23,8 @@ export function CoursesPage() {
 
   return (
     <div className="container-x py-8">
-      <h1 className="text-3xl font-extrabold text-ink">Courses</h1>
-      <p className="mt-1 text-muted">Browse courses offered by colleges across India.</p>
+      <h1 className="page-title">Courses</h1>
+      <p className="page-subtitle">Browse courses offered by colleges across India.</p>
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
         <Input
@@ -65,10 +65,10 @@ export function CoursesPage() {
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {courses.data.data.map((course) => (
-              <Card key={course.id} className="flex flex-col p-5">
+              <Card key={course.id} className="flex flex-col p-5 transition hover:border-slate-300 hover:shadow-md">
                 <CardContent className="flex flex-1 flex-col px-0 py-0">
                   <div className="flex items-start gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-navy-50 text-navy">
+                    <span className="icon-chip">
                       <BookOpen className="h-5 w-5" aria-hidden />
                     </span>
                     <div>
@@ -91,7 +91,7 @@ export function CoursesPage() {
                   )}
                   <Link
                     to={`/courses/${course.id}`}
-                    className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-royal hover:underline"
+                    className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-royal hover:underline"
                   >
                     <GraduationCap className="h-4 w-4" aria-hidden /> View course details
                   </Link>

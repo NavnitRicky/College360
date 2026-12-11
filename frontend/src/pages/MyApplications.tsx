@@ -53,8 +53,8 @@ export function MyApplicationsPage() {
     <div className="container-x py-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-extrabold text-ink">My applications</h1>
-          <p className="mt-1 text-muted">Track every college application, its status and its documents.</p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">My applications</h1>
+          <p className="mt-1 text-slate-600">Track every college application, its status and its documents.</p>
         </div>
         <Link to="/admissions">
           <Button>

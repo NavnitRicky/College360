@@ -67,8 +67,8 @@ export function SessionRoomPage() {
         ← Back to my sessions
       </Link>
 
-      <h1 className="mt-4 text-3xl font-extrabold text-ink">Session room</h1>
-      <p className="mt-1 text-muted">
+      <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">Session room</h1>
+      <p className="mt-1 text-slate-600">
         {session.role === 'mentor' ? 'You are mentoring ' : 'Your mentor is '}
         {otherName} · {when} · {session.duration_min} min · {formatPrice(session.price_paise)}
       </p>

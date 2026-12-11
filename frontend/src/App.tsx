@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { Header } from './components/Header'
 import { Footer } from './components/Footer'
+import { LoadingSkeleton } from './components/LoadingSkeleton'
 import { HomePage } from './pages/Home'
 import { ExplorePage } from './pages/Explore'
 import { CollegeDetailPage } from './pages/CollegeDetail'
@@ -44,6 +45,26 @@ import { CollegeAdminPage } from './pages/CollegeAdmin'
 import { SuperAdminPage } from './pages/SuperAdmin'
 import { AiAssistantPage } from './pages/AiAssistant'
 import { NotFoundPage } from './pages/NotFound'
+
+// Social-side pages (built by the second frontend worker) — lazy so the
+// discovery bundle stays small. These files exist in src/pages/.
+const EventsPage = lazy(() => import('./pages/Events').then((m) => ({ default: m.EventsPage })))
+const EventDetailPage = lazy(() =>
+  import('./pages/EventDetail').then((m) => ({ default: m.EventDetailPage })),
+)
+const RoommatesPage = lazy(() => import('./pages/Roommates').then((m) => ({ default: m.RoommatesPage })))
+const NotificationsPage = lazy(() =>
+  import('./pages/Notifications').then((m) => ({ default: m.NotificationsPage })),
+)
+const ForgotPasswordPage = lazy(() =>
+  import('./pages/ForgotPassword').then((m) => ({ default: m.ForgotPasswordPage })),
+)
+const ResetPasswordPage = lazy(() =>
+  import('./pages/ResetPassword').then((m) => ({ default: m.ResetPasswordPage })),
+)
+const VerifyEmailPage = lazy(() =>
+  import('./pages/VerifyEmail').then((m) => ({ default: m.VerifyEmailPage })),
+)
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -89,6 +110,13 @@ export default function App() {
       <AuthProvider>
         <BrowserRouter>
           <Layout>
+            <Suspense
+              fallback={
+                <div className="container-x py-16" aria-busy="true">
+                  <LoadingSkeleton lines={5} />
+                </div>
+              }
+            >
             <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/explore" element={<ExplorePage />} />
@@ -100,6 +128,11 @@ export default function App() {
               <Route path="/exams/:slug" element={<ExamDetailPage />} />
               <Route path="/scholarships" element={<ScholarshipsPage />} />
               <Route path="/scholarships/:id" element={<ScholarshipDetailPage />} />
+              <Route path="/events" element={<EventsPage />} />
+              <Route path="/events/:id" element={<EventDetailPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/verify-email" element={<VerifyEmailPage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/contact" element={<ContactPage />} />
               <Route path="/help" element={<HelpPage />} />
@@ -227,6 +260,22 @@ export default function App() {
                 }
               />
               <Route
+                path="/roommates"
+                element={
+                  <ProtectedRoute>
+                    <RoommatesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/notifications"
+                element={
+                  <ProtectedRoute>
+                    <NotificationsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/dashboard"
                 element={
                   <ProtectedRoute>
@@ -244,6 +293,7 @@ export default function App() {
               />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
+            </Suspense>
           </Layout>
         </BrowserRouter>
       </AuthProvider>

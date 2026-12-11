@@ -39,6 +39,7 @@ import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { getEnv } from '../config/env';
 import { getSupabase } from '../lib/supabase';
+import { notify } from '../lib/notifications';
 import { requireAuth, type AuthedRequest } from '../lib/auth';
 import {
   createRazorpayOrder,
@@ -175,8 +176,35 @@ async function transitionApplication(
     .single();
   if (error) throw error;
   await writeHistory(sb, app.id as string, from, to, userId, note);
+  // Audit + Redesign: tell the applicant their application moved.
+  await notify(sb, app.user_id as string, {
+    type: 'application',
+    title: 'Application status updated',
+    body: `Your application ${app.application_number as string} moved from ${from} to ${to}.`,
+    link: `/applications/${app.id as string}`,
+  });
   return data as Row;
 }
+
+/**
+ * Audit + Redesign: a college accepts direct applications only while
+ * `colleges.participating` is true (011, default false). A missing /
+ * false value is treated as not participating — the column is NOT NULL
+ * DEFAULT false in the database, so only rows seeded before 011 (or
+ * in tests) can lack it, and they must not slip through.
+ */
+async function isCollegeParticipating(sb: Sb, collegeId: string): Promise<boolean> {
+  const { data, error } = await sb
+    .from('colleges')
+    .select('id, participating')
+    .eq('id', collegeId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as Row | null)?.participating === true;
+}
+
+const NOT_PARTICIPATING_MESSAGE =
+  'This college is not accepting direct applications through College360 yet. Please apply through the college\u2019s official admission portal instead.';
 
 /** Attach college_name / college_slug / course_name to application rows. */
 async function enrichApplications(sb: Sb, rows: Row[]): Promise<Row[]> {
@@ -360,12 +388,17 @@ applicationsRouter.post(
     try {
       const { data: college, error: collegeError } = await sb
         .from('colleges')
-        .select('id')
+        .select('id, participating')
         .eq('id', body.college_id)
         .maybeSingle();
       if (collegeError) throw collegeError;
       if (!college) {
         res.status(404).json({ error: 'College not found' });
+        return;
+      }
+      // Audit + Redesign: direct applications only for participating colleges.
+      if ((college as Row).participating !== true) {
+        res.status(400).json({ error: NOT_PARTICIPATING_MESSAGE });
         return;
       }
       if (courseId) {
@@ -536,6 +569,12 @@ applicationsRouter.post('/applications/:id/submit', requireAuth, async (req: Aut
       res.status(400).json({ error: 'Only a draft application can be submitted' });
       return;
     }
+    // Audit + Redesign: the college may have stopped participating
+    // after the draft was created — re-check at submit time.
+    if (!(await isCollegeParticipating(sb, app.college_id as string))) {
+      res.status(400).json({ error: NOT_PARTICIPATING_MESSAGE });
+      return;
+    }
     const info = await loadAdmissionInfo(sb, app.college_id as string);
     const fee = (info?.application_fee as number | undefined) ?? 0;
     const to: ApplicationStatus = fee > 0 ? 'payment_pending' : 'submitted';
@@ -578,6 +617,11 @@ applicationsRouter.post(
       if (!requireOwner(app, req.user!.id, res)) return;
       if (app.status !== 'payment_pending') {
         res.status(400).json({ error: 'This application is not awaiting payment' });
+        return;
+      }
+      // Audit + Redesign: no fee may be taken for a non-participating college.
+      if (!(await isCollegeParticipating(sb, app.college_id as string))) {
+        res.status(400).json({ error: NOT_PARTICIPATING_MESSAGE });
         return;
       }
       const info = await loadAdmissionInfo(sb, app.college_id as string);
@@ -735,6 +779,12 @@ applicationsRouter.post(
         .single();
       if (updateAppError) throw updateAppError;
       await writeHistory(sb, id, 'payment_pending', 'submitted', req.user!.id, 'Application fee verified via Razorpay');
+      await notify(sb, app.user_id as string, {
+        type: 'application',
+        title: 'Application fee verified',
+        body: `Your application ${app.application_number as string} fee was verified and the application was submitted.`,
+        link: `/applications/${id}`,
+      });
       void updatedApp;
       res.json({ verified: true });
     } catch (err) {

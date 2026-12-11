@@ -31,6 +31,8 @@ export interface CollegeSummary {
   logo_url?: string | null
   cover_url?: string | null
   hostel_available?: boolean
+  /** Audit/redesign: direct applications only for participating colleges (default false). */
+  participating?: boolean
   verification_status: VerificationStatus
   source_url?: string | null
   academic_year?: string | null
@@ -295,6 +297,8 @@ export interface CommunityPost {
   author_id: string
   college_id: string | null
   course_tag: string | null
+  /** Audit/redesign: discussion | project | question | announcement (default discussion). */
+  post_type?: 'discussion' | 'project' | 'question' | 'announcement'
   body: string
   media_url: string | null
   created_at?: string

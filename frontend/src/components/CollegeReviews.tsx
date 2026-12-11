@@ -70,7 +70,7 @@ function Stars({ value, onChange, label }: { value: number; onChange?: (n: numbe
           disabled={!onChange}
           aria-label={`${n} star${n === 1 ? '' : 's'}`}
           aria-pressed={onChange ? value === n : undefined}
-          className="rounded p-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-royal disabled:cursor-default"
+          className="rounded p-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-default"
         >
           <Star
             className={`h-5 w-5 ${n <= value ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`}
@@ -379,7 +379,7 @@ export function CollegeReviews({ slug }: { slug: string }) {
 
       {/* Write a review */}
       <div className="card p-5">
-        <h3 className="text-base font-bold text-ink">Write a review</h3>
+        <h3 className="section-title">Write a review</h3>
         {formDone && (
           <p className="mt-2 text-sm font-medium text-green-700" role="status">
             Thank you — your review has been published.

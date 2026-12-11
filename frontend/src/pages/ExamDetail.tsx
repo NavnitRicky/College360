@@ -41,12 +41,12 @@ export function ExamDetailPage() {
       <Link to="/exams" className="text-sm font-semibold text-royal hover:underline">← Back to Exams</Link>
       <div className="card mt-4 p-6">
         <div className="flex flex-wrap items-start gap-3">
-          <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-navy text-white">
+          <span className="icon-chip-lg">
             <ClipboardList className="h-6 w-6" aria-hidden />
           </span>
           <div>
-            <h1 className="text-3xl font-extrabold text-ink">{e.name}</h1>
-            <p className="mt-1 text-muted">{e.conducting_body ?? 'Conducting body not listed'}</p>
+            <h1 className="page-title">{e.name}</h1>
+            <p className="mt-1 text-slate-600">{e.conducting_body ?? 'Conducting body not listed'}</p>
           </div>
         </div>
         <div className="mt-3"><DemoBadgeIf status={e.verification_status} /></div>

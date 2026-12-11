@@ -7,10 +7,11 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bookmark, BookmarkCheck, Flag, Heart, MessageSquare, MessagesSquare, Trash2 } from 'lucide-react'
+import { Bookmark, BookmarkCheck, Flag, Heart, MessageSquare, MessagesSquare, Share2, Trash2 } from 'lucide-react'
 import { api, ApiClientError } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { profileDisplayName } from '../components/ConnectButton'
+import { ProfileAvatar } from '../components/ProfileAvatar'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
@@ -22,6 +23,15 @@ import { Dialog } from '../components/ui/dialog'
 import type { Comment, CommunityPost } from '../lib/types'
 
 const PAGE_SIZE = 10
+
+export type PostType = 'discussion' | 'project' | 'question' | 'announcement'
+
+export const POST_TYPES: Array<{ value: PostType; label: string }> = [
+  { value: 'discussion', label: 'Discussion' },
+  { value: 'project', label: 'Project' },
+  { value: 'question', label: 'Question' },
+  { value: 'announcement', label: 'Announcement' },
+]
 
 function timeAgo(iso?: string): string {
   if (!iso) return ''
@@ -113,9 +123,7 @@ function CommentThread({
   const renderComment = (c: Comment, isReply: boolean) => (
     <div key={c.id} className={isReply ? 'ml-6 border-l-2 border-slate-200 pl-3' : ''}>
       <div className="flex items-start gap-2">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-navy text-xs font-bold text-white" aria-hidden>
-          {profileDisplayName(c.author).trim().charAt(0).toUpperCase() || '?'}
-        </span>
+        <ProfileAvatar profile={c.author} size="xs" />
         <div className="min-w-0 flex-1">
           <p className="text-sm">
             <Link to={`/network/${c.author.user_id}`} className="font-semibold text-ink hover:underline">
@@ -250,6 +258,31 @@ function PostCard({ post, onLoginNeeded }: { post: CommunityPost; onLoginNeeded:
   const [liked, setLiked] = useState(post.liked_by_me ?? false)
   const [likeCount, setLikeCount] = useState(post.like_count)
   const [bookmarked, setBookmarked] = useState(post.bookmarked_by_me ?? false)
+  const [shareMsg, setShareMsg] = useState<string | null>(null)
+
+  /** Share copies a real link to this post (anchored on the feed) and
+   * uses the native share sheet where the device offers one. A
+   * cancelled native share is not an error — nothing is reported. */
+  const sharePost = async () => {
+    setShareMsg(null)
+    const url = `${window.location.origin}/community#post-${post.id}`
+    const text = `${profileDisplayName(post.author)} on College360: ${post.body.slice(0, 140)}`
+    if (typeof navigator !== 'undefined' && 'share' in navigator) {
+      try {
+        await navigator.share({ title: 'College360 community post', text, url })
+        return
+      } catch {
+        // User dismissed the share sheet (or it failed) — fall through
+        // to copying the link instead of reporting a fake success.
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      setShareMsg('Link copied to clipboard.')
+    } catch {
+      setShareMsg(`Copy this link: ${url}`)
+    }
+  }
 
   const requireLogin = async (): Promise<string | null> => {
     if (!user) {
@@ -340,11 +373,9 @@ function PostCard({ post, onLoginNeeded }: { post: CommunityPost; onLoginNeeded:
   const isOwn = user?.id === post.author_id
 
   return (
-    <article className="card p-5">
+    <article id={`post-${post.id}`} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:border-slate-300 hover:shadow-md">
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-navy text-sm font-bold text-white" aria-hidden>
-          {profileDisplayName(post.author).trim().charAt(0).toUpperCase() || '?'}
-        </span>
+        <ProfileAvatar profile={post.author} size="sm" />
         <div className="min-w-0 flex-1">
           <p className="text-sm">
             <Link to={`/network/${post.author.user_id}`} className="font-semibold text-ink hover:underline">
@@ -354,7 +385,12 @@ function PostCard({ post, onLoginNeeded }: { post: CommunityPost; onLoginNeeded:
           </p>
           {post.author.college_name && <p className="text-xs text-muted">{post.author.college_name}</p>}
         </div>
-        {post.course_tag && <Badge tone="violet">{post.course_tag}</Badge>}
+        <span className="flex flex-wrap justify-end gap-2">
+          {post.post_type && (
+            <Badge tone="blue">{post.post_type}</Badge>
+          )}
+          {post.course_tag && <Badge tone="violet">{post.course_tag}</Badge>}
+        </span>
       </div>
 
       <p className="mt-3 whitespace-pre-wrap break-words leading-relaxed text-ink">{post.body}</p>
@@ -377,6 +413,9 @@ function PostCard({ post, onLoginNeeded }: { post: CommunityPost; onLoginNeeded:
           {bookmarked ? <BookmarkCheck className="h-4 w-4 text-royal" aria-hidden /> : <Bookmark className="h-4 w-4" aria-hidden />}
           {bookmarked ? 'Saved' : 'Save'}
         </Button>
+        <Button variant="ghost" size="sm" onClick={sharePost} aria-label="Share this post">
+          <Share2 className="h-4 w-4" aria-hidden /> Share
+        </Button>
         <span className="ml-auto flex gap-1">
           {reportDone ? (
             <span className="px-2 py-1 text-xs font-semibold text-green-700">Reported — thanks</span>
@@ -394,6 +433,9 @@ function PostCard({ post, onLoginNeeded }: { post: CommunityPost; onLoginNeeded:
       </div>
       {error && (
         <p className="mt-2 text-sm text-danger" role="alert">{error}</p>
+      )}
+      {shareMsg && (
+        <p className="mt-2 break-all text-sm text-green-700" role="status">{shareMsg}</p>
       )}
 
       {showComments && <CommentThread post={post} onLoginNeeded={onLoginNeeded} />}
@@ -436,16 +478,18 @@ export function CommunityPage() {
   const queryClient = useQueryClient()
   const [collegeId, setCollegeId] = useState('')
   const [courseTag, setCourseTag] = useState('')
+  const [postType, setPostType] = useState<PostType | ''>('')
   const [sort, setSort] = useState<'latest' | 'trending'>('latest')
   const [page, setPage] = useState(1)
   const [body, setBody] = useState('')
   const [postCollegeId, setPostCollegeId] = useState('')
   const [postCourseTag, setPostCourseTag] = useState('')
+  const [postPostType, setPostPostType] = useState<PostType>('discussion')
   const [posting, setPosting] = useState(false)
   const [postError, setPostError] = useState<string | null>(null)
   const [loginPrompt, setLoginPrompt] = useState(false)
 
-  const filters = { college_id: collegeId || undefined, course_tag: courseTag.trim() || undefined, sort, page, limit: PAGE_SIZE }
+  const filters = { college_id: collegeId || undefined, course_tag: courseTag.trim() || undefined, post_type: postType || undefined, sort, page, limit: PAGE_SIZE }
 
   const posts = useQuery({
     queryKey: ['posts', filters],
@@ -477,10 +521,12 @@ export function CommunityPage() {
         body: text,
         college_id: postCollegeId || null,
         course_tag: postCourseTag.trim() || null,
+        post_type: postPostType,
       })
       setBody('')
       setPostCollegeId('')
       setPostCourseTag('')
+      setPostPostType('discussion')
       setPage(1)
       await queryClient.invalidateQueries({ queryKey: ['posts'] })
     } catch (err) {
@@ -492,11 +538,11 @@ export function CommunityPage() {
 
   return (
     <div className="container-x py-8">
-      <h1 className="text-3xl font-extrabold text-ink">Community</h1>
-      <p className="mt-1 text-muted">Questions, notes and discussions from students across colleges.</p>
+      <h1 className="text-2xl font-bold tracking-tight text-slate-900">Community</h1>
+      <p className="mt-1 text-slate-600">Questions, notes and discussions from students across colleges.</p>
 
       {/* Composer — auth-gated */}
-      <div className="card mt-6 p-5">
+      <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         {user ? (
           <form onSubmit={submitPost} className="space-y-3">
             <label htmlFor="new-post" className="label">Share something with the community</label>
@@ -509,6 +555,16 @@ export function CommunityPage() {
               rows={3}
             />
             <div className="flex flex-wrap gap-3">
+              <Select
+                value={postPostType}
+                onChange={(e) => setPostPostType(e.target.value as PostType)}
+                aria-label="Post type"
+                className="sm:w-44"
+              >
+                {POST_TYPES.map((t) => (
+                  <option key={t.value} value={t.value}>{t.label}</option>
+                ))}
+              </Select>
               <Select
                 value={postCollegeId}
                 onChange={(e) => setPostCollegeId(e.target.value)}
@@ -571,6 +627,20 @@ export function CommunityPage() {
           aria-label="Filter by course tag"
           className="sm:w-56"
         />
+        <Select
+          value={postType}
+          onChange={(e) => {
+            setPostType(e.target.value as PostType | '')
+            setPage(1)
+          }}
+          aria-label="Filter by post type"
+          className="sm:w-44"
+        >
+          <option value="">All post types</option>
+          {POST_TYPES.map((t) => (
+            <option key={t.value} value={t.value}>{t.label}</option>
+          ))}
+        </Select>
         <div className="ml-auto flex items-center gap-2">
           <label htmlFor="community-sort" className="text-sm font-medium text-ink">Sort by</label>
           <Select

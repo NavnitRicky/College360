@@ -40,12 +40,12 @@ export function ScholarshipDetailPage() {
       <Link to="/scholarships" className="text-sm font-semibold text-royal hover:underline">← Back to Scholarships</Link>
       <div className="card mt-4 p-6">
         <div className="flex flex-wrap items-start gap-3">
-          <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-violet text-white">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-violet text-white">
             <Award className="h-6 w-6" aria-hidden />
           </span>
           <div>
-            <h1 className="text-3xl font-extrabold text-ink">{s.name}</h1>
-            <p className="mt-1 text-muted">{s.provider ?? 'Provider not listed'}</p>
+            <h1 className="page-title">{s.name}</h1>
+            <p className="mt-1 text-slate-600">{s.provider ?? 'Provider not listed'}</p>
           </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -76,7 +76,7 @@ export function ScholarshipDetailPage() {
           </div>
         )}
         {s.official_link ? (
-          <a href={s.official_link} target="_blank" rel="noreferrer" className="mt-6 inline-flex items-center gap-1.5 rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo">
+          <a href={s.official_link} target="_blank" rel="noreferrer" className="btn-primary mt-6 px-5 py-2.5">
             Apply on the official page <ExternalLink className="h-4 w-4" aria-hidden />
           </a>
         ) : (

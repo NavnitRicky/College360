@@ -1,0 +1,40 @@
+# College360 — robots.txt
+# Public discovery pages are crawlable. Account pages (/dashboard, /saved,
+# /applications, /messages, /connections, /profile/*, /sessions, /admin,
+# /college-admin/*) require sign-in and are excluded.
+User-agent: *
+Allow: /
+Allow: /explore
+Allow: /courses
+Allow: /compare
+Allow: /exams
+Allow: /scholarships
+Allow: /admissions
+Allow: /network
+Allow: /community
+Allow: /mentors
+Allow: /events
+Allow: /about
+Allow: /contact
+Allow: /help
+Allow: /privacy
+Allow: /terms
+Disallow: /dashboard
+Disallow: /saved
+Disallow: /applications
+Disallow: /messages
+Disallow: /connections
+Disallow: /profile/
+Disallow: /sessions
+Disallow: /mentor/availability
+Disallow: /admin
+Disallow: /college-admin/
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /verify-email
+Disallow: /notifications
+Disallow: /roommates
+
+Sitemap: https://college360.in/sitemap.xml

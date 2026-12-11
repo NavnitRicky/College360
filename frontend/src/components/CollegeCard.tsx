@@ -27,13 +27,25 @@ export function CollegeCard({
       layout
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className="card flex flex-col p-5 transition hover:shadow-lift"
+      className="card-interactive flex flex-col p-5"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-navy text-white">
-            <GraduationCap className="h-5 w-5" aria-hidden />
-          </div>
+          {college.logo_url ? (
+            <img
+              src={college.logo_url}
+              alt={`${college.name} logo`}
+              className="h-11 w-11 shrink-0 rounded-xl border border-slate-200 bg-white object-contain p-1"
+              loading="lazy"
+              onError={(e) => {
+                ;(e.currentTarget as HTMLImageElement).style.display = 'none'
+              }}
+            />
+          ) : (
+            <div className="icon-chip-lg h-11 w-11 rounded-xl">
+              <GraduationCap className="h-5 w-5" aria-hidden />
+            </div>
+          )}
           <div>
             <Link
               to={`/colleges/${college.slug}`}
@@ -54,7 +66,7 @@ export function CollegeCard({
             disabled={saving}
             aria-label={saved ? `Remove ${college.name} from saved` : `Save ${college.name}`}
             aria-pressed={saved}
-            className="shrink-0 rounded-lg p-2 text-muted transition hover:bg-slate-100 hover:text-navy disabled:opacity-50"
+            className="shrink-0 rounded-lg p-2 text-muted transition hover:bg-slate-100 hover:text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
             {saved ? (
               <BookmarkCheck className="h-5 w-5 text-royal" aria-hidden />
@@ -99,7 +111,8 @@ export function CollegeCard({
         </span>
         <Link
           to={`/colleges/${college.slug}`}
-          className="text-sm font-semibold text-royal hover:underline"
+          className="text-sm font-medium text-royal hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
+          aria-label={`View details of ${college.name}`}
         >
           View details →
         </Link>

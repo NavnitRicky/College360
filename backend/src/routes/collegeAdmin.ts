@@ -20,6 +20,7 @@
 import { Router, type Response } from 'express';
 import { z } from 'zod';
 import { getSupabase } from '../lib/supabase';
+import { notify } from '../lib/notifications';
 import { requireAuth, type AuthedRequest } from '../lib/auth';
 import { requireCollegeAdmin } from '../middleware/requireAdmin';
 import {
@@ -556,6 +557,13 @@ collegeAdminRouter.post(
         to_status,
         note: note ?? null,
         changed_by: req.user!.id,
+      });
+      // Audit + Redesign: tell the applicant their application moved.
+      await notify(sb, (application as Row).user_id as string, {
+        type: 'application',
+        title: 'Application status updated',
+        body: `Your application moved from ${fromStatus} to ${to_status}.`,
+        link: `/applications/${req.params.applicationId}`,
       });
       await writeAudit(sb, req.user?.id, 'application.status.changed', 'application', req.params.applicationId, {
         college_id: collegeId,

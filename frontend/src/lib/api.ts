@@ -269,7 +269,7 @@ export const api = {
   // Community feed (public read; token optional — liked/bookmarked flags
   // only appear when logged in). See backend/src/routes/posts.ts.
   listPosts: (
-    f: { college_id?: string; course_tag?: string; sort?: 'latest' | 'trending'; page?: number; limit?: number } = {},
+    f: { college_id?: string; course_tag?: string; post_type?: 'discussion' | 'project' | 'question' | 'announcement'; sort?: 'latest' | 'trending'; page?: number; limit?: number } = {},
     token?: string | null,
   ) =>
     request<Paginated<CommunityPost>>(
@@ -277,7 +277,7 @@ export const api = {
       { headers: authHeaders(token) },
     ),
 
-  createPost: (token: string, input: { body: string; college_id?: string | null; course_tag?: string | null; media_url?: string | null }) =>
+  createPost: (token: string, input: { body: string; college_id?: string | null; course_tag?: string | null; media_url?: string | null; post_type?: 'discussion' | 'project' | 'question' | 'announcement' }) =>
     request<CommunityPost>('/api/posts', {
       method: 'POST',
       headers: authHeaders(token),

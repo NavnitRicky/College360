@@ -42,6 +42,8 @@ const UNIQUE_KEYS: Record<string, Array<(row: Row) => string | null>> = {
   review_helpful_votes: [(r) => `hv:${String(r.review_id)}|${String(r.user_id)}`],
   conversation_participants: [(r) => `cp:${String(r.conversation_id)}|${String(r.user_id)}`],
   saved_colleges: [(r) => `sc:${String(r.user_id)}|${String(r.college_id)}`],
+  student_follows: [(r) => `follow:${String(r.follower_id)}|${String(r.following_id)}`],
+  event_registrations: [(r) => `er:${String(r.event_id)}|${String(r.user_id)}`],
   student_verifications: [(r) => (r.status === 'pending' ? `pending:${String(r.user_id)}` : null)],
 };
 

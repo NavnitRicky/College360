@@ -229,7 +229,7 @@ export function CounsellingPage() {
 
   return (
     <div className="container-x py-8">
-      <h1 className="text-3xl font-extrabold text-ink">Counselling tracker</h1>
+      <h1 className="text-2xl font-bold tracking-tight text-slate-900">Counselling tracker</h1>
       <p className="mt-1 max-w-3xl text-muted">
         Track your rank, round, allotment and college preferences for each entrance exam — one record per
         exam and year.

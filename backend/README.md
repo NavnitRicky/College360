@@ -1,4 +1,4 @@
-# College360 — Backend API (Phases 1–6)
+# College360 — Backend API (Phases 1–6 + Audit & Redesign)
 
 Node.js + Express + TypeScript REST API for College360, a college discovery and
 admission platform for India. Data lives in Supabase (Postgres); this service
@@ -8,7 +8,10 @@ only reads/writes through the Supabase service-role client. See
 ## Requirements
 
 - Node.js >= 20
-- A Supabase project with the Phase 1 + Phase 2 migrations applied (see `../supabase/`)
+- A Supabase project with the Phase 1 + Phase 2 migrations applied (see `../supabase/`),
+  plus migrations `011_audit_redesign.sql` and `012_rls_audit_redesign.sql`
+  (run in order after 001–010) and a **public** Storage bucket named
+  `profile-photos` (see *Profile photos* below)
 
 ## Setup
 
@@ -179,6 +182,62 @@ Base: `http://localhost:8080/api`. Errors are always `{ "error": "message" }`.
 | `GET /api/ai/status` | `{ configured: boolean }` |
 | `POST /api/ai/chat` `{ message, history? }` | Groq-grounded assistant (503 unconfigured, 502 on provider failure) |
 | `POST /api/conversations/:id/read` | Mark the other participant's messages read (returns `{ marked }`) |
+
+### Audit + Redesign
+
+| Endpoint | Description |
+| --- | --- |
+| `PATCH /api/admin/colleges/:id` `{ participating: boolean }` | Super admin only; opts a college in/out of direct applications. All 8 demo colleges start non-participating (`colleges.participating`, migration 011, default `false`) |
+| `POST /api/applications` · `POST /api/applications/:id/submit` · `POST /api/applications/:id/create-payment-order` | Now return **400** when the college is not participating: "This college is not accepting direct applications through College360 yet. Please apply through the college's official admission portal instead." Non-participating colleges link out via `admission_information.application_url` (returned by `GET /api/admission-info`) |
+| `GET /api/notifications?page&limit&unread_only` | Own notifications, newest first → `{ data, total, page, totalPages, unread_count }` |
+| `POST /api/notifications/:id/read` | Mark one of my notifications read (404 when not mine) |
+| `POST /api/notifications/read-all` | Mark all my unread notifications read → `{ marked }` |
+| `POST /api/students/:userId/follow` | Follow (201; 400 self-follow, 404 unknown target, 409 already following) |
+| `DELETE /api/students/:userId/follow` | Unfollow (404 when not following) |
+| `GET /api/students/:userId/followers` · `GET /api/students/:userId/following` | Public paginated public profiles |
+| `GET /api/students/:userId/follow-status` | Auth → `{ following, followers_count, following_count }` |
+| `GET /api/events?event_type&college_id&from&page&limit` | Public events, sorted by `event_date` ascending, each with `registration_count` |
+| `GET /api/events/:id` | Public event detail + `registration_count` (+ `registered_by_me` with a valid token) |
+| `POST /api/events/:id/register` | Register (201; 404 unknown event, 409 already registered) |
+| `DELETE /api/events/:id/register` | Cancel registration (404 when not registered) |
+| `GET /api/events/me/registrations` | My registrations with the event attached |
+| `GET /api/roommates?college_id&max_budget&status&page&limit` | Public listings; `status` defaults to `open`; `max_budget` keeps listings whose `budget_min` is null or ≤ the budget |
+| `GET /api/roommates/:id` | Public listing detail |
+| `POST /api/roommates` | Create (auth; Zod; `budget_max >= budget_min`) |
+| `PUT /api/roommates/:id` · `DELETE /api/roommates/:id` | Owner only (403 otherwise) |
+| `POST /api/roommates/:id/close` | Owner only; open → closed (400 when already closed) |
+| `GET /api/posts?post_type=discussion\|project\|question\|announcement` | Feed filter (existing `college_id` / `course_tag` filters preserved; college/course communities are served by these filters — no new tables) |
+| `POST /api/posts` | Now accepts optional `post_type` (default `discussion`) |
+| `POST /api/profile/me/photo/request-upload` `{ fileName, mimeType, size }` | Signed upload URL for the public `profile-photos` bucket, path `<userId>/<uuid>.<ext>`, 1-hour expiry; JPEG/PNG/WebP only, ≤ 5 MB; 503 with a clear message when the bucket is missing |
+| `POST /api/profile/me/photo/confirm` `{ path }` | Validates the path starts with the caller's userId; updates `avatar_url` on `student_profiles` AND `alumni_profiles` when present (404 when the caller has no profile) |
+
+Notifications are written by the backend only (`src/lib/notifications.ts`
+`notify()` — service-role insert, never throws); they fire on connection
+accept, new messages, session booking create/accept/reject/cancel/complete,
+application status changes (applicant + college-admin changes), student and
+institution verification decisions, refund decisions, and report reviews.
+There is no client-facing create endpoint — users cannot notify anyone
+directly.
+
+### Profile photos — Storage bucket setup
+
+Profile photos live in a **public** Supabase Storage bucket named
+`profile-photos` (public because profile photos are meant to be visible).
+The user creates it in the dashboard — the backend cannot create buckets:
+
+1. Supabase dashboard → **Storage → New bucket**
+2. Name: `profile-photos`
+3. Toggle **Public bucket** ON → Create bucket
+4. After creating it, uncomment and run the conditional `DO` block at the
+   end of `supabase/migrations/012_rls_audit_redesign.sql` — it creates
+   the `storage.objects` policies (public read; upload/update/delete only
+   of your own `<userId>/...` files) only if the bucket exists, so it
+   never fails. Without the bucket, photo upload endpoints answer 503
+   honestly; without the policies, direct Storage access is locked down
+   while the backend-issued signed URLs still work.
+
+No new environment variables were needed for the Audit + Redesign work
+(the bucket name is a constant, not a secret); `.env.example` is unchanged.
 - Phase 2 tests run against an in-memory fake Supabase
   (`tests/fake-supabase.ts`, installed via `setSupabaseClientForTests()`)
   because the VM has no real Supabase project: a token

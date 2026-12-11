@@ -22,12 +22,12 @@ export function ErrorState({
         ? error.message
         : 'The College360 server could not be reached. Please try again in a moment.'
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-red-100 bg-red-50 px-6 py-12 text-center">
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white text-danger">
+    <div className="empty-state border-red-200 bg-red-50/60">
+      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-white text-danger">
         <WifiOff className="h-6 w-6" aria-hidden />
       </div>
-      <h3 className="text-base font-semibold text-ink">{title}</h3>
-      <p className="mt-1 max-w-md text-sm text-muted">{message}</p>
+      <h3 className="text-base font-semibold tracking-tight text-slate-900">{title}</h3>
+      <p className="mt-1 max-w-md text-sm leading-relaxed text-slate-600">{message}</p>
       {onRetry && (
         <Button variant="primary" size="sm" className="mt-4" onClick={onRetry}>
           Try again
