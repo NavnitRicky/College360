@@ -5,7 +5,7 @@
 // verification.
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { BadgeCheck, ShieldCheck, ShieldAlert, ShieldQuestion } from 'lucide-react'
@@ -100,6 +100,7 @@ export function ProfileEditPage() {
     handleSubmit,
     reset,
     watch,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<ProfileValues>({
     resolver: zodResolver(profileSchema),
@@ -225,12 +226,23 @@ export function ProfileEditPage() {
 
         <div>
           <label htmlFor="pe-college" className="label">College</label>
-          <Select id="pe-college" {...register('college_id')}>
-            <option value="">No college selected</option>
-            {(colleges.data?.data ?? []).map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </Select>
+          <Controller
+            name="college_id"
+            control={control}
+            render={({ field }) => (
+              <Select
+                id="pe-college"
+                value={field.value ?? ''}
+                onChange={(e) => field.onChange(e.target.value)}
+                onBlur={field.onBlur}
+              >
+                <option value="">No college selected</option>
+                {(colleges.data?.data ?? []).map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </Select>
+            )}
+          />
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">

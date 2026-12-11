@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Bell, Bookmark, MessageSquare, MessagesSquare, Pencil, Scale, Trash2, User, UserCheck, Users } from 'lucide-react'
@@ -50,6 +50,7 @@ export function DashboardPage() {
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<ProfileValues>({
     resolver: zodResolver(profileSchema),
@@ -121,11 +122,22 @@ export function DashboardPage() {
                   </div>
                   <div>
                     <label htmlFor="profile-role" className="label">Role</label>
-                    <Select id="profile-role" {...register('role')}>
-                      {USER_ROLES.map((r) => (
-                        <option key={r.value} value={r.value}>{r.label}</option>
-                      ))}
-                    </Select>
+                    <Controller
+                      name="role"
+                      control={control}
+                      render={({ field }) => (
+                        <Select
+                          id="profile-role"
+                          value={field.value}
+                          onChange={(e) => field.onChange(e.target.value)}
+                          onBlur={field.onBlur}
+                        >
+                          {USER_ROLES.map((r) => (
+                            <option key={r.value} value={r.value}>{r.label}</option>
+                          ))}
+                        </Select>
+                      )}
+                    />
                     {errors.role && <p className="mt-1 text-sm text-danger">{errors.role.message}</p>}
                   </div>
                   <Button type="submit" disabled={isSubmitting}>
