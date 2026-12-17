@@ -482,6 +482,12 @@ export function CollegeDetailPage() {
                 <Scale className="h-4 w-4" aria-hidden />
                 {inCompare ? 'Remove from compare' : 'Add to compare'}
               </Button>
+              <Link
+                to={`/claim-college?collegeId=${encodeURIComponent(c.id)}&name=${encodeURIComponent(c.name)}&city=${encodeURIComponent(c.city)}&state=${encodeURIComponent(c.state)}`}
+                className="text-center text-xs font-medium text-cyan-200 underline-offset-2 hover:underline"
+              >
+                Is this your college? Claim this college
+              </Link>
               {shareNote && (
                 <p className="flex items-center gap-1 text-xs text-emerald-300" role="status">
                   <Check className="h-3.5 w-3.5" aria-hidden /> {shareNote}

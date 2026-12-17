@@ -30,6 +30,17 @@
  * NO status-change endpoint for college admins / super admins here —
  * that belongs to Phase 5.
  *
+ * Mandatory approval workflow: only status='published' colleges are
+ * public (NULL status = pre-013 row/fixture, treated as published, as
+ * in colleges.ts). Creating an application for an unpublished college
+ * 404s like a missing college; submit / create-payment-order re-check
+ * published + participating, so a college unpublished after the draft
+ * was created cannot take submissions or fees. The public
+ * admission-info read only returns rows for published colleges.
+ * Owner-scoped paths on an existing application (read, edit/delete
+ * draft, documents, withdraw, verify an already-captured payment)
+ * stay available so applicants are never stranded mid-flow.
+ *
  * Razorpay: backend/src/lib/razorpay.ts (Phase 3). getRazorpayClient()
  * returns null when RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET are unset and
  * the payment endpoints answer 503 — payments are never faked.
@@ -192,15 +203,22 @@ async function transitionApplication(
  * false value is treated as not participating — the column is NOT NULL
  * DEFAULT false in the database, so only rows seeded before 011 (or
  * in tests) can lack it, and they must not slip through.
+ *
+ * Mandatory approval workflow: the college must also be public —
+ * status='published', or NULL for pre-013 rows/fixtures. Re-checked at
+ * submit and payment-order time, not only at draft creation.
  */
-async function isCollegeParticipating(sb: Sb, collegeId: string): Promise<boolean> {
+async function isCollegeAcceptingApplications(sb: Sb, collegeId: string): Promise<boolean> {
   const { data, error } = await sb
     .from('colleges')
-    .select('id, participating')
+    .select('id, participating, status')
     .eq('id', collegeId)
     .maybeSingle();
   if (error) throw error;
-  return (data as Row | null)?.participating === true;
+  const college = data as Row | null;
+  if (!college) return false;
+  if (college.status && college.status !== 'published') return false;
+  return college.participating === true;
 }
 
 const NOT_PARTICIPATING_MESSAGE =
@@ -282,16 +300,33 @@ applicationsRouter.get(
     }
     const query = q<z.infer<typeof admissionInfoQuerySchema>>(req);
     try {
-      const { from, to } = paginationRange(query.page, query.limit);
       let builder = sb
         .from('admission_information')
-        .select('*', { count: 'exact' })
-        .order('created_at', { ascending: false })
-        .range(from, to);
+        .select('*')
+        .order('created_at', { ascending: false });
       if (query.college_id) builder = builder.eq('college_id', query.college_id);
-      const { data, error, count } = await builder;
+      const { data, error } = await builder;
       if (error) throw error;
-      res.json(paginatedResponse((data ?? []) as Row[], count ?? 0, query.page, query.limit));
+      // Published colleges only (see header note): an unpublished
+      // college_id returns the same empty page as an unknown one.
+      // Filtered in memory so the paginated total stays exact.
+      const rows = (data ?? []) as Row[];
+      const collegeIds = [...new Set(rows.map((r) => r.college_id as string).filter(Boolean))];
+      const published = new Set<string>();
+      if (collegeIds.length > 0) {
+        const { data: colleges, error: collegesError } = await sb
+          .from('colleges')
+          .select('id, status')
+          .in('id', collegeIds)
+          .or('status.eq.published,status.is.null');
+        if (collegesError) throw collegesError;
+        for (const c of (colleges ?? []) as Row[]) {
+          if (!c.status || c.status === 'published') published.add(c.id as string);
+        }
+      }
+      const visible = rows.filter((r) => published.has(r.college_id as string));
+      const { from, to } = paginationRange(query.page, query.limit);
+      res.json(paginatedResponse(visible.slice(from, to + 1), visible.length, query.page, query.limit));
     } catch (err) {
       const e = err as { code?: string };
       res.status(dbErrorStatus(e)).json({ error: 'Failed to fetch admission information' });
@@ -388,11 +423,12 @@ applicationsRouter.post(
     try {
       const { data: college, error: collegeError } = await sb
         .from('colleges')
-        .select('id, participating')
+        .select('id, participating, status')
         .eq('id', body.college_id)
         .maybeSingle();
       if (collegeError) throw collegeError;
-      if (!college) {
+      // Unpublished colleges are indistinguishable from missing ones.
+      if (!college || ((college as Row).status && (college as Row).status !== 'published')) {
         res.status(404).json({ error: 'College not found' });
         return;
       }
@@ -570,8 +606,8 @@ applicationsRouter.post('/applications/:id/submit', requireAuth, async (req: Aut
       return;
     }
     // Audit + Redesign: the college may have stopped participating
-    // after the draft was created — re-check at submit time.
-    if (!(await isCollegeParticipating(sb, app.college_id as string))) {
+    // (or been unpublished) after the draft was created — re-check.
+    if (!(await isCollegeAcceptingApplications(sb, app.college_id as string))) {
       res.status(400).json({ error: NOT_PARTICIPATING_MESSAGE });
       return;
     }
@@ -619,8 +655,9 @@ applicationsRouter.post(
         res.status(400).json({ error: 'This application is not awaiting payment' });
         return;
       }
-      // Audit + Redesign: no fee may be taken for a non-participating college.
-      if (!(await isCollegeParticipating(sb, app.college_id as string))) {
+      // Audit + Redesign: no fee may be taken for a non-participating
+      // or unpublished college.
+      if (!(await isCollegeAcceptingApplications(sb, app.college_id as string))) {
         res.status(400).json({ error: NOT_PARTICIPATING_MESSAGE });
         return;
       }

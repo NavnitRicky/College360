@@ -25,6 +25,7 @@ import { z } from 'zod';
 import { getSupabase } from '../lib/supabase';
 import { computeReviewAverages, mapCollegeCourse, mapCourseFee } from '../lib/mappers';
 import { VERIFIED_FEE_STATUSES } from '../lib/collegeImport';
+import { stripPrivateCollegeFields } from '../lib/collegeApproval';
 import {
   dbErrorStatus,
   paginatedResponse,
@@ -318,7 +319,9 @@ async function enrichSummaries(sb: Sb, rows: Row[]): Promise<Row[]> {
   return rows.map((row) => {
     const startingFee = startingFeeByCollege.get(row.id as string) ?? null;
     return {
-      ...row,
+      // 016: intake/review fields (submission documents, submitter,
+      // review reason, …) are private and never public.
+      ...stripPrivateCollegeFields(row),
       district: row.district ?? null,
       stream: Array.isArray(row.stream) ? row.stream : [],
       ugc_recognized: typeof row.ugc_recognized === 'boolean' ? row.ugc_recognized : null,

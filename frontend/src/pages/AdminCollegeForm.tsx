@@ -16,6 +16,7 @@ import {
   ArrowRight,
   Building2,
   Check,
+  CheckCircle2,
   Eye,
   EyeOff,
   ImagePlus,
@@ -27,6 +28,8 @@ import {
   Upload,
 } from 'lucide-react'
 import { ApiClientError } from '../lib/api'
+import { approvalApi } from '../lib/apiApproval'
+import { CollegeStatusPill } from '../components/ApprovalWidgets'
 import {
   discoveryAdminApi,
   uploadCollegeImage,
@@ -520,13 +523,27 @@ export function AdminCollegeFormPage() {
   }
 
   // --- Publish / save --------------------------------------------------------
-  const publish = async () => {
+  // Mandatory approval: a normal save leaves the college as a draft /
+  // Pending review (not public). Only the explicit super-admin
+  // "Approve and Publish" action records approval — on create it sends
+  // approve_and_publish: true; on edit it calls the review approve
+  // endpoint after saving.
+  const publish = async (approveAndPublish = false) => {
     if (publishErrors.length > 0) {
       setErrors(publishErrors)
       setStep(11)
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
+    if (
+      approveAndPublish &&
+      !window.confirm(
+        'Approve and publish this college? This records your super-admin approval and makes the listing public in Explore and search immediately. Verify the details (and documents, for submissions) first.',
+      )
+    ) {
+      return
+    }
+    const effectiveStatus = approveAndPublish ? 'published' : desiredStatus
     setBusy('publish')
     setErrors([])
     setNotice(null)
@@ -534,6 +551,7 @@ export function AdminCollegeFormPage() {
     try {
       const token = await tokenOrThrow()
       const body = collegePayload()
+      if (approveAndPublish && !collegeId) body.approve_and_publish = true
       let college: CollegeRecord
       if (collegeId) {
         college = await discoveryAdminApi.updateCollege(token, collegeId, body)
@@ -541,6 +559,7 @@ export function AdminCollegeFormPage() {
         college = await discoveryAdminApi.createCollege(token, body)
       }
       const id = college.id
+      const createdStatus = college.status ?? college.publication_status ?? null
       setSavedCollege(college)
 
       // Queued logo/cover uploads (only possible once the college exists).
@@ -587,7 +606,32 @@ export function AdminCollegeFormPage() {
 
       // Publication status.
       try {
-        if (desiredStatus === 'published') {
+        if (approveAndPublish && collegeId) {
+          // Edit context: record approval through the review endpoint.
+          if (['pending_review', 'info_requested', 'draft'].includes(currentStatus ?? '')) {
+            await approvalApi.approveCollege(token, id)
+          }
+          // Already Approved (published): saving keeps it approved/public.
+        } else if (approveAndPublish && !collegeId) {
+          // Create context: approve_and_publish was sent with the create.
+          if (createdStatus && createdStatus !== 'published') {
+            problems.push(
+              `College created, but the server returned status “${createdStatus}” instead of Approved — it is not public yet. Approve it from the review queue.`,
+            )
+          }
+        } else if (!isSuper) {
+          // Publish/unpublish/archive are super-admin only on the
+          // server. A college admin's save never changes listing
+          // status (an already-approved college stays approved); say
+          // so instead of firing a request that would 403.
+          if (desiredStatus === 'published' && currentStatus !== 'published') {
+            problems.push(
+              'Profile saved, but only a super admin can approve and publish this college — it stays private until approved in the review queue.',
+            )
+          } else if (desiredStatus === 'archived' && currentStatus !== 'archived') {
+            problems.push('Profile saved, but only a super admin can archive this college.')
+          }
+        } else if (desiredStatus === 'published') {
           college = await discoveryAdminApi.publishCollege(token, id)
         } else if (desiredStatus === 'archived') {
           college = await discoveryAdminApi.archiveCollege(token, id)
@@ -595,9 +639,14 @@ export function AdminCollegeFormPage() {
           college = await discoveryAdminApi.unpublishCollege(token, id)
         }
         setSavedCollege(college)
-        setCurrentStatus(college.status ?? college.publication_status ?? desiredStatus)
+        setCurrentStatus(college.status ?? college.publication_status ?? effectiveStatus)
+        if (approveAndPublish) setDesiredStatus('published')
       } catch (e) {
-        problems.push(`College saved, but changing its status to “${desiredStatus}” failed — ${errText(e)}`)
+        problems.push(
+          approveAndPublish
+            ? `College saved, but recording approval failed — ${errText(e)} It is not public until approved from the review queue.`
+            : `College saved, but changing its status to “${desiredStatus}” failed — ${errText(e)}`,
+        )
       }
 
       // Refresh row ids so a second save PATCHes instead of duplicating.
@@ -622,11 +671,15 @@ export function AdminCollegeFormPage() {
         setNotice(`“${college.name}” was saved, but some parts need attention (below). Fix them and save again — already-saved rows will be updated, not duplicated.`)
       } else {
         setNotice(
-          desiredStatus === 'published'
-            ? `“${college.name}” is published${college.slug ? ` at /colleges/${college.slug}` : ''}.`
-            : desiredStatus === 'archived'
-              ? `“${college.name}” is archived and hidden from students.`
-              : `“${college.name}” saved as a draft profile (not visible to students yet).`,
+          approveAndPublish
+            ? collegeId && currentStatus === 'published'
+              ? `“${college.name}” saved — it remains Approved and published${college.slug ? ` at /colleges/${college.slug}` : ''}.`
+              : `“${college.name}” is Approved and published${college.slug ? ` at /colleges/${college.slug}` : ''} — your approval is recorded in its approval history.`
+            : effectiveStatus === 'published'
+              ? `“${college.name}” is published${college.slug ? ` at /colleges/${college.slug}` : ''}.`
+              : effectiveStatus === 'archived'
+                ? `“${college.name}” is archived and hidden from students.`
+                : `“${college.name}” saved as a draft profile (not visible to students until approved in the review queue).`,
         )
       }
       if (!routeId) navigate(`/admin/colleges/${id}/edit`, { replace: true })
@@ -892,11 +945,7 @@ export function AdminCollegeFormPage() {
             can be added later. Never enter figures you cannot source; leave them blank instead.
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            {currentStatus && (
-              <Badge tone={currentStatus === 'published' ? 'green' : currentStatus === 'archived' ? 'red' : 'amber'}>
-                {currentStatus.replace(/_/g, ' ')}
-              </Badge>
-            )}
+            {currentStatus && <CollegeStatusPill status={currentStatus} />}
             {draftId && <Badge tone="blue">editing a saved draft</Badge>}
             {savedCollege?.slug && desiredStatus === 'published' && (
               <Link to={`/colleges/${savedCollege.slug}`} className="text-sm font-medium text-royal hover:underline">
@@ -910,12 +959,36 @@ export function AdminCollegeFormPage() {
             {busy === 'draft' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Save className="h-4 w-4" aria-hidden />}
             Save draft
           </Button>
-          <Button onClick={publish} disabled={busy !== null}>
+          <Button variant="outline" onClick={() => publish()} disabled={busy !== null}>
             {busy === 'publish' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />}
             {desiredStatus === 'published' ? 'Save & publish' : 'Save profile'}
           </Button>
+          {isSuper &&
+            (!collegeId ||
+              ['pending_review', 'info_requested', 'draft', 'published'].includes(currentStatus ?? '')) && (
+              <Button onClick={() => publish(true)} disabled={busy !== null}>
+                {busy === 'publish' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}
+                Approve and Publish
+              </Button>
+            )}
         </div>
       </div>
+      {isSuper && (
+        <p className="mt-2 max-w-2xl text-xs text-muted">
+          Approval is mandatory: a normal save keeps the college private (Draft / Pending review).
+          “Approve and Publish” is the explicit super-admin decision that records approval and
+          makes the listing public.
+          {collegeId && (currentStatus === 'suspended' || currentStatus === 'rejected') && (
+            <>
+              {' '}This college is {currentStatus} — reinstate it from the{' '}
+              <Link to={`/admin/review/${collegeId}`} className="font-medium text-royal hover:underline">
+                review workspace
+              </Link>{' '}
+              instead.
+            </>
+          )}
+        </p>
+      )}
 
       {meError && (
         <div className="mt-4 flex gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">
@@ -1035,7 +1108,7 @@ export function AdminCollegeFormPage() {
                     ))}
                   </Select>
                 </Field>
-                <Field label="Publication status" hint="Applied when you save. Draft/archived profiles are hidden from students." className="sm:col-span-2">
+                <Field label="Publication status" hint="Applied when you save normally. Draft/Pending review/archived profiles are hidden from students — only Approved colleges are public. Super admins record approval with “Approve and Publish”." className="sm:col-span-2">
                   <Select value={desiredStatus} onChange={(e) => setDesiredStatus(e.target.value as typeof desiredStatus)}>
                     <option value="draft">Draft (hidden)</option>
                     <option value="published">Published (visible)</option>
@@ -1556,14 +1629,29 @@ export function AdminCollegeFormPage() {
               )}
 
               <div className="flex flex-wrap gap-2">
-                <Button onClick={publish} disabled={busy !== null || publishErrors.length > 0}>
+                <Button variant="outline" onClick={() => publish()} disabled={busy !== null || publishErrors.length > 0}>
                   {busy === 'publish' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />}
                   {desiredStatus === 'published' ? 'Save & publish' : desiredStatus === 'archived' ? 'Save & archive' : 'Save as draft profile'}
                 </Button>
+                {isSuper &&
+                  (!collegeId ||
+                    ['pending_review', 'info_requested', 'draft', 'published'].includes(currentStatus ?? '')) && (
+                    <Button onClick={() => publish(true)} disabled={busy !== null || publishErrors.length > 0}>
+                      {busy === 'publish' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}
+                      Approve and Publish
+                    </Button>
+                  )}
                 <Button variant="outline" onClick={saveDraft} disabled={busy !== null}>
                   <Save className="h-4 w-4" aria-hidden /> Save draft instead
                 </Button>
               </div>
+              {isSuper && (
+                <p className="text-xs text-muted">
+                  “Approve and Publish” saves the profile, records your super-admin approval in the
+                  college’s approval history, and makes it public immediately. A normal save never
+                  approves — the college stays private until approved here or in the review queue.
+                </p>
+              )}
 
               {collegeId && (
                 <div className="rounded-2xl border border-slate-200 p-4">
@@ -1572,22 +1660,37 @@ export function AdminCollegeFormPage() {
                     These act immediately on the saved profile, without saving unsaved edits.
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => quickAction('publish')}>
-                      <Eye className="h-4 w-4" aria-hidden /> Publish now
-                    </Button>
-                    <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => quickAction('unpublish')}>
-                      <EyeOff className="h-4 w-4" aria-hidden /> Unpublish
-                    </Button>
-                    <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => quickAction('archive')}>
-                      <Archive className="h-4 w-4" aria-hidden /> Archive
-                    </Button>
+                    {isSuper &&
+                      ['pending_review', 'info_requested', 'draft'].includes(currentStatus ?? '') && (
+                        <Link to={`/admin/review/${collegeId}`} className="btn-primary">
+                          <CheckCircle2 className="h-4 w-4" aria-hidden /> Review &amp; approve
+                        </Link>
+                      )}
+                    {isSuper && (
+                      <>
+                        <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => quickAction('publish')}>
+                          <Eye className="h-4 w-4" aria-hidden /> Publish now
+                        </Button>
+                        <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => quickAction('unpublish')}>
+                          <EyeOff className="h-4 w-4" aria-hidden /> Unpublish
+                        </Button>
+                        <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => quickAction('archive')}>
+                          <Archive className="h-4 w-4" aria-hidden /> Archive
+                        </Button>
+                      </>
+                    )}
                     {isSuper && (
                       <Button variant="danger" size="sm" disabled={busy !== null} onClick={deleteCollege}>
                         <Trash2 className="h-4 w-4" aria-hidden /> Delete permanently
                       </Button>
                     )}
                   </div>
-                  {!isSuper && <p className="mt-2 text-xs text-muted">Permanent deletion is super-admin only.</p>}
+                  {!isSuper && (
+                    <p className="mt-2 text-xs text-muted">
+                      Publishing, unpublishing, archiving and permanent deletion are super-admin
+                      only — approval happens in the review queue.
+                    </p>
+                  )}
                 </div>
               )}
             </div>
@@ -1612,7 +1715,7 @@ export function AdminCollegeFormPage() {
               Next: {STEPS[step + 1]} <ArrowRight className="h-4 w-4" aria-hidden />
             </Button>
           ) : (
-            <Button onClick={publish} disabled={busy !== null || publishErrors.length > 0}>
+            <Button onClick={() => publish()} disabled={busy !== null || publishErrors.length > 0}>
               <Check className="h-4 w-4" aria-hidden /> {desiredStatus === 'published' ? 'Save & publish' : 'Save profile'}
             </Button>
           )}

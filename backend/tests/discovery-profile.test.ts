@@ -478,7 +478,7 @@ test('data sources: read for admins, write super-only, duplicate 409', async () 
   assert.equal(r.status, 409);
 });
 
-test('import preview validates + dedupes; commit creates drafts, never overwrites', async () => {
+test('import preview validates + dedupes; commit creates pending_review, never overwrites', async () => {
   const rows = [
     { name: 'Theta Institute', city: 'Theta City', state: 'Test State', type: 'Govt', stream: 'Engineering, Management', ugc: 'yes' },
     { name: 'Alpha Institute', city: 'Test City', state: 'Test State', type: 'government' }, // existing
@@ -519,7 +519,10 @@ test('import preview validates + dedupes; commit creates drafts, never overwrite
 
   const theta = (fake.store.colleges ?? []).find((c) => c.name === 'Theta Institute');
   assert.ok(theta);
-  assert.equal(theta.status, 'draft', 'imports land as drafts');
+  // 016: imports enter the approval queue, never public directly.
+  assert.equal(theta.status, 'pending_review', 'imports land pending_review');
+  assert.equal(theta.intake_channel, 'admin_import');
+  assert.equal(theta.submitted_by, USER_A);
   assert.equal(theta.verification_label, 'pending_verification');
   assert.equal(theta.source_name, 'AISHE');
 

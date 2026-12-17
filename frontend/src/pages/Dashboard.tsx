@@ -480,6 +480,9 @@ export function DashboardPage() {
               { to: '/counselling', label: 'Counselling tracker', icon: <ListChecks className="h-4 w-4" aria-hidden /> },
               { to: '/ai', label: 'AI assistant', icon: <Sparkles className="h-4 w-4" aria-hidden /> },
               { to: '/mentor/availability', label: 'Mentor availability', icon: <CalendarCog className="h-4 w-4" aria-hidden /> },
+              { to: '/my-submissions', label: 'My college submissions', icon: <ClipboardList className="h-4 w-4" aria-hidden /> },
+              { to: '/submit-college', label: 'Submit your college', icon: <GraduationCap className="h-4 w-4" aria-hidden /> },
+              { to: '/claim-college', label: 'Claim a college', icon: <ListChecks className="h-4 w-4" aria-hidden /> },
             ]}
           />
         </div>

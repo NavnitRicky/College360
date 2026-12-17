@@ -11,6 +11,7 @@ import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { getSupabase } from '../lib/supabase';
 import { mapCollegeCourse } from '../lib/mappers';
+import { stripPrivateCollegeFields } from '../lib/collegeApproval';
 import { dbErrorStatus, serviceUnavailable } from '../middleware/validate';
 import { safeCollegeRowsForIds } from './colleges';
 
@@ -101,7 +102,8 @@ compareRouter.get('/', async (req: Request, res: Response) => {
     const data = presentIds.map((id) => {
       const collegeFacilities = facilities.get(id) ?? [];
       return {
-        ...byId.get(id),
+        // 016: intake/review fields are private, never public.
+        ...stripPrivateCollegeFields(byId.get(id) as Row),
         courses: coursesByCollege.get(id) ?? [],
         placements: placementsByCollege.get(id) ?? [],
         facilities: collegeFacilities,

@@ -16,6 +16,15 @@
  *
  * All rows are owner-only (see 008_rls_admissions.sql). No seed data:
  * records exist only when the user creates them.
+ *
+ * Mandatory approval workflow: only status='published' colleges are
+ * public (NULL status = pre-013 row/fixture, treated as published, as
+ * in colleges.ts). Adding a preference for an unpublished college
+ * 404s like a missing college. A preference whose college has since
+ * become unpublished stays in the owner's list (order preserved, can
+ * still be reordered/deleted) but its college_name is null and it
+ * carries college_published: false, so no unpublished college data is
+ * surfaced.
  */
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
@@ -85,7 +94,7 @@ async function enrichPreferences(sb: Sb, rows: Row[]): Promise<Row[]> {
   const courseIds = [...new Set(rows.map((r) => r.course_id as string).filter(Boolean))];
   const [collegesRes, coursesRes] = await Promise.all([
     collegeIds.length > 0
-      ? sb.from('colleges').select('id, name').in('id', collegeIds)
+      ? sb.from('colleges').select('id, name, status').in('id', collegeIds)
       : Promise.resolve({ data: [], error: null }),
     courseIds.length > 0
       ? sb.from('courses').select('id, name').in('id', courseIds)
@@ -95,11 +104,16 @@ async function enrichPreferences(sb: Sb, rows: Row[]): Promise<Row[]> {
   if (coursesRes.error) throw coursesRes.error;
   const colleges = new Map(((collegesRes.data ?? []) as Row[]).map((c) => [c.id as string, c]));
   const courses = new Map(((coursesRes.data ?? []) as Row[]).map((c) => [c.id as string, c]));
-  return rows.map((r) => ({
-    ...r,
-    college_name: (colleges.get(r.college_id as string)?.name as string) ?? null,
-    course_name: r.course_id ? ((courses.get(r.course_id as string)?.name as string) ?? null) : null,
-  }));
+  return rows.map((r) => {
+    const college = colleges.get(r.college_id as string);
+    const collegePublished = Boolean(college) && (!college!.status || college!.status === 'published');
+    return {
+      ...r,
+      college_name: collegePublished ? ((college!.name as string) ?? null) : null,
+      college_published: collegePublished,
+      course_name: r.course_id ? ((courses.get(r.course_id as string)?.name as string) ?? null) : null,
+    };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -334,11 +348,12 @@ counsellingRouter.post(
       if (!requireOwner(record, req.user!.id, res)) return;
       const { data: college, error: collegeError } = await sb
         .from('colleges')
-        .select('id')
+        .select('id, status')
         .eq('id', body.college_id)
         .maybeSingle();
       if (collegeError) throw collegeError;
-      if (!college) {
+      // Unpublished colleges are indistinguishable from missing ones.
+      if (!college || ((college as Row).status && (college as Row).status !== 'published')) {
         res.status(404).json({ error: 'College not found' });
         return;
       }

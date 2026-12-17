@@ -10,6 +10,13 @@
  *          SUPER_ADMIN_EMAILS env list), else 403.
  *   DELETE /api/cutoffs/:id — super admin only.
  *
+ * Mandatory approval workflow: the public read only returns cutoffs
+ * for status='published' colleges (NULL status = pre-013 row/fixture,
+ * treated as published, as in colleges.ts); filtering by an
+ * unpublished college_id returns the same empty page as an unknown
+ * one. POST/DELETE stay super-admin-only and are NOT status-gated, so
+ * an admin can prepare cutoff data before a college is approved.
+ *
  * The table starts EMPTY and is never seeded: rows exist only when a
  * super admin adds officially published values. The UI shows an honest
  * empty state until then. Writes are gated in this route, not via a
@@ -73,20 +80,36 @@ cutoffsRouter.get(
     }
     const query = q<z.infer<typeof cutoffsQuerySchema>>(req);
     try {
-      const { from, to } = paginationRange(query.page, query.limit);
       let builder = sb
         .from('cutoffs')
-        .select('*', { count: 'exact' })
+        .select('*')
         .order('year', { ascending: false })
-        .order('cutoff_rank', { ascending: true })
-        .range(from, to);
+        .order('cutoff_rank', { ascending: true });
       if (query.college_id) builder = builder.eq('college_id', query.college_id);
       if (query.course_id) builder = builder.eq('course_id', query.course_id);
       if (query.exam) builder = builder.eq('exam', query.exam);
       if (query.year !== undefined) builder = builder.eq('year', query.year);
-      const { data, error, count } = await builder;
+      const { data, error } = await builder;
       if (error) throw error;
-      res.json(paginatedResponse((data ?? []) as Row[], count ?? 0, query.page, query.limit));
+      // Published colleges only. Filtered in memory (cutoffs are a
+      // small, admin-curated table) so the paginated total is exact.
+      const rows = (data ?? []) as Row[];
+      const collegeIds = [...new Set(rows.map((r) => r.college_id as string).filter(Boolean))];
+      const published = new Set<string>();
+      if (collegeIds.length > 0) {
+        const { data: colleges, error: collegesError } = await sb
+          .from('colleges')
+          .select('id, status')
+          .in('id', collegeIds)
+          .or('status.eq.published,status.is.null');
+        if (collegesError) throw collegesError;
+        for (const c of (colleges ?? []) as Row[]) {
+          if (!c.status || c.status === 'published') published.add(c.id as string);
+        }
+      }
+      const visible = rows.filter((r) => published.has(r.college_id as string));
+      const { from, to } = paginationRange(query.page, query.limit);
+      res.json(paginatedResponse(visible.slice(from, to + 1), visible.length, query.page, query.limit));
     } catch (err) {
       const e = err as { code?: string };
       res.status(dbErrorStatus(e)).json({ error: 'Failed to fetch cutoffs' });

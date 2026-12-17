@@ -26,7 +26,7 @@ import { z } from 'zod';
 import { getSupabase } from '../lib/supabase';
 import { notify } from '../lib/notifications';
 import { requireAuth, type AuthedRequest } from '../lib/auth';
-import { getCollegeNames, getProfilesByUserIds, publicProfileFor } from '../lib/networking';
+import { getCollegeNames, getProfilesByUserIds, isPublicCollege, publicProfileFor } from '../lib/networking';
 import {
   b,
   dbErrorStatus,
@@ -57,7 +57,8 @@ export function mapMentor(row: Row, profile: Row, collegeName: string | null): R
   return {
     id: row.id,
     user_id: row.user_id,
-    college_id: row.college_id ?? null,
+    // Unpublished college (name unresolved): hide the id too.
+    college_id: collegeName ? (row.college_id ?? null) : null,
     college_name: collegeName,
     course: row.course ?? null,
     branch: row.branch ?? null,
@@ -147,6 +148,11 @@ mentorsRouter.get('/', validateQuery(mentorsQuerySchema), async (req: Request, r
   }
   const query = q<MentorsQuery>(req);
   try {
+    // Approval workflow: filtering by an unpublished college is empty.
+    if (query.college && !(await isPublicCollege(sb, query.college))) {
+      res.json(paginatedResponse([], 0, query.page, query.limit));
+      return;
+    }
     let qb = sb.from('mentor_profiles').select('*').eq('is_mentor', true);
     if (query.college) qb = qb.eq('college_id', query.college);
     if (query.branch) qb = qb.ilike('branch', `%${query.branch}%`);
@@ -358,6 +364,16 @@ mentorsRouter.put('/me', requireAuth, validateBody(mentorProfileBodySchema), asy
         });
         return;
       }
+    }
+    // Approval workflow: a NEW college reference must be published
+    // (keeping the existing one is allowed if since suspended).
+    if (
+      body.college_id &&
+      body.college_id !== (existing?.college_id as string | undefined) &&
+      !(await isPublicCollege(sb, body.college_id))
+    ) {
+      res.status(404).json({ error: 'College not found' });
+      return;
     }
     const row: Record<string, unknown> = { user_id: req.user!.id, is_mentor: true };
     for (const key of [

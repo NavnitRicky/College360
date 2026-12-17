@@ -35,6 +35,7 @@ import {
   validateBody,
   validateQuery,
 } from '../middleware/validate';
+import { stripPrivateCollegeFields } from '../lib/collegeApproval';
 
 export const collegeAdminRouter = Router();
 
@@ -203,7 +204,9 @@ collegeAdminRouter.put(
       await writeAudit(sb, req.user?.id, 'college.profile.updated', 'college', collegeId, {
         fields: Object.keys(updates),
       });
-      res.json(data);
+      // 016: intake/review fields (submission documents, submitter,
+      // review reason) are not college-admin visible.
+      res.json(stripPrivateCollegeFields(data as Row));
     } catch (err) {
       const e = err as { code?: string };
       res.status(dbErrorStatus(e)).json({ error: 'Failed to update college profile' });

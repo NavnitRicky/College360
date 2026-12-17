@@ -89,6 +89,16 @@ function sanitizeKeyword(word: string): string {
   return word.replace(/[^a-z0-9]/g, '');
 }
 
+/**
+ * Mandatory approval workflow: only status='published' colleges are
+ * public. A NULL/missing status is a pre-013 row/fixture and is treated
+ * as published, matching colleges.ts / compare.ts. Unpublished colleges
+ * (draft/pending_review/info_requested/rejected/suspended/archived)
+ * must never ground an AI answer or appear in its citations.
+ */
+const PUBLISHED_OR_NULL = 'status.eq.published,status.is.null';
+const isPublishedCollege = (row: Row): boolean => !row.status || row.status === 'published';
+
 function demoLabel(row: Row): string {
   return row.verification_status === 'demo' ? ' (demo/sample data — NOT verified)' : '';
 }
@@ -131,6 +141,7 @@ async function retrieveGrounding(sb: Sb, message: string): Promise<{ text: strin
     const { data, error } = await sb
       .from('colleges')
       .select('*')
+      .or(PUBLISHED_OR_NULL)
       .or(`name.ilike.%${kw}%,city.ilike.%${kw}%,state.ilike.%${kw}%`)
       .limit(10);
     if (!error && data) colleges.push(...(data as Row[]));
@@ -196,15 +207,32 @@ async function retrieveGrounding(sb: Sb, message: string): Promise<{ text: strin
       collegeCourses.push(...((data as Row[]).filter((r) => typeof r.fees_annual === 'number')));
     }
   }
-  collegeCourses = dedupeById(collegeCourses).slice(0, take(4));
+  collegeCourses = dedupeById(collegeCourses);
   if (collegeCourses.length > 0) {
     // Resolve names for any college/course not already matched above.
-    const extraCollegeIds = collegeCourses.map((r) => String(r.college_id)).filter((id) => !collegeName.has(id));
-    const extraCourseIds = collegeCourses.map((r) => String(r.course_id)).filter((id) => !courseName.has(id));
+    // The course_id / cheapest-fees branches above can pull rows for
+    // colleges that were not keyword-matched, so this lookup is
+    // published-only and rows whose college does not resolve to a
+    // published college are dropped before fees/citations are built.
+    const extraCollegeIds = [
+      ...new Set(collegeCourses.map((r) => String(r.college_id)).filter((id) => !collegeName.has(id))),
+    ];
     if (extraCollegeIds.length > 0) {
-      const { data } = await sb.from('colleges').select('*').in('id', extraCollegeIds);
-      for (const c of (data ?? []) as Row[]) collegeName.set(String(c.id), String(c.name ?? 'Unknown college'));
+      const { data } = await sb
+        .from('colleges')
+        .select('*')
+        .in('id', extraCollegeIds)
+        .or(PUBLISHED_OR_NULL);
+      for (const c of (data ?? []) as Row[]) {
+        if (isPublishedCollege(c)) collegeName.set(String(c.id), String(c.name ?? 'Unknown college'));
+      }
     }
+    collegeCourses = collegeCourses
+      .filter((r) => collegeName.has(String(r.college_id)))
+      .slice(0, take(4));
+  }
+  if (collegeCourses.length > 0) {
+    const extraCourseIds = collegeCourses.map((r) => String(r.course_id)).filter((id) => !courseName.has(id));
     if (extraCourseIds.length > 0) {
       const { data } = await sb.from('courses').select('*').in('id', extraCourseIds);
       for (const c of (data ?? []) as Row[]) courseName.set(String(c.id), String(c.name ?? 'Unknown course'));
@@ -345,9 +373,27 @@ async function retrieveGrounding(sb: Sb, message: string): Promise<{ text: strin
   // exist yet. Any error (or no rows) means "no cutoff data", never a crash.
   if (budget > 0) {
     try {
-      const { data, error } = await sb.from('cutoffs').select('*').limit(3);
+      const { data, error } = await sb.from('cutoffs').select('*').limit(10);
       if (!error && data && (data as Row[]).length > 0) {
-        const rows = (data as Row[]).slice(0, take(2));
+        // Cutoff rows carry a college_id: only ground answers in cutoffs
+        // for published colleges (NULL status = published, as above).
+        const cutoffCollegeIds = [
+          ...new Set((data as Row[]).map((r) => String(r.college_id ?? '')).filter(Boolean)),
+        ];
+        const publishedIds = new Set<string>();
+        if (cutoffCollegeIds.length > 0) {
+          const { data: cutoffColleges } = await sb
+            .from('colleges')
+            .select('id, status')
+            .in('id', cutoffCollegeIds)
+            .or(PUBLISHED_OR_NULL);
+          for (const c of (cutoffColleges ?? []) as Row[]) {
+            if (isPublishedCollege(c)) publishedIds.add(String(c.id));
+          }
+        }
+        const rows = (data as Row[])
+          .filter((r) => publishedIds.has(String(r.college_id ?? '')))
+          .slice(0, take(2));
         if (rows.length > 0) {
           sections.push(
             'Cutoffs:\n' +

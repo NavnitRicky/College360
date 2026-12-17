@@ -72,6 +72,19 @@ const AdminCollegeFormPage = lazy(() =>
 const AdminBulkImportPage = lazy(() =>
   import('./pages/AdminBulkImport').then((m) => ({ default: m.AdminBulkImportPage })),
 )
+// Mandatory college approval workflow (owner submission/claim + admin review).
+const SubmitCollegePage = lazy(() =>
+  import('./pages/SubmitCollege').then((m) => ({ default: m.SubmitCollegePage })),
+)
+const ClaimCollegePage = lazy(() =>
+  import('./pages/ClaimCollege').then((m) => ({ default: m.ClaimCollegePage })),
+)
+const MySubmissionsPage = lazy(() =>
+  import('./pages/MySubmissions').then((m) => ({ default: m.MySubmissionsPage })),
+)
+const AdminReviewDetailPage = lazy(() =>
+  import('./pages/AdminReviewDetail').then((m) => ({ default: m.AdminReviewDetailPage })),
+)
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -239,6 +252,38 @@ export default function App() {
                 element={
                   <ProtectedRoute>
                     <AdminCollegeFormPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/submit-college"
+                element={
+                  <ProtectedRoute>
+                    <SubmitCollegePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/claim-college"
+                element={
+                  <ProtectedRoute>
+                    <ClaimCollegePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/my-submissions"
+                element={
+                  <ProtectedRoute>
+                    <MySubmissionsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/review/:collegeId"
+                element={
+                  <ProtectedRoute>
+                    <AdminReviewDetailPage />
                   </ProtectedRoute>
                 }
               />

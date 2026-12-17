@@ -86,6 +86,9 @@ export interface CollegeInput {
   ugc_recognized?: boolean
   aicte_approved?: boolean
   verification_status?: string
+  /** Super-admin create only: record approval and publish immediately
+   *  (mandatory approval workflow). Ignored/absent = enters review. */
+  approve_and_publish?: boolean
   source_url?: string | null
   academic_year?: string | null
   [key: string]: unknown
@@ -187,6 +190,9 @@ export interface ImportCommitResult {
   created?: number
   imported?: number
   drafts_created?: number
+  /** Imported colleges now enter the review queue as Pending review. */
+  pending_review_created?: number
+  queued_for_review?: number
   duplicates?: number
   skipped?: number
   invalid?: number

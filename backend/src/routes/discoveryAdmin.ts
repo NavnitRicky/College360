@@ -14,8 +14,19 @@
  * nearby, documents, verification, courses, admissions), signed image
  * uploads (bucket college-images, <=10 MB), multi-step drafts with
  * publish, data-source registry, dataset import preview/commit (never
- * overwrites; new colleges land as drafts pending verification) and
- * sync logs. Mutations write best-effort audit_logs rows.
+ * overwrites; new colleges land pending_review) and sync logs.
+ * Mutations write best-effort audit_logs rows.
+ *
+ * Approval workflow (016): listing status changes ONLY through workflow
+ * endpoints — PATCH never changes status for anyone. Publish/unpublish/
+ * archive are super-admin only and write college_approval_events.
+ * Admin manual create lands as a draft unless approve_and_publish=true
+ * (explicit "Approve and Publish", recorded in history + audit).
+ * Imports land pending_review. A college admin publishing a draft for
+ * an unpublished college submits it for review (pending_review)
+ * instead of forcing it public; an already-published college stays
+ * published. College admins cannot change status, verification
+ * fields, participating, or any intake/review field.
  */
 import { Router, type Response } from 'express';
 import { z } from 'zod';
@@ -37,6 +48,14 @@ import {
 } from '../lib/collegeImport';
 import { safeAdmissionInfo, safeCollegeRows } from './colleges';
 import { bucketNotReady, collegeImagesBucket, getStorageBucket } from './reviews';
+import {
+  APPROVABLE_FROM,
+  applyCollegeTransition,
+  approveUpdate,
+  notifySubmitter,
+  stripPrivateCollegeFields,
+  writeApprovalEvent,
+} from '../lib/collegeApproval';
 
 export const discoveryAdminRouter = Router();
 discoveryAdminRouter.use(requireAuth);
@@ -197,11 +216,14 @@ function parseCollegeBody(req: AuthedRequest, res: Response): CollegeFields | nu
 
 /**
  * Create a college from validated fields with slug allocation + name/city
- * dedupe. Returns { college } or { conflict: true }.
+ * dedupe. `extra` carries workflow columns (status, intake_channel,
+ * submitted_by/at, approved_by/at) decided by the caller — never taken
+ * from the request body directly. Returns { college } or { conflict }.
  */
 async function createCollege(
   sb: Sb,
   fields: CollegeFields,
+  extra: Row = {},
 ): Promise<{ college: Row } | { conflict: true }> {
   const existing = await collegeIndex(sb);
   const key = collegeKey(fields.name, fields.city);
@@ -211,15 +233,25 @@ async function createCollege(
     slugify(fields.slug ?? `${fields.name ?? ''} ${fields.city ?? ''}`),
     takenSlugs,
   );
+  const { status: _ignoredStatus, ...rest } = fields;
   const insertRow: Row = {
-    ...fields,
+    ...rest,
     slug,
-    status: fields.status ?? 'draft',
+    status: 'draft',
     verification_label: fields.verification_label ?? 'pending_verification',
+    ...extra,
   };
   const { data, error } = await sb.from('colleges').insert(insertRow).select().single();
   if (error) throw error;
   return { college: data as Row };
+}
+
+/**
+ * Intake/review fields (submission documents, submitter, review reason…)
+ * are super-admin/owner only: strip them from college-admin responses.
+ */
+function sanitizeCollegeForCaller(req: AuthedRequest, row: Row): Row {
+  return isSuper(req) ? row : stripPrivateCollegeFields(row);
 }
 
 // ---------------------------------------------------------------------------
@@ -272,13 +304,20 @@ discoveryAdminRouter.get('/colleges', async (req: AuthedRequest, res: Response) 
           String(c.city ?? '').toLowerCase().includes(qParam),
       );
     }
-    res.json({ data: rows, total: rows.length });
+    res.json({ data: rows.map((r) => sanitizeCollegeForCaller(req, r)), total: rows.length });
   } catch (err) {
     res.status(dbErrorStatus(err as { code?: string })).json({ error: 'Failed to fetch colleges' });
   }
 });
 
-/** Create a college (super admin only). Default status: draft. */
+/**
+ * Create a college (super admin only). Default: draft, intake_channel
+ * admin_manual. Publishing at create time requires the explicit
+ * approve_and_publish=true ("Approve and Publish") — recorded in the
+ * approval history and audit log. A bare status='published' is rejected
+ * so publication is always that explicit, recorded decision.
+ * status='pending_review' submits the new college to the review queue.
+ */
 discoveryAdminRouter.post('/colleges', async (req: AuthedRequest, res: Response) => {
   const sb = getSupabase();
   if (!sb) return serviceUnavailable(res);
@@ -289,15 +328,50 @@ discoveryAdminRouter.post('/colleges', async (req: AuthedRequest, res: Response)
     res.status(400).json({ error: 'name, type, state and city are required' });
     return;
   }
+  const approveAndPublish = (req.body as Row | undefined)?.approve_and_publish === true;
+  if (fields.status === 'published' && !approveAndPublish) {
+    res.status(400).json({
+      error: 'Use approve_and_publish: true to approve and publish a new college; status cannot be set to published directly',
+    });
+    return;
+  }
+  if (
+    fields.status !== undefined &&
+    !['draft', 'pending_review', 'published'].includes(fields.status)
+  ) {
+    res.status(400).json({ error: `A new college cannot be created with status ${fields.status}` });
+    return;
+  }
+  if (approveAndPublish && fields.status !== undefined && fields.status !== 'published') {
+    res.status(400).json({ error: 'approve_and_publish conflicts with the requested status' });
+    return;
+  }
+  const now = new Date().toISOString();
+  const status = approveAndPublish ? 'published' : (fields.status ?? 'draft');
   try {
-    const result = await createCollege(sb, fields);
+    const result = await createCollege(sb, fields, {
+      status,
+      intake_channel: 'admin_manual',
+      submitted_by: req.user!.id,
+      submitted_at: now,
+      ...(approveAndPublish ? approveUpdate(req.user!.id) : {}),
+    });
     if ('conflict' in result) {
       res.status(409).json({ error: 'A college with this name already exists in this city' });
       return;
     }
+    await writeApprovalEvent(sb, {
+      collegeId: result.college.id as string,
+      actorId: req.user!.id,
+      action: approveAndPublish ? 'approved' : status === 'pending_review' ? 'submitted' : 'created',
+      fromStatus: null,
+      toStatus: status,
+      metadata: { via: 'admin_create', approve_and_publish: approveAndPublish },
+    });
     await writeAudit(sb, req, 'discovery.college.create', 'college', result.college.id as string, {
       name: fields.name,
       status: result.college.status,
+      approve_and_publish: approveAndPublish,
     });
     res.status(201).json(result.college);
   } catch (err) {
@@ -305,7 +379,17 @@ discoveryAdminRouter.post('/colleges', async (req: AuthedRequest, res: Response)
   }
 });
 
-/** Update whitelisted college fields (participating: super admin only). */
+/**
+ * Update whitelisted college fields. Authority (016): PATCH never
+ * changes listing status for anyone — status moves only through the
+ * approval workflow endpoints. College admins additionally cannot
+ * change participating or the verification fields; intake/review fields
+ * (intake_channel, submitted_by, approved_by, review_reason,
+ * submission_documents, …) are not in the whitelist at all. A super
+ * admin setting verification_status='rejected' on a published college
+ * suspends the listing in the same update, so a rejected college never
+ * stays public through this path either.
+ */
 discoveryAdminRouter.patch('/colleges/:id', async (req: AuthedRequest, res: Response) => {
   const sb = getSupabase();
   if (!sb) return serviceUnavailable(res);
@@ -319,13 +403,40 @@ discoveryAdminRouter.patch('/colleges/:id', async (req: AuthedRequest, res: Resp
       res.status(404).json({ error: 'College not found' });
       return;
     }
-    if (
-      fields.participating !== undefined &&
-      fields.participating !== (current.participating === true) &&
-      !isSuper(req)
-    ) {
-      res.status(403).json({ error: 'Only a super admin can change participating' });
-      return;
+    if (fields.status !== undefined) {
+      if (fields.status !== current.status) {
+        res.status(400).json({
+          error:
+            'Listing status cannot be changed here. Use the approval workflow: ' +
+            'POST /api/admin/review-queue/:collegeId/approve|reject|request-info|suspend|reinstate ' +
+            'or the super-admin publish/unpublish/archive endpoints.',
+        });
+        return;
+      }
+      delete fields.status;
+    }
+    if (!isSuper(req)) {
+      if (
+        fields.participating !== undefined &&
+        fields.participating !== (current.participating === true)
+      ) {
+        res.status(403).json({ error: 'Only a super admin can change participating' });
+        return;
+      }
+      if (
+        fields.verification_status !== undefined &&
+        fields.verification_status !== current.verification_status
+      ) {
+        res.status(403).json({ error: 'Only a super admin can change verification_status' });
+        return;
+      }
+      if (
+        fields.verification_label !== undefined &&
+        fields.verification_label !== (current.verification_label ?? null)
+      ) {
+        res.status(403).json({ error: 'Only a super admin can change verification_label' });
+        return;
+      }
     }
     if (fields.slug && fields.slug !== current.slug) {
       const existing = await collegeIndex(sb);
@@ -335,53 +446,131 @@ discoveryAdminRouter.patch('/colleges/:id', async (req: AuthedRequest, res: Resp
       }
     }
     if (Object.keys(fields).length === 0) {
-      res.json(current);
+      res.json(sanitizeCollegeForCaller(req, current));
       return;
+    }
+    const suspendForVerification =
+      fields.verification_status === 'rejected' && current.status === 'published';
+    const update: Row = { ...fields };
+    if (suspendForVerification) {
+      update.status = 'suspended';
+      update.review_reason = 'Data verification was rejected';
     }
     const { data, error } = await sb
       .from('colleges')
-      .update(fields)
+      .update(update)
       .eq('id', collegeId)
       .select()
       .single();
     if (error) throw error;
+    if (suspendForVerification) {
+      await writeApprovalEvent(sb, {
+        collegeId,
+        actorId: req.user!.id,
+        action: 'suspended',
+        fromStatus: 'published',
+        toStatus: 'suspended',
+        reason: 'Data verification was rejected',
+        metadata: { via: 'verification_rejected' },
+      });
+      await notifySubmitter(
+        sb,
+        data as Row,
+        'College listing suspended',
+        `"${String(current.name ?? 'Your college')}" was suspended because its data verification was rejected.`,
+      );
+    }
     await writeAudit(sb, req, 'discovery.college.update', 'college', collegeId, {
       fields: Object.keys(fields),
     });
-    res.json(data);
+    res.json(sanitizeCollegeForCaller(req, data as Row));
   } catch (err) {
     res.status(dbErrorStatus(err as { code?: string })).json({ error: 'Failed to update college' });
   }
 });
 
-/** Status transitions: publish / unpublish (back to draft) / archive. */
-for (const [action, status] of [
-  ['publish', 'published'],
-  ['unpublish', 'draft'],
-  ['archive', 'archived'],
-] as const) {
-  discoveryAdminRouter.post(`/colleges/:id/${action}`, async (req: AuthedRequest, res: Response) => {
+/**
+ * Status transitions (016): super-admin only, routed through the
+ * approval history. publish = approve (only from pending_review /
+ * info_requested / draft; already-published is idempotent). unpublish
+ * returns a published / pending / info-requested college to draft.
+ * archive works from any non-archived status. Rejected/suspended
+ * colleges must be reinstated to pending_review and re-approved —
+ * publish refuses them so there is no shortcut around review.
+ */
+const STATUS_TRANSITIONS: Record<
+  string,
+  { toStatus: string; action: string; from: string[]; idempotentFrom: string }
+> = {
+  publish: {
+    toStatus: 'published',
+    action: 'approved',
+    from: [...APPROVABLE_FROM] as string[],
+    idempotentFrom: 'published',
+  },
+  unpublish: {
+    toStatus: 'draft',
+    action: 'unpublished',
+    from: ['published', 'pending_review', 'info_requested'],
+    idempotentFrom: 'draft',
+  },
+  archive: {
+    toStatus: 'archived',
+    action: 'archived',
+    from: ['draft', 'pending_review', 'published', 'info_requested', 'rejected', 'suspended'],
+    idempotentFrom: 'archived',
+  },
+};
+
+for (const [endpoint, transition] of Object.entries(STATUS_TRANSITIONS)) {
+  discoveryAdminRouter.post(`/colleges/:id/${endpoint}`, async (req: AuthedRequest, res: Response) => {
     const sb = getSupabase();
     if (!sb) return serviceUnavailable(res);
+    if (!requireSuper(req, res)) return;
     const collegeId = req.params.id;
+    if (!uuidSchema.safeParse(collegeId).success) {
+      res.status(400).json({ error: 'Invalid college id' });
+      return;
+    }
     try {
-      if (!(await assertCollegeAccess(sb, req, res, collegeId))) return;
       const current = await loadCollege(sb, collegeId);
       if (!current) {
         res.status(404).json({ error: 'College not found' });
         return;
       }
-      const { data, error } = await sb
-        .from('colleges')
-        .update({ status })
-        .eq('id', collegeId)
-        .select()
-        .single();
-      if (error) throw error;
-      await writeAudit(sb, req, `discovery.college.${action}`, 'college', collegeId, { status });
-      res.json(data);
+      if (current.status === transition.idempotentFrom) {
+        res.json(current);
+        return;
+      }
+      if (!transition.from.includes(String(current.status))) {
+        res.status(409).json({
+          error: `Cannot ${endpoint} a college with status ${String(current.status)}` +
+            (endpoint === 'publish'
+              ? '; reinstate it to pending_review and approve it through the review queue'
+              : ''),
+        });
+        return;
+      }
+      const updated = await applyCollegeTransition(sb, {
+        college: current,
+        actorId: req.user!.id,
+        toStatus: transition.toStatus,
+        action: transition.action,
+        extraUpdate: endpoint === 'publish' ? approveUpdate(req.user!.id) : {},
+        metadata: { via: `discovery_${endpoint}` },
+        auditAction: `discovery.college.${endpoint}`,
+      });
+      if (endpoint === 'publish') {
+        await notifySubmitter(
+          sb,
+          updated,
+          'College approved and published',
+          `"${String(current.name ?? 'Your college')}" was approved and is now publicly listed on College360.`,
+        );
+      }
+      res.json(updated);
     } catch (err) {
-      res.status(dbErrorStatus(err as { code?: string })).json({ error: `Failed to ${action} college` });
+      res.status(dbErrorStatus(err as { code?: string })).json({ error: `Failed to ${endpoint} college` });
     }
   });
 }
@@ -461,9 +650,11 @@ discoveryAdminRouter.get(fullPath, async (req: AuthedRequest, res: Response) => 
         }
       }
     } catch { /* catalogue lookup is best-effort */ }
+    // Intake/review fields are super-admin only (016).
+    const visibleCollege = sanitizeCollegeForCaller(req, college);
     res.json({
-      college,
-      ...college,
+      college: visibleCollege,
+      ...visibleCollege,
       images,
       fees,
       college_fees: fees,
@@ -1237,8 +1428,17 @@ discoveryAdminRouter.delete('/drafts/:id', async (req: AuthedRequest, res: Respo
 /**
  * Publish a draft: create (super admin) or update (own college) the
  * college from form_data.college/basic, insert section arrays, mark the
- * draft published. College status becomes 'published' unless the form
- * explicitly says 'archived'.
+ * draft published.
+ *
+ * Approval rules (016): a SUPER admin draft-publish is an explicit
+ * approve-and-publish (event 'approved', via draft_publish), or
+ * 'archived' when the form says so. A college admin can never force a
+ * college public: if it is already published it stays published (edits
+ * to a live listing), otherwise the draft publish submits it for
+ * super-admin review (status pending_review, event 'submitted') —
+ * including from rejected/suspended/info_requested, which re-enters
+ * review rather than republishing. College admins also cannot change
+ * participating or verification fields through a draft.
  */
 discoveryAdminRouter.post('/drafts/:id/publish', async (req: AuthedRequest, res: Response) => {
   const sb = getSupabase();
@@ -1262,13 +1462,17 @@ discoveryAdminRouter.post('/drafts/:id/publish', async (req: AuthedRequest, res:
     const fields = Object.fromEntries(
       Object.entries(parsedFields.data).filter(([, v]) => v !== undefined),
     ) as CollegeFields;
-    if (fields.status !== 'archived') fields.status = 'published';
+    const formStatus = fields.status;
+    delete fields.status;
+    const superAdmin = isSuper(req);
+    const now = new Date().toISOString();
 
     const targetCollegeId =
       (draft.college_id as string | null) ??
       (typeof collegeRaw?.id === 'string' ? (collegeRaw.id as string) : null);
 
     let college: Row;
+    let submittedForReview = false;
     if (targetCollegeId) {
       if (!(await assertCollegeAccess(sb, req, res, targetCollegeId))) return;
       const current = await loadCollege(sb, targetCollegeId);
@@ -1276,33 +1480,103 @@ discoveryAdminRouter.post('/drafts/:id/publish', async (req: AuthedRequest, res:
         res.status(404).json({ error: 'College not found' });
         return;
       }
-      if (
-        fields.participating !== undefined &&
-        fields.participating !== (current.participating === true) &&
-        !isSuper(req)
-      ) {
-        delete fields.participating;
+      if (!superAdmin) {
+        if (
+          fields.participating !== undefined &&
+          fields.participating !== (current.participating === true)
+        ) {
+          delete fields.participating;
+        }
+        if (
+          fields.verification_status !== undefined &&
+          fields.verification_status !== current.verification_status
+        ) {
+          delete fields.verification_status;
+        }
+        if (
+          fields.verification_label !== undefined &&
+          fields.verification_label !== (current.verification_label ?? null)
+        ) {
+          delete fields.verification_label;
+        }
+      }
+      const update: Row = { ...fields };
+      let eventAction: string | null = null;
+      if (superAdmin) {
+        if (formStatus === 'archived') {
+          update.status = 'archived';
+          eventAction = current.status === 'archived' ? null : 'archived';
+        } else {
+          update.status = 'published';
+          Object.assign(update, approveUpdate(req.user!.id));
+          eventAction = current.status === 'published' ? null : 'approved';
+        }
+      } else if (current.status === 'published') {
+        // Edits to an already-approved, live listing stay live.
+        update.status = 'published';
+      } else {
+        // Never force publication: submit (or resubmit) for review.
+        update.status = 'pending_review';
+        update.review_reason = null;
+        update.submitted_at = now;
+        if (!current.submitted_by) update.submitted_by = req.user!.id;
+        if (!current.intake_channel) update.intake_channel = 'admin_manual';
+        eventAction = current.status === 'info_requested' ? 'info_provided' : 'submitted';
+        submittedForReview = true;
       }
       const { data, error } = await sb
         .from('colleges')
-        .update(fields)
+        .update(update)
         .eq('id', targetCollegeId)
         .select()
         .single();
       if (error) throw error;
       college = data as Row;
+      if (eventAction) {
+        await writeApprovalEvent(sb, {
+          collegeId: targetCollegeId,
+          actorId: req.user!.id,
+          action: eventAction,
+          fromStatus: typeof current.status === 'string' ? current.status : null,
+          toStatus: update.status as string,
+          metadata: { via: 'draft_publish', draft_id: req.params.id },
+        });
+        if (eventAction === 'approved') {
+          await notifySubmitter(
+            sb,
+            college,
+            'College approved and published',
+            `"${String(college.name ?? 'Your college')}" was approved and is now publicly listed on College360.`,
+          );
+        }
+      }
     } else {
       if (!requireSuper(req, res)) return;
       if (!fields.name || !fields.type || !fields.state || !fields.city) {
         res.status(400).json({ error: 'Draft is missing required college fields: name, type, state, city' });
         return;
       }
-      const result = await createCollege(sb, fields);
+      const status = formStatus === 'archived' ? 'archived' : 'published';
+      const result = await createCollege(sb, fields, {
+        status,
+        intake_channel: 'admin_manual',
+        submitted_by: req.user!.id,
+        submitted_at: now,
+        ...(status === 'published' ? approveUpdate(req.user!.id) : {}),
+      });
       if ('conflict' in result) {
         res.status(409).json({ error: 'A college with this name already exists in this city' });
         return;
       }
       college = result.college;
+      await writeApprovalEvent(sb, {
+        collegeId: college.id as string,
+        actorId: req.user!.id,
+        action: status === 'published' ? 'approved' : 'archived',
+        fromStatus: null,
+        toStatus: status,
+        metadata: { via: 'draft_publish', draft_id: req.params.id },
+      });
     }
     const collegeId = college.id as string;
 
@@ -1352,8 +1626,18 @@ discoveryAdminRouter.post('/drafts/:id/publish', async (req: AuthedRequest, res:
     await writeAudit(sb, req, 'discovery.draft.publish', 'college', collegeId, {
       draft_id: req.params.id,
       sections: sectionResults,
+      college_status: college.status,
+      submitted_for_review: submittedForReview,
     });
-    res.json({ college, draft: updatedDraft, sections: sectionResults, section_errors: sectionErrors });
+    res.json({
+      college: sanitizeCollegeForCaller(req, college),
+      draft: updatedDraft,
+      sections: sectionResults,
+      section_errors: sectionErrors,
+      // True when a college admin's draft went to the review queue
+      // instead of publishing (016 approval gate).
+      submitted_for_review: submittedForReview,
+    });
   } catch (err) {
     res.status(dbErrorStatus(err as { code?: string })).json({ error: 'Failed to publish draft' });
   }
@@ -1466,8 +1750,9 @@ discoveryAdminRouter.patch('/data-sources/:id', async (req: AuthedRequest, res: 
 
 // ---------------------------------------------------------------------------
 // Dataset import — preview (validate/dedupe, no writes) and commit
-// (create-only; new colleges are drafts pending verification; existing
-// colleges are NEVER overwritten). Super admin only.
+// (create-only; new colleges land pending_review for super-admin
+// approval — imports never publish directly; existing colleges are
+// NEVER overwritten). Super admin only.
 // ---------------------------------------------------------------------------
 const importBodySchema = z.object({
   source_name: z.string().trim().max(200).optional().nullable(),
@@ -1528,7 +1813,11 @@ discoveryAdminRouter.post('/import/commit', async (req: AuthedRequest, res: Resp
       const insertRow: Row = {
         ...row.normalized,
         slug,
-        status: 'draft',
+        // 016: imports enter the approval queue, never public directly.
+        status: 'pending_review',
+        intake_channel: 'admin_import',
+        submitted_by: req.user!.id,
+        submitted_at: new Date().toISOString(),
         verification_status: 'pending_verification',
         verification_label: 'pending_verification',
         source_name: body.source_name ?? null,
@@ -1541,6 +1830,14 @@ discoveryAdminRouter.post('/import/commit', async (req: AuthedRequest, res: Resp
       } else {
         imported += 1;
         createdIds.push((data as Row).id as string);
+        await writeApprovalEvent(sb, {
+          collegeId: (data as Row).id as string,
+          actorId: req.user!.id,
+          action: 'submitted',
+          fromStatus: null,
+          toStatus: 'pending_review',
+          metadata: { via: 'import', source_name: body.source_name ?? null },
+        });
       }
     }
     // Sync log (best-effort: a missing api_sync_logs table pre-013 must not
@@ -1594,7 +1891,11 @@ discoveryAdminRouter.post('/import/commit', async (req: AuthedRequest, res: Resp
       total: result.total,
       imported,
       created: imported,
+      pending_review_created: imported,
       created_ids: createdIds,
+      // Imported colleges are pending super-admin approval (016).
+      status: 'pending_review',
+      note: 'Imported colleges are pending super-admin approval in the review queue before they appear publicly.',
       duplicates: result.duplicates,
       invalid: result.invalid,
       skipped: result.duplicates + result.invalid,

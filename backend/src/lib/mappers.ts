@@ -133,7 +133,12 @@ export function mapPublicProfile(row: Row | null | undefined, collegeName?: stri
     ...emptyPublicProfile(asString(row.user_id) ?? ''),
     user_id: row.user_id,
     full_name: asString(row.full_name),
-    college_id: asString(row.college_id),
+    // Approval workflow: callers resolve collegeName through
+    // getCollegeNames (published-only), so a missing name means the
+    // college is unpublished (or gone) — hide its id too, not just
+    // its name, so public profiles cannot be used to probe for
+    // pending/rejected/suspended colleges.
+    college_id: collegeName ? asString(row.college_id) : null,
     college_name: collegeName ?? null,
     course: asString(row.course),
     branch: asString(row.branch),
@@ -154,7 +159,8 @@ export function mapAlumniProfile(row: Row | null | undefined, collegeName?: stri
   return {
     ...emptyPublicProfile(asString(row.user_id) ?? ''),
     user_id: row.user_id,
-    college_id: asString(row.college_id),
+    // See mapPublicProfile: unpublished college -> no id either.
+    college_id: collegeName ? asString(row.college_id) : null,
     college_name: collegeName ?? null,
     graduation_year: asNumber(row.graduation_year),
     bio: asString(row.bio),

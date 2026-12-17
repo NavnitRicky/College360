@@ -8,6 +8,7 @@ import { Router, type Response } from 'express';
 import { z } from 'zod';
 import { getSupabase } from '../lib/supabase';
 import { requireAuth, type AuthedRequest } from '../lib/auth';
+import { isPublicCollege } from '../lib/networking';
 import {
   b,
   dbErrorStatus,
@@ -36,17 +37,13 @@ verificationRouter.post('/', validateBody(verificationBodySchema), async (req: A
   }
   const body = b<VerificationBody>(req);
   try {
-    if (body.college_id) {
-      const { data: college, error: collegeError } = await sb
-        .from('colleges')
-        .select('id')
-        .eq('id', body.college_id)
-        .maybeSingle();
-      if (collegeError) throw collegeError;
-      if (!college) {
-        res.status(404).json({ error: 'College not found' });
-        return;
-      }
+    // Approval workflow: enrolment verification can only reference a
+    // published college (unpublished = 404, as if missing). The
+    // college_id is optional, so students at a not-yet-approved
+    // college can still request verification without it.
+    if (body.college_id && !(await isPublicCollege(sb, body.college_id))) {
+      res.status(404).json({ error: 'College not found' });
+      return;
     }
     const { data: pending, error: pendingError } = await sb
       .from('student_verifications')

@@ -15,6 +15,14 @@
  * Public lists only return moderation_status='published' reviews (013)
  * and include each review's published photos[] (defensive pre-013).
  *
+ * Mandatory approval workflow: only status='published' colleges are
+ * public (NULL status = pre-013 row/fixture, treated as published, as
+ * in colleges.ts). An unpublished college 404s for review reads and
+ * creation, and review-scoped interactions (helpful/report/photo
+ * upload) 404 as 'Review not found' when the review's college is
+ * unpublished. The author may still DELETE their own review either
+ * way (cleanup surfaces no college data).
+ *
  * Mounted at /api (see app.ts) so the college-scoped paths read
  * naturally alongside the colleges router.
  */
@@ -60,9 +68,25 @@ const reviewsQuerySchema = z.object({ ...paginationSchema });
 type ReviewsQuery = z.infer<typeof reviewsQuerySchema>;
 
 async function loadCollegeBySlug(sb: Sb, slug: string): Promise<Row | null> {
-  const { data, error } = await sb.from('colleges').select('id, slug').eq('slug', slug).maybeSingle();
+  const { data, error } = await sb.from('colleges').select('id, slug, status').eq('slug', slug).maybeSingle();
   if (error) throw error;
-  return (data as Row | null) ?? null;
+  const college = (data as Row | null) ?? null;
+  // Unpublished colleges are indistinguishable from missing ones.
+  if (!college || (college.status && college.status !== 'published')) return null;
+  return college;
+}
+
+/** True when the college exists and is public (published, or NULL status). */
+async function isCollegePublished(sb: Sb, collegeId: unknown): Promise<boolean> {
+  if (!collegeId) return false;
+  const { data, error } = await sb
+    .from('colleges')
+    .select('id, status')
+    .eq('id', collegeId as string)
+    .maybeSingle();
+  if (error) throw error;
+  const college = data as Row | null;
+  return Boolean(college) && (!college!.status || college!.status === 'published');
 }
 
 async function helpfulCountsByReview(sb: Sb, reviewIds: string[]): Promise<Map<string, number>> {
@@ -293,7 +317,7 @@ reviewsRouter.post('/reviews/:id/helpful', requireAuth, async (req: AuthedReques
   if (!reviewId) return;
   try {
     const review = await loadReview(sb, reviewId);
-    if (!review) {
+    if (!review || !(await isCollegePublished(sb, review.college_id))) {
       res.status(404).json({ error: 'Review not found' });
       return;
     }
@@ -344,7 +368,7 @@ reviewsRouter.post(
     const { reason } = b<{ reason: string }>(req);
     try {
       const review = await loadReview(sb, reviewId);
-      if (!review) {
+      if (!review || !(await isCollegePublished(sb, review.college_id))) {
         res.status(404).json({ error: 'Review not found' });
         return;
       }
@@ -460,7 +484,7 @@ async function loadOwnReview(
   const reviewId = parseReviewId(req, res);
   if (!reviewId) return null;
   const review = await loadReview(sb, reviewId);
-  if (!review) {
+  if (!review || !(await isCollegePublished(sb, review.college_id))) {
     res.status(404).json({ error: 'Review not found' });
     return null;
   }

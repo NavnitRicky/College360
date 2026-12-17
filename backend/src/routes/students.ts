@@ -11,7 +11,7 @@ import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { getSupabase } from '../lib/supabase';
 import { mapAlumniProfile, mapPublicProfile } from '../lib/mappers';
-import { getCollegeNames } from '../lib/networking';
+import { getCollegeNames, isPublicCollege } from '../lib/networking';
 import {
   dbErrorStatus,
   paginatedResponse,
@@ -45,6 +45,12 @@ studentsRouter.get('/', validateQuery(listQuerySchema), async (req: Request, res
   }
   const query = q<ListQuery>(req);
   try {
+    // Approval workflow: filtering by an unpublished college is empty,
+    // never its members.
+    if (query.college_id && !(await isPublicCollege(sb, query.college_id))) {
+      res.json(paginatedResponse([], 0, query.page, query.limit));
+      return;
+    }
     let qb = sb.from('student_profiles').select('*', { count: 'exact' }).eq('is_public', true);
     if (query.q) {
       qb = qb.or(`full_name.ilike.%${query.q}%,course.ilike.%${query.q}%,branch.ilike.%${query.q}%`);

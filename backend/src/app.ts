@@ -39,6 +39,9 @@ import { eventsRouter } from './routes/events';
 import { roommatesRouter } from './routes/roommates';
 // Discovery/Profile module — college profile admin, drafts, dataset import.
 import { discoveryAdminRouter } from './routes/discoveryAdmin';
+// Mandatory college approval (016) — owner submissions + ownership claims;
+// the super-admin review queue lives in superAdminRouter (/api/admin).
+import { collegeClaimsRouter, collegeSubmissionsRouter } from './routes/collegeSubmissions';
 
 export function createApp(): Express {
   const env = getEnv();
@@ -115,6 +118,10 @@ export function createApp(): Express {
   app.use('/api/roommates', roommatesRouter);
   // Discovery/Profile — super-admin / college-admin profile management.
   app.use('/api/discovery-admin', discoveryAdminRouter);
+  // Mandatory college approval — owner submissions + claims (auth required;
+  // nothing submitted here is public until super-admin approval).
+  app.use('/api/college-submissions', collegeSubmissionsRouter);
+  app.use('/api/college-claims', collegeClaimsRouter);
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({ error: 'Not found' });

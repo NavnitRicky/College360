@@ -23,7 +23,7 @@ import { z } from 'zod';
 import { getEnv } from '../config/env';
 import { getSupabase } from '../lib/supabase';
 import { requireAuth, type AuthedRequest } from '../lib/auth';
-import { getCollegeNames } from '../lib/networking';
+import { getCollegeNames, isPublicCollege } from '../lib/networking';
 import {
   b,
   dbErrorStatus,
@@ -88,14 +88,19 @@ profileRouter.put('/me', validateBody(profileBodySchema), async (req: AuthedRequ
   }
   const body = b<ProfileBody>(req);
   try {
-    if (body.college_id) {
-      const { data: college, error: collegeError } = await sb
-        .from('colleges')
-        .select('id')
-        .eq('id', body.college_id)
-        .maybeSingle();
-      if (collegeError) throw collegeError;
-      if (!college) {
+    const { data: existing, error: existingError } = await sb
+      .from('student_profiles')
+      .select('user_id, college_id')
+      .eq('user_id', req.user!.id)
+      .maybeSingle();
+    if (existingError) throw existingError;
+    // Approval workflow: a NEW college reference must be a published
+    // college (unpublished = 404, indistinguishable from missing).
+    // Keeping the college already on the profile is allowed even if it
+    // has since been suspended — its name/id are hidden on public
+    // surfaces (getCollegeNames + mappers) until it is published again.
+    if (body.college_id && body.college_id !== (existing as { college_id?: string } | null)?.college_id) {
+      if (!(await isPublicCollege(sb, body.college_id))) {
         res.status(404).json({ error: 'College not found' });
         return;
       }
@@ -106,12 +111,6 @@ profileRouter.put('/me', validateBody(profileBodySchema), async (req: AuthedRequ
     for (const [key, value] of Object.entries(body)) {
       if (value !== undefined) patch[key] = value;
     }
-    const { data: existing, error: existingError } = await sb
-      .from('student_profiles')
-      .select('user_id')
-      .eq('user_id', req.user!.id)
-      .maybeSingle();
-    if (existingError) throw existingError;
     if (existing) {
       const { data, error } = await sb
         .from('student_profiles')

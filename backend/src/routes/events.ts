@@ -14,7 +14,14 @@
  *
  * Events themselves are created/deleted by college admins
  * (collegeAdmin.ts); this router is the public read + self-registration
- * surface. RLS (012): public SELECT on college_events; own-row
+ * surface. Mandatory approval workflow: only events whose college is
+ * status='published' are public (NULL status = pre-013 row/fixture,
+ * treated as published, as in colleges.ts); an unpublished college's
+ * events are omitted from the list and 404 on detail/register, and are
+ * detached (event: null) from the owner's registration list while the
+ * registration row itself is kept. college_events.college_id is NOT
+ * NULL in the schema; a college-less row (fixture only) is kept.
+ * RLS (012): public SELECT on college_events; own-row
  * SELECT/INSERT/DELETE on event_registrations. Route order matters:
  * /me/registrations is defined before /:id so "me" is never captured
  * as an event id.
@@ -63,6 +70,42 @@ async function loadEvent(sb: Sb, eventId: string): Promise<Row | null> {
   return (data as Row | null) ?? null;
 }
 
+/**
+ * Ids (from the given set) whose college is public: status='published'
+ * or NULL. A college_id with no matching college row is NOT public.
+ */
+async function publishedCollegeIds(sb: Sb, ids: string[]): Promise<Set<string>> {
+  const unique = [...new Set(ids.filter(Boolean))];
+  const published = new Set<string>();
+  if (unique.length === 0) return published;
+  const { data, error } = await sb
+    .from('colleges')
+    .select('id, status')
+    .in('id', unique)
+    .or('status.eq.published,status.is.null');
+  if (error) throw error;
+  for (const row of (data ?? []) as Row[]) {
+    if (!row.status || row.status === 'published') published.add(row.id as string);
+  }
+  return published;
+}
+
+/** Keep only events of published colleges (college-less rows are kept). */
+async function filterToPublishedColleges(sb: Sb, rows: Row[]): Promise<Row[]> {
+  const published = await publishedCollegeIds(
+    sb,
+    rows.map((r) => r.college_id as string),
+  );
+  return rows.filter((r) => !r.college_id || published.has(r.college_id as string));
+}
+
+/** True when this single event may be shown publicly. */
+async function isEventPublic(sb: Sb, event: Row): Promise<boolean> {
+  if (!event.college_id) return true;
+  const published = await publishedCollegeIds(sb, [event.college_id as string]);
+  return published.has(event.college_id as string);
+}
+
 /** registration_count per event id (in-memory count, like the feed's countsByKey). */
 async function registrationCounts(sb: Sb, eventIds: string[]): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
@@ -92,7 +135,9 @@ eventsRouter.get('/', validateQuery(listQuerySchema), async (req: Request, res: 
     if (query.college_id) qb = qb.eq('college_id', query.college_id);
     const { data, error } = await qb.order('event_date', { ascending: true });
     if (error) throw error;
-    let rows = (data ?? []) as Row[];
+    // Published colleges only — filtered before `from`/pagination so
+    // totals and page sizes never count unpublished colleges' events.
+    let rows = await filterToPublishedColleges(sb, (data ?? []) as Row[]);
     // `from` is an ISO date or datetime; compare as strings (ISO sorts
     // lexicographically) and keep rows with no date only when no `from`
     // filter is given. Filtering here (not via .gte) keeps the behaviour
@@ -146,7 +191,19 @@ eventsRouter.get('/me/registrations', requireAuth, async (req: AuthedRequest, re
       if (eventsError) throw eventsError;
       for (const e of (events ?? []) as Row[]) eventsById.set(e.id as string, e);
     }
-    res.json({ data: regs.map((r) => ({ ...r, event: eventsById.get(r.event_id as string) ?? null })) });
+    // Keep the registration row, but do not surface an event whose
+    // college is no longer published (event: null, as if it were gone).
+    const publicEvents = new Set(
+      (await filterToPublishedColleges(sb, [...eventsById.values()])).map((e) => e.id as string),
+    );
+    res.json({
+      data: regs.map((r) => ({
+        ...r,
+        event: publicEvents.has(r.event_id as string)
+          ? (eventsById.get(r.event_id as string) ?? null)
+          : null,
+      })),
+    });
   } catch (err) {
     const e = err as { code?: string };
     res.status(dbErrorStatus(e)).json({ error: 'Failed to fetch my event registrations' });
@@ -167,7 +224,7 @@ eventsRouter.get('/:id', optionalAuth, async (req: Request, res: Response) => {
   const me = (req as AuthedRequest).user?.id;
   try {
     const event = await loadEvent(sb, eventId);
-    if (!event) {
+    if (!event || !(await isEventPublic(sb, event))) {
       res.status(404).json({ error: 'Event not found' });
       return;
     }
@@ -204,7 +261,7 @@ eventsRouter.post('/:id/register', requireAuth, async (req: AuthedRequest, res: 
   const me = req.user!.id;
   try {
     const event = await loadEvent(sb, eventId);
-    if (!event) {
+    if (!event || !(await isEventPublic(sb, event))) {
       res.status(404).json({ error: 'Event not found' });
       return;
     }

@@ -20,7 +20,7 @@ import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { getSupabase } from '../lib/supabase';
 import { requireAuth, type AuthedRequest } from '../lib/auth';
-import { getCollegeNames, getProfilesByUserIds, publicProfileFor } from '../lib/networking';
+import { getCollegeNames, getProfilesByUserIds, isPublicCollege, publicProfileFor } from '../lib/networking';
 import {
   b,
   dbErrorStatus,
@@ -117,9 +117,14 @@ const listingUpdateSchema = z
 async function enrichListings(sb: Sb, rows: Row[]): Promise<Row[]> {
   const userIds = [...new Set(rows.map((r) => r.user_id as string))];
   const profiles = await getProfilesByUserIds(sb, userIds);
-  const collegeNames = await getCollegeNames(sb, rows.map((r) => r.college_id as string));
+  const collegeNames = await getCollegeNames(sb, [
+    ...rows.map((r) => r.college_id as string),
+    ...[...profiles.values()].flatMap((p) => [p.student?.college_id as string, p.alumni?.college_id as string]),
+  ]);
   return rows.map((row) => ({
     ...row,
+    // Unpublished college: hide the reference, not just the name.
+    college_id: row.college_id && collegeNames.has(row.college_id as string) ? row.college_id : null,
     college_name: collegeNames.get(row.college_id as string) ?? null,
     lister: publicProfileFor(row.user_id as string, profiles.get(row.user_id as string), collegeNames),
   }));
@@ -136,6 +141,11 @@ roommatesRouter.get('/', validateQuery(listQuerySchema), async (req: Request, re
   }
   const query = q<ListQuery>(req);
   try {
+    // Approval workflow: filtering by an unpublished college is empty.
+    if (query.college_id && !(await isPublicCollege(sb, query.college_id))) {
+      res.json(paginatedResponse([], 0, query.page, query.limit));
+      return;
+    }
     let qb = sb.from('roommate_listings').select('*').eq('status', query.status);
     if (query.college_id) qb = qb.eq('college_id', query.college_id);
     const { data, error } = await qb.order('created_at', { ascending: false });
@@ -195,17 +205,10 @@ roommatesRouter.post('/', requireAuth, validateBody(listingBodySchema), async (r
   }
   const body = b<ListingBody>(req);
   try {
-    if (body.college_id) {
-      const { data: college, error: collegeError } = await sb
-        .from('colleges')
-        .select('id')
-        .eq('id', body.college_id)
-        .maybeSingle();
-      if (collegeError) throw collegeError;
-      if (!college) {
-        res.status(404).json({ error: 'College not found' });
-        return;
-      }
+    // Approval workflow: listings can only reference a published college.
+    if (body.college_id && !(await isPublicCollege(sb, body.college_id))) {
+      res.status(404).json({ error: 'College not found' });
+      return;
     }
     const { data, error } = await sb
       .from('roommate_listings')
@@ -258,17 +261,15 @@ roommatesRouter.put(
         res.status(400).json({ error: 'budget_max must be >= budget_min' });
         return;
       }
-      if (body.college_id) {
-        const { data: college, error: collegeError } = await sb
-          .from('colleges')
-          .select('id')
-          .eq('id', body.college_id)
-          .maybeSingle();
-        if (collegeError) throw collegeError;
-        if (!college) {
-          res.status(404).json({ error: 'College not found' });
-          return;
-        }
+      // New reference must be published; keeping the listing's
+      // existing college is allowed even if since suspended.
+      if (
+        body.college_id &&
+        body.college_id !== listing.college_id &&
+        !(await isPublicCollege(sb, body.college_id))
+      ) {
+        res.status(404).json({ error: 'College not found' });
+        return;
       }
       const updates: Record<string, unknown> = {};
       for (const key of [

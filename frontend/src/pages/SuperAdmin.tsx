@@ -1,18 +1,21 @@
 // /admin — super admin dashboard (Phase 5, §26).
-// Sections: Overview, Users, Colleges, Verifications, Reports,
-// Payments & Refunds, Audit log. All data comes from the real admin
+// Sections: Overview, Review queue (mandatory college approval), Claims
+// (ownership), Users, Colleges, Verifications, Reports, Payments &
+// Refunds, Audit log. Deep-linkable via ?tab=review / ?tab=claims. All data comes from the real admin
 // API; a caller who is not a super admin sees an honest
 // "not authorised" state instead of any dashboard content.
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
   Building2,
+  ClipboardCheck,
   CreditCard,
   Flag,
+  KeyRound,
   LayoutDashboard,
   ListChecks,
   ScrollText,
@@ -31,11 +34,23 @@ import { Button } from '../components/ui/button'
 import { Input, Select } from '../components/ui/input'
 import { Card, CardContent, CardHeader } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
+import { ClaimsTab, ReviewQueueTab } from '../components/AdminReviewQueue'
 
-type Tab = 'overview' | 'users' | 'colleges' | 'verifications' | 'reports' | 'payments' | 'audit'
+type Tab =
+  | 'overview'
+  | 'review'
+  | 'claims'
+  | 'users'
+  | 'colleges'
+  | 'verifications'
+  | 'reports'
+  | 'payments'
+  | 'audit'
 
 const TABS: Array<{ id: Tab; label: string; icon: typeof LayoutDashboard }> = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'review', label: 'Review queue', icon: ClipboardCheck },
+  { id: 'claims', label: 'Claims', icon: KeyRound },
   { id: 'users', label: 'Users', icon: Users },
   { id: 'colleges', label: 'Colleges', icon: Building2 },
   { id: 'verifications', label: 'Verifications', icon: ShieldCheck },
@@ -110,7 +125,15 @@ type RefundReviewValues = z.infer<typeof refundReviewSchema>
 export function SuperAdminPage() {
   const { user, getToken } = useAuth()
   const queryClient = useQueryClient()
-  const [tab, setTab] = useState<Tab>('overview')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const initialTab = searchParams.get('tab')
+  const [tab, setTabState] = useState<Tab>(
+    TABS.some((t) => t.id === initialTab) ? (initialTab as Tab) : 'overview',
+  )
+  const setTab = (next: Tab) => {
+    setTabState(next)
+    setSearchParams(next === 'overview' ? {} : { tab: next }, { replace: true })
+  }
   const [msg, setMsg] = useState<string | null>(null)
 
   // Users filters
@@ -382,7 +405,10 @@ export function SuperAdminPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Super admin</h1>
-          <p className="mt-1 text-slate-600">Platform moderation, verifications, payments and audit log.</p>
+          <p className="mt-1 text-slate-600">
+            College approval review queue, ownership claims, moderation, verifications, payments
+            and audit log. No college is public until it is Approved in the review queue.
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link to="/admin/colleges/new" className="btn-primary">Add college</Link>
@@ -436,6 +462,10 @@ export function SuperAdminPage() {
             </Card>
           </div>
         )}
+
+        {tab === 'review' && <ReviewQueueTab tokenOrThrow={tokenOrThrow} />}
+
+        {tab === 'claims' && <ClaimsTab tokenOrThrow={tokenOrThrow} />}
 
         {tab === 'users' && (
           <Card>

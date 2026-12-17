@@ -4,8 +4,10 @@
 // Honest by design: most of these portals publish no public API, so this
 // page imports files an admin legitimately downloaded — it never scrapes.
 // The server previews every row (valid / invalid / duplicate) before
-// anything is committed, and committed rows become drafts pending
-// verification, not live profiles.
+// anything is committed, and committed rows enter the mandatory-approval
+// review queue as Pending review — never live profiles. A super admin
+// must approve each one (or bulk-approve unflagged rows) in
+// /admin?tab=review before students see it.
 //
 // File parsing is dependency-free: a small CSV parser, and a minimal XLSX
 // reader (ZIP central directory + DecompressionStream('deflate-raw') +
@@ -446,7 +448,7 @@ export function AdminBulkImportPage() {
     if (!preview || validRows.length === 0) return
     if (
       !window.confirm(
-        `Import ${validRows.length} valid row(s) from ${sourceName} (${academicYear}) as draft colleges pending verification? Invalid and duplicate rows are excluded.`,
+        `Import ${validRows.length} valid row(s) from ${sourceName} (${academicYear}) into the review queue as Pending review? They will not be public until approved. Invalid and duplicate rows are excluded.`,
       )
     ) {
       return
@@ -462,9 +464,14 @@ export function AdminBulkImportPage() {
         rows: validRows,
       })
       setCommitResult(result)
-      const created = result.drafts_created ?? result.created ?? result.imported
+      const created =
+        result.pending_review_created ??
+        result.queued_for_review ??
+        result.drafts_created ??
+        result.created ??
+        result.imported
       setNotice(
-        `Import committed${created != null ? `: ${created} draft college(s) created` : ''}. They are pending verification — review and publish each one from the college form before students see them.`,
+        `Import committed${created != null ? `: ${created} college(s) entered the review queue` : ''}. They are Pending review — verify and approve them in the review queue before students see them.`,
       )
       void loadRegistries()
     } catch (e) {
@@ -543,8 +550,8 @@ export function AdminBulkImportPage() {
       <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Bulk import colleges</h1>
       <p className="mt-1 max-w-3xl text-sm text-slate-600">
         Import an export you legitimately downloaded from an official source. Every row is previewed
-        by the server first; committed rows become draft colleges pending verification — never live
-        profiles, and never scraped data.
+        by the server first; committed rows enter the review queue as Pending review and stay
+        private until a super admin approves them — never live profiles, and never scraped data.
       </p>
 
       {me && !me.isSuperAdmin && (
@@ -731,7 +738,7 @@ export function AdminBulkImportPage() {
                     disabled={busy !== null || validRows.length === 0 || commitResult !== null}
                   >
                     {busy === 'commit' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-                    Import {validRows.length} valid row{validRows.length === 1 ? '' : 's'} as drafts
+                    Import {validRows.length} valid row{validRows.length === 1 ? '' : 's'} for review
                   </Button>
                 </>
               )}
@@ -741,9 +748,18 @@ export function AdminBulkImportPage() {
                 <p className="font-semibold">Import finished.</p>
                 <p className="mt-1">
                   {[
-                    commitResult.drafts_created != null && `${commitResult.drafts_created} draft(s) created`,
-                    commitResult.created != null && `${commitResult.created} created`,
-                    commitResult.imported != null && `${commitResult.imported} imported`,
+                    // One created-count only: the backend reports the
+                    // same number as pending_review_created / created /
+                    // imported, so showing all three would triple-count.
+                    (() => {
+                      const queued =
+                        commitResult.pending_review_created ??
+                        commitResult.queued_for_review ??
+                        commitResult.drafts_created
+                      if (queued != null) return `${queued} college(s) queued for review`
+                      const createdCount = commitResult.created ?? commitResult.imported
+                      return createdCount != null && `${createdCount} created`
+                    })(),
                     commitResult.duplicates != null && `${commitResult.duplicates} duplicate(s) skipped`,
                     commitResult.invalid != null && `${commitResult.invalid} invalid`,
                     commitResult.skipped != null && `${commitResult.skipped} skipped`,
@@ -752,9 +768,10 @@ export function AdminBulkImportPage() {
                     .join(' · ') || 'The server confirmed the import (no counts returned).'}
                 </p>
                 <p className="mt-1">
-                  Review each draft before publishing:{' '}
-                  <Link to="/admin/colleges/new" className="font-medium text-royal hover:underline">
-                    open the college form / drafts
+                  Imported colleges are Pending review and not public yet. Verify and approve them
+                  (individually, or bulk-approve unflagged rows) in the{' '}
+                  <Link to="/admin?tab=review" className="font-medium text-royal hover:underline">
+                    review queue
                   </Link>
                   .
                 </p>

@@ -8,14 +8,41 @@
  * rows, and the backend validates + dedupes them here before anything is
  * written. Imports never overwrite existing colleges — duplicates (same
  * normalised name + city, in-file or against the DB) are skipped, and new
- * colleges land as drafts with verification_label 'pending_verification'
- * for admin review before publishing.
+ * colleges land as 'pending_review' (migration 016: mandatory super-admin
+ * approval before anything is public) with verification_label
+ * 'pending_verification'.
  */
 
 export const COLLEGE_TYPES = ['government', 'private', 'deemed', 'autonomous'] as const;
 export type CollegeType = (typeof COLLEGE_TYPES)[number];
 
-export const COLLEGE_STATUSES = ['draft', 'published', 'archived'] as const;
+/**
+ * Listing approval lifecycle (migration 016). ONLY 'published' is public;
+ * every other status is hidden from the public API and from RLS reads.
+ * Status changes happen only through the approval workflow endpoints
+ * (review queue approve/reject/request-info/suspend/reinstate, admin
+ * create approve-and-publish, super-admin publish/unpublish/archive) —
+ * never through a generic PATCH.
+ */
+export const COLLEGE_STATUSES = [
+  'draft',
+  'pending_review',
+  'published',
+  'info_requested',
+  'rejected',
+  'suspended',
+  'archived',
+] as const;
+export type CollegeStatus = (typeof COLLEGE_STATUSES)[number];
+
+/** Intake channels (migration 016). 'government_import' is reserved. */
+export const INTAKE_CHANNELS = [
+  'admin_manual',
+  'admin_import',
+  'owner_submission',
+  'government_import',
+] as const;
+export type IntakeChannel = (typeof INTAKE_CHANNELS)[number];
 
 export const VERIFICATION_LABELS = [
   'verified_official',
@@ -239,8 +266,8 @@ export function normalizeImportRow(raw: unknown): {
       out.type = mapped;
     }
   } else {
-    // colleges.type is NOT NULL; imported rows land as drafts for admin
-    // review, so default rather than reject — but flag it loudly.
+    // colleges.type is NOT NULL; imported rows land pending_review for
+    // admin approval, so default rather than reject — but flag it loudly.
     out.type = 'private';
     warnings.push('type missing; defaulted to "private" — verify before publishing');
   }
