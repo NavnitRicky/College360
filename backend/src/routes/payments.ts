@@ -18,6 +18,16 @@
  *        available for HMAC verification — see the note below.
  *   GET  /api/payments/me — auth; own payments, newest first, paginated.
  *
+ * Student Connect premium (018): payments with purpose
+ * student_connect_consultation / student_connect_subscription are
+ * created by routes/studentConnect.ts (purpose_id = consultation /
+ * subscription id). Both verify and the webhook advance them through
+ * the shared, idempotent confirmConsultation / activateSubscription
+ * helpers, so whichever path lands first confirms the booking and the
+ * other becomes a no-op. payment.failed never cancels a paid booking:
+ * the consultation stays payment_pending and the student can retry
+ * with a fresh order.
+ *
  * Mounted at /api/payments (see app.ts). The webhook router is exported
  * separately (paymentsWebhookRouter) because it must be mounted BEFORE
  * the app-level express.json() middleware: once the body is parsed to
@@ -45,6 +55,7 @@ import {
   verifyWebhookSignature,
 } from '../lib/razorpay';
 import { getEnv } from '../config/env';
+import { activateSubscription, confirmConsultation } from '../lib/studentConnectPremium';
 import {
   b,
   dbErrorStatus,
@@ -231,6 +242,22 @@ paymentsRouter.post(
       //    a different payment id on a paid order → 409.
       if (row.status === 'paid') {
         if (row.razorpay_payment_id === body.razorpay_payment_id) {
+          // Self-heal a crash between marking paid and advancing the
+          // Student Connect record (both helpers are idempotent).
+          if (row.purpose === 'student_connect_consultation' && row.purpose_id) {
+            await confirmConsultation(sb, row.purpose_id as string, {
+              paymentId: row.id as string,
+              actorId: req.user!.id,
+              via: 'payments_verify_replay',
+            });
+          }
+          if (row.purpose === 'student_connect_subscription' && row.purpose_id) {
+            await activateSubscription(sb, row.purpose_id as string, {
+              paymentId: row.id as string,
+              actorId: req.user!.id,
+              via: 'payments_verify_replay',
+            });
+          }
           res.json({ verified: true });
           return;
         }
@@ -263,6 +290,20 @@ paymentsRouter.post(
           .update({ payment_id: row.id })
           .eq('id', row.purpose_id as string);
         if (bookingError) throw bookingError;
+      }
+      if (row.purpose === 'student_connect_consultation' && row.purpose_id) {
+        await confirmConsultation(sb, row.purpose_id as string, {
+          paymentId: row.id as string,
+          actorId: req.user!.id,
+          via: 'payments_verify',
+        });
+      }
+      if (row.purpose === 'student_connect_subscription' && row.purpose_id) {
+        await activateSubscription(sb, row.purpose_id as string, {
+          paymentId: row.id as string,
+          actorId: req.user!.id,
+          via: 'payments_verify',
+        });
       }
       res.json({ verified: true });
     } catch (err) {
@@ -359,17 +400,34 @@ paymentsWebhookRouter.post(
             .maybeSingle();
           if (paymentError) throw paymentError;
           const row = payment as Row | null;
-          if (row && row.status !== 'paid') {
-            if (event === 'payment.captured') {
-              const { error: updateError } = await sb
-                .from('payments')
-                .update({
-                  status: 'paid',
-                  razorpay_payment_id: paymentId ?? row.razorpay_payment_id,
-                  verified_at: new Date().toISOString(),
-                })
-                .eq('id', row.id as string);
-              if (updateError) throw updateError;
+          if (row && event === 'payment.captured') {
+            // Amount guard: a captured amount that does not match the
+            // server-created order never advances anything (still 200
+            // so Razorpay stops retrying; the mismatch is logged).
+            const entityAmount =
+              entity?.amount === undefined || entity?.amount === null ? null : Number(entity.amount);
+            if (entityAmount !== null && entityAmount !== (row.amount as number)) {
+              // eslint-disable-next-line no-console
+              console.error('Razorpay webhook amount mismatch; not advancing payment', {
+                orderId,
+                expected: row.amount,
+                received: entityAmount,
+              });
+            } else {
+              if (row.status !== 'paid') {
+                const { error: updateError } = await sb
+                  .from('payments')
+                  .update({
+                    status: 'paid',
+                    razorpay_payment_id: paymentId ?? row.razorpay_payment_id,
+                    verified_at: new Date().toISOString(),
+                  })
+                  .eq('id', row.id as string);
+                if (updateError) throw updateError;
+              }
+              // Advance the paid-for record even on a replayed webhook:
+              // every branch below is idempotent, so a crash between
+              // marking paid and advancing self-heals on retry.
               if (row.purpose === 'mentoring_session' && row.purpose_id) {
                 const { error: bookingError } = await sb
                   .from('session_bookings')
@@ -377,13 +435,27 @@ paymentsWebhookRouter.post(
                   .eq('id', row.purpose_id as string);
                 if (bookingError) throw bookingError;
               }
-            } else {
-              const { error: updateError } = await sb
-                .from('payments')
-                .update({ status: 'failed', razorpay_payment_id: paymentId ?? row.razorpay_payment_id })
-                .eq('id', row.id as string);
-              if (updateError) throw updateError;
+              if (row.purpose === 'student_connect_consultation' && row.purpose_id) {
+                await confirmConsultation(sb, row.purpose_id as string, {
+                  paymentId: row.id as string,
+                  via: 'webhook',
+                });
+              }
+              if (row.purpose === 'student_connect_subscription' && row.purpose_id) {
+                await activateSubscription(sb, row.purpose_id as string, {
+                  paymentId: row.id as string,
+                  via: 'webhook',
+                });
+              }
             }
+          } else if (row && event === 'payment.failed' && row.status !== 'paid') {
+            // Never cancels a paid booking; Student Connect
+            // consultations stay payment_pending for a fresh order.
+            const { error: updateError } = await sb
+              .from('payments')
+              .update({ status: 'failed', razorpay_payment_id: paymentId ?? row.razorpay_payment_id })
+              .eq('id', row.id as string);
+            if (updateError) throw updateError;
           }
         }
       }

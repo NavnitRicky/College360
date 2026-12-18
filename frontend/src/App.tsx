@@ -85,6 +85,22 @@ const MySubmissionsPage = lazy(() =>
 const AdminReviewDetailPage = lazy(() =>
   import('./pages/AdminReviewDetail').then((m) => ({ default: m.AdminReviewDetailPage })),
 )
+// Verified Student Connect (Stage C) — lazy.
+const StudentConnectPage = lazy(() =>
+  import('./pages/StudentConnect').then((m) => ({ default: m.StudentConnectPage })),
+)
+const CollegeStudentConnectPage = lazy(() =>
+  import('./pages/CollegeStudentConnect').then((m) => ({ default: m.CollegeStudentConnectPage })),
+)
+const StudentConnectApplyPage = lazy(() =>
+  import('./pages/StudentConnectApply').then((m) => ({ default: m.StudentConnectApplyPage })),
+)
+const StudentConnectMentorPage = lazy(() =>
+  import('./pages/StudentConnectMentor').then((m) => ({ default: m.StudentConnectMentorPage })),
+)
+const StudentConnectMyPage = lazy(() =>
+  import('./pages/StudentConnectMy').then((m) => ({ default: m.StudentConnectMyPage })),
+)
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -141,6 +157,72 @@ export default function App() {
               <Route path="/" element={<HomePage />} />
               <Route path="/explore" element={<ExplorePage />} />
               <Route path="/colleges/:slug" element={<CollegeDetailPage />} />
+              <Route path="/colleges/:slug/student-connect" element={<CollegeStudentConnectPage />} />
+              <Route path="/student-connect" element={<StudentConnectPage />} />
+              <Route
+                path="/student-connect/apply"
+                element={
+                  <ProtectedRoute>
+                    <StudentConnectApplyPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/student-connect/my"
+                element={
+                  <ProtectedRoute>
+                    <StudentConnectMyPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/student-connect/consultations"
+                element={
+                  <ProtectedRoute>
+                    <StudentConnectMyPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/student-connect/mentor"
+                element={
+                  <ProtectedRoute>
+                    <StudentConnectMentorPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/student-connect/inbox"
+                element={
+                  <ProtectedRoute>
+                    <StudentConnectMentorPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/student-connect/mentor/consultations"
+                element={
+                  <ProtectedRoute>
+                    <StudentConnectMentorPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/student-connect/mentor/earnings"
+                element={
+                  <ProtectedRoute>
+                    <StudentConnectMentorPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/student-connect/mentor/payouts"
+                element={
+                  <ProtectedRoute>
+                    <StudentConnectMentorPage />
+                  </ProtectedRoute>
+                }
+              />
               <Route path="/courses" element={<CoursesPage />} />
               <Route path="/courses/:id" element={<CourseDetailPage />} />
               <Route path="/compare" element={<ComparePage />} />

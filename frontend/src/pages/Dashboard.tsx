@@ -7,6 +7,7 @@ import { z } from 'zod'
 import {
   ArrowRight,
   Award,
+  BadgeCheck,
   Bookmark,
   CalendarClock,
   CalendarCog,
@@ -31,6 +32,7 @@ import {
 import { api, ApiClientError } from '../lib/api'
 import { apiAdmissions, APPLICATION_STATUS_LABELS } from '../lib/apiAdmissions'
 import { mentoringApi } from '../lib/apiMentoring'
+import { studentConnectApi } from '../lib/apiStudentConnect'
 import { useAuth } from '../context/AuthContext'
 import { USER_ROLES, type MyProfile } from '../lib/types'
 import { clearRecentlyViewed, getRecentlyViewed } from '../lib/recentlyViewed'
@@ -193,6 +195,37 @@ export function DashboardPage() {
       return api.listConversations(token)
     },
     enabled: !!user,
+  })
+
+  const scConsultations = useQuery({
+    queryKey: ['sc-my-consultations'],
+    queryFn: async () => {
+      const token = await getAuthedToken()
+      if (!token) return { data: [] as never[] }
+      return studentConnectApi.myConsultations(token)
+    },
+    enabled: !!user,
+    retry: false,
+  })
+  const scFreeRequests = useQuery({
+    queryKey: ['sc-my-free-requests'],
+    queryFn: async () => {
+      const token = await getAuthedToken()
+      if (!token) return { data: [] as never[] }
+      return studentConnectApi.myFreeRequests(token)
+    },
+    enabled: !!user,
+    retry: false,
+  })
+  const scSubscriptions = useQuery({
+    queryKey: ['sc-my-subscriptions'],
+    queryFn: async () => {
+      const token = await getAuthedToken()
+      if (!token) return { data: [] as never[] }
+      return studentConnectApi.mySubscriptions(token)
+    },
+    enabled: !!user,
+    retry: false,
   })
 
   const profile = myProfile.data ?? null
@@ -471,6 +504,17 @@ export function DashboardPage() {
           />
 
           <LinkListCard
+            title="Student Connect"
+            subtitle="Verified students of real colleges."
+            links={[
+              { to: '/student-connect', label: 'Find a verified student', icon: <BadgeCheck className="h-4 w-4" aria-hidden /> },
+              { to: '/student-connect/my', label: 'My bookings & requests', icon: <CalendarClock className="h-4 w-4" aria-hidden /> },
+              { to: '/student-connect/apply', label: 'Become a mentor', icon: <GraduationCap className="h-4 w-4" aria-hidden /> },
+              { to: '/student-connect/mentor', label: 'Mentor dashboard', icon: <UserCheck className="h-4 w-4" aria-hidden /> },
+            ]}
+          />
+
+          <LinkListCard
             title="Your tools"
             subtitle="Mentoring, applications and more."
             links={[
@@ -489,6 +533,64 @@ export function DashboardPage() {
 
         {/* Right column */}
         <div className="space-y-5">
+          {/* Verified Student Connect — real bookings/requests/minutes */}
+          <section aria-label="Student Connect">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="section-title flex items-center gap-2">
+                <BadgeCheck className="h-5 w-5 text-royal" aria-hidden /> Student Connect
+              </h2>
+              <Link to="/student-connect/my" className="text-sm font-medium text-royal hover:underline">
+                Open →
+              </Link>
+            </div>
+            {scConsultations.isPending || scFreeRequests.isPending || scSubscriptions.isPending ? (
+              <LoadingSkeleton lines={3} />
+            ) : scConsultations.isError && scFreeRequests.isError ? (
+              <ErrorState
+                error={scConsultations.error}
+                onRetry={() => { void scConsultations.refetch(); void scFreeRequests.refetch() }}
+                title="Could not load Student Connect"
+              />
+            ) : (
+              <Card>
+                <CardContent>
+                  <dl className="grid grid-cols-3 gap-3 text-center">
+                    <div>
+                      <dt className="text-xs text-muted">Active bookings</dt>
+                      <dd className="mt-1 text-xl font-extrabold text-ink">
+                        {(scConsultations.data?.data ?? []).filter((c) =>
+                          ['payment_pending', 'confirmed', 'mentor_notified', 'accepted', 'contact_pending', 'consultation_started', 'sla_breached', 'refund_pending'].includes(c.status),
+                        ).length}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted">Free requests waiting</dt>
+                      <dd className="mt-1 text-xl font-extrabold text-ink">
+                        {(scFreeRequests.data?.data ?? []).filter((r) => r.status === 'pending').length}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted">Subscription minutes</dt>
+                      <dd className="mt-1 text-xl font-extrabold text-ink">
+                        {(scSubscriptions.data?.data ?? [])
+                          .filter((sub) => sub.status === 'active')
+                          .reduce((n, sub) => n + sub.minutes_remaining, 0)}
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="mt-3 text-sm text-slate-600">
+                    Talk to a verified current student — free connect has no guaranteed response;
+                    premium bookings carry a response deadline shown before you pay.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Link to="/student-connect" className="btn-primary">Find a verified student</Link>
+                    <Link to="/student-connect/my" className="btn-secondary">My Student Connect</Link>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </section>
+
           {/* Application tracking summary — real applications only */}
           <section aria-label="Application tracking">
             <div className="mb-3 flex items-center justify-between gap-3">

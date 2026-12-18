@@ -120,3 +120,47 @@ export async function fetchRazorpayPayment(paymentId: string): Promise<{
     return null;
   }
 }
+
+export interface RazorpayRefundResult {
+  id: string;
+  payment_id: string;
+  amount: number;
+  /** Razorpay refund state: 'pending' | 'processed' | 'failed'. */
+  status: string;
+}
+
+/**
+ * Initiate a real Razorpay refund for a captured payment
+ * (client.payments.refund). Returns null when Razorpay is not
+ * configured or the installed client has no refund method — callers
+ * must then keep honest bookkeeping (refunds row stays 'pending' for
+ * manual processing) and never claim money was returned. Throws on a
+ * Razorpay API error so callers can record the failure honestly.
+ * NOTE: initiating a refund is not settlement — status 'pending'
+ * means Razorpay accepted it; the bank credit lands later.
+ */
+export async function refundRazorpayPayment(args: {
+  paymentId: string;
+  amountPaise: number;
+  notes?: Record<string, string>;
+}): Promise<RazorpayRefundResult | null> {
+  const client = getRazorpayClient();
+  if (!client) return null;
+  const payments = client.payments as unknown as {
+    refund?: (
+      paymentId: string,
+      params: { amount: number; notes?: Record<string, string> },
+    ) => Promise<{ id: string; payment_id: string; amount: number | string; status: string }>;
+  };
+  if (typeof payments.refund !== 'function') return null;
+  const refund = await payments.refund(args.paymentId, {
+    amount: args.amountPaise,
+    notes: args.notes,
+  });
+  return {
+    id: refund.id,
+    payment_id: refund.payment_id,
+    amount: Number(refund.amount),
+    status: refund.status,
+  };
+}

@@ -158,7 +158,12 @@ conversationsRouter.post('/', validateBody(createBodySchema), async (req: Authed
             .eq('id', convId)
             .maybeSingle();
           if (convError) throw convError;
-          if (conv) {
+          // Student Connect threads (017) share the participants table
+          // but are not direct chats: only reuse kind='direct' (NULL /
+          // absent kind = pre-017 row, treated as direct). A connect
+          // thread with the same pair must never be handed back here.
+          const kind = (conv as Row | null)?.kind;
+          if (conv && (!kind || kind === 'direct')) {
             res.json({ ...(conv as Row), participant_ids: ids });
             return;
           }

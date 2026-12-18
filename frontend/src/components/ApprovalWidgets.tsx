@@ -79,6 +79,8 @@ export function DocumentUploader({
   onUnresolvedChange,
   label = 'Supporting documents (optional)',
   hint = 'PDF, JPG or PNG, up to 10 MB each — e.g. affiliation letter, AICTE/UGC approval, registration certificate. Documents help the admin verify your college faster.',
+  uploadFn = uploadSubmissionDocument,
+  optional = true,
 }: {
   value: SubmissionDocument[]
   onChange: (docs: SubmissionDocument[]) => void
@@ -86,6 +88,11 @@ export function DocumentUploader({
   onUnresolvedChange?: (count: number) => void
   label?: string
   hint?: string
+  /** Upload endpoint — defaults to college-submission documents; Student
+   *  Connect passes its own private-bucket uploader. */
+  uploadFn?: (token: string, file: File) => Promise<SubmissionDocument>
+  /** When false, the 503 message does not suggest submitting without docs. */
+  optional?: boolean
 }) {
   const [pending, setPending] = useState<PendingUpload[]>([])
   const [rejected, setRejected] = useState<string[]>([])
@@ -105,13 +112,13 @@ export function DocumentUploader({
     try {
       const token = await getToken()
       if (!token) throw new ApiClientError('Log in to upload documents.', 401)
-      const doc = await uploadSubmissionDocument(token, item.file)
+      const doc = await uploadFn(token, item.file)
       onChangeRef.current([...valueRef.current, doc])
       setPending((p) => p.filter((x) => x.key !== item.key))
     } catch (e) {
       const message =
         e instanceof ApiClientError && e.status === 503
-          ? `Document storage is not configured yet, so “${item.file.name}” could not be uploaded (${e.message}). Retry later, or remove the file and submit without it — documents are optional.`
+          ? `Document storage is not configured yet, so “${item.file.name}” could not be uploaded (${e.message}). ${optional ? 'Retry later, or remove the file and submit without it — documents are optional.' : 'Please retry once storage is set up; your application needs this document for verification.'}`
           : e instanceof Error
             ? e.message
             : 'The document upload failed. Please try again.'
@@ -260,6 +267,7 @@ export function ActionDialog({
   onClose,
   onConfirm,
   children,
+  textHint = 'Required — this is shown to the college owner.',
 }: {
   open: boolean
   title: string
@@ -274,6 +282,7 @@ export function ActionDialog({
   onClose: () => void
   onConfirm: (text: string) => void
   children?: ReactNode
+  textHint?: string
 }) {
   const [text, setText] = useState('')
   useEffect(() => {
@@ -296,7 +305,7 @@ export function ActionDialog({
             placeholder={textPlaceholder}
             rows={3}
           />
-          <p className="mt-1 text-xs text-muted">Required — this is shown to the college owner.</p>
+          <p className="mt-1 text-xs text-muted">{textHint}</p>
         </div>
       )}
       {error && (

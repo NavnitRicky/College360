@@ -35,6 +35,7 @@ import { Input, Select } from '../components/ui/input'
 import { Card, CardContent, CardHeader } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
 import { ClaimsTab, ReviewQueueTab } from '../components/AdminReviewQueue'
+import { StudentConnectAdminTab } from '../components/StudentConnectAdmin'
 
 type Tab =
   | 'overview'
@@ -45,6 +46,7 @@ type Tab =
   | 'verifications'
   | 'reports'
   | 'payments'
+  | 'student-connect'
   | 'audit'
 
 const TABS: Array<{ id: Tab; label: string; icon: typeof LayoutDashboard }> = [
@@ -56,6 +58,7 @@ const TABS: Array<{ id: Tab; label: string; icon: typeof LayoutDashboard }> = [
   { id: 'verifications', label: 'Verifications', icon: ShieldCheck },
   { id: 'reports', label: 'Reports', icon: Flag },
   { id: 'payments', label: 'Payments & Refunds', icon: CreditCard },
+  { id: 'student-connect', label: 'Student Connect Management', icon: Users },
   { id: 'audit', label: 'Audit log', icon: ScrollText },
 ]
 
@@ -935,6 +938,8 @@ export function SuperAdminPage() {
             </Card>
           </div>
         )}
+
+        {tab === 'student-connect' && <StudentConnectAdminTab tokenOrThrow={tokenOrThrow} />}
 
         {tab === 'audit' && (
           <Card>

@@ -6,7 +6,8 @@
  *     POST|DELETE /api/posts/:id/like, POST|DELETE /api/posts/:id/bookmark,
  *     GET|POST /api/posts/:id/comments, POST /api/posts/:id/report.
  *   reportsRouter (mounted at /api/reports):
- *     POST /api/reports — general moderation report (post | user | comment).
+ *     POST /api/reports — general moderation report (post | user |
+ *       comment | student_connect_mentor | message | conversation).
  *
  * The reports router lives in this file because reporting is part of the
  * feed's moderation surface; app.ts mounts it separately at /api/reports
@@ -578,7 +579,14 @@ postsRouter.post(
 // ---------------------------------------------------------------------------
 
 const generalReportBodySchema = z.object({
-  target_type: z.enum(['post', 'user', 'comment']),
+  target_type: z.enum([
+    'post',
+    'user',
+    'comment',
+    'student_connect_mentor',
+    'message',
+    'conversation',
+  ]),
   target_id: uuidSchema,
   reason: z.string().trim().min(1).max(1000),
 });
@@ -604,6 +612,59 @@ reportsRouter.post('/', requireAuth, validateBody(generalReportBodySchema), asyn
       if (error) throw error;
       if (!data) {
         res.status(404).json({ error: 'Comment not found' });
+        return;
+      }
+    } else if (body.target_type === 'student_connect_mentor') {
+      // Verified Student Connect (017): the mentor record must exist.
+      // Any verification status can be reported (abuse can happen during
+      // onboarding); the id is an unguessable uuid known only to the
+      // owner/admin/public listing, so existence is not a leak.
+      const { data, error } = await sb
+        .from('student_connect_mentors')
+        .select('id, user_id')
+        .eq('id', body.target_id)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) {
+        res.status(404).json({ error: 'Mentor not found' });
+        return;
+      }
+      if ((data as Row).user_id === req.user!.id) {
+        res.status(400).json({ error: 'You cannot report yourself' });
+        return;
+      }
+    } else if (body.target_type === 'message' || body.target_type === 'conversation') {
+      // Only a participant may report a message/conversation; anyone
+      // else gets the same 404 as a missing id (no existence leak).
+      let conversationId = body.target_id;
+      if (body.target_type === 'message') {
+        const { data, error } = await sb
+          .from('messages')
+          .select('id, conversation_id, sender_id')
+          .eq('id', body.target_id)
+          .maybeSingle();
+        if (error) throw error;
+        if (!data) {
+          res.status(404).json({ error: 'Message not found' });
+          return;
+        }
+        if ((data as Row).sender_id === req.user!.id) {
+          res.status(400).json({ error: 'You cannot report your own message' });
+          return;
+        }
+        conversationId = (data as Row).conversation_id as string;
+      }
+      const { data: participant, error: participantError } = await sb
+        .from('conversation_participants')
+        .select('id')
+        .eq('conversation_id', conversationId)
+        .eq('user_id', req.user!.id)
+        .maybeSingle();
+      if (participantError) throw participantError;
+      if (!participant) {
+        res.status(404).json({
+          error: body.target_type === 'message' ? 'Message not found' : 'Conversation not found',
+        });
         return;
       }
     } else {

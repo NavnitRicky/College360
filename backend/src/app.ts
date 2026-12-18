@@ -42,6 +42,9 @@ import { discoveryAdminRouter } from './routes/discoveryAdmin';
 // Mandatory college approval (016) — owner submissions + ownership claims;
 // the super-admin review queue lives in superAdminRouter (/api/admin).
 import { collegeClaimsRouter, collegeSubmissionsRouter } from './routes/collegeSubmissions';
+// Verified Student Connect (017, Stage A) — mentor verification,
+// college-wise mentor search, free-connect requests, admin pricing.
+import { studentConnectRouter } from './routes/studentConnect';
 
 export function createApp(): Express {
   const env = getEnv();
@@ -122,6 +125,10 @@ export function createApp(): Express {
   // nothing submitted here is public until super-admin approval).
   app.use('/api/college-submissions', collegeSubmissionsRouter);
   app.use('/api/college-claims', collegeClaimsRouter);
+  // Verified Student Connect — public mentor search + auth mentor/
+  // free-request routes + super-admin verification/pricing under
+  // /api/student-connect/admin/*.
+  app.use('/api/student-connect', studentConnectRouter);
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({ error: 'Not found' });

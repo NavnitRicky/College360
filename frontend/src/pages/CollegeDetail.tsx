@@ -31,6 +31,7 @@ import { ErrorState } from '../components/ErrorState'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { Dialog } from '../components/ui/dialog'
 import { CollegeReviews } from '../components/CollegeReviews'
+import { studentConnectApi } from '../lib/apiStudentConnect'
 import { CollegeGallery } from '../components/CollegeGallery'
 import { PlacementChart, overallPlacementRows } from '../components/PlacementChart'
 
@@ -222,6 +223,7 @@ const TABS = [
   { id: 'infrastructure', label: 'Infrastructure' },
   { id: 'faculty', label: 'Faculty' },
   { id: 'reviews', label: 'Reviews' },
+  { id: 'student-connect', label: 'Student Connect' },
   { id: 'location', label: 'Location' },
   { id: 'links', label: 'Links & Documents' },
 ] as const
@@ -482,6 +484,11 @@ export function CollegeDetailPage() {
                 <Scale className="h-4 w-4" aria-hidden />
                 {inCompare ? 'Remove from compare' : 'Add to compare'}
               </Button>
+              <Link to={`/colleges/${encodeURIComponent(slug)}/student-connect`}>
+                <Button variant="secondary" className="w-full">
+                  <Users className="h-4 w-4" aria-hidden /> Talk to a verified student
+                </Button>
+              </Link>
               <Link
                 to={`/claim-college?collegeId=${encodeURIComponent(c.id)}&name=${encodeURIComponent(c.name)}&city=${encodeURIComponent(c.city)}&state=${encodeURIComponent(c.state)}`}
                 className="text-center text-xs font-medium text-cyan-200 underline-offset-2 hover:underline"
@@ -548,6 +555,7 @@ export function CollegeDetailPage() {
               <CollegeReviews slug={slug} />
             </>
           )}
+          {tab === 'student-connect' && <StudentConnectTab c={c} slug={slug} />}
           {tab === 'location' && <LocationTab c={c} />}
           {tab === 'links' && <LinksTab c={c} />}
         </div>
@@ -1803,6 +1811,74 @@ function LinksTab({ c }: { c: CollegeProfile }) {
           <p className="mt-2 text-sm text-muted">No contact details listed for this college yet.</p>
         )}
       </section>
+    </div>
+  )
+}
+
+
+/**
+ * Student Connect tab: real summary from /api/student-connect (mentor
+ * count, free/premium availability, SLA) with a link to the full college
+ * Student Connect page. Honest states when nothing is configured yet.
+ */
+function StudentConnectTab({ c, slug }: { c: CollegeProfile; slug: string }) {
+  const summary = useQuery({
+    queryKey: ['sc-college-summary', c.id],
+    queryFn: () => studentConnectApi.collegeSummary(c.id),
+  })
+  const href = `/colleges/${encodeURIComponent(slug)}/student-connect`
+  return (
+    <div>
+      <SectionHeading
+        title={`Talk to a verified student of ${c.name}`}
+        subtitle="Current students whose college ID admin has verified — ask about admissions, branches, placements, hostels and campus life."
+      />
+      {summary.isPending ? (
+        <LoadingSkeleton lines={3} />
+      ) : summary.isError ? (
+        <ErrorState
+          error={summary.error}
+          onRetry={() => summary.refetch()}
+          title="Could not load Student Connect for this college"
+        />
+      ) : (
+        <div className="grid gap-5 md:grid-cols-2">
+          <div className="card p-5">
+            <h3 className="section-title">Free connect</h3>
+            <p className="mt-2 text-sm leading-relaxed text-slate-700">
+              {summary.data.free_connect_enabled
+                ? 'Message a verified student for free. There is no guaranteed response — mentors reply when they can.'
+                : 'Free connect is currently switched off by admin.'}
+            </p>
+            <p className="mt-2 text-sm text-slate-700">
+              {summary.data.mentor_count > 0
+                ? `${summary.data.mentor_count} verified student${summary.data.mentor_count === 1 ? '' : 's'} listed for this college.`
+                : 'No verified students are listed for this college yet.'}
+            </p>
+          </div>
+          <div className="card border-royal/40 p-5">
+            <h3 className="section-title">Premium consultation</h3>
+            <p className="mt-2 text-sm leading-relaxed text-slate-700">
+              {summary.data.premium_booking_available
+                ? `Book a specific verified student. The mentor must start within ${summary.data.sla_hours} hour${summary.data.sla_hours === 1 ? '' : 's'} of confirmed payment — the exact deadline and price are shown before you pay.`
+                : summary.data.premium_enabled
+                  ? 'Premium booking is not available yet — admin has not configured pricing for this college.'
+                  : 'Premium consultations are currently switched off by admin.'}
+            </p>
+          </div>
+        </div>
+      )}
+      <div className="mt-5 flex flex-wrap gap-2">
+        <Link to={href} className="btn-primary">
+          <Users className="h-4 w-4" aria-hidden /> Open Student Connect
+        </Link>
+        <Link
+          to={`/student-connect/apply?collegeId=${encodeURIComponent(c.id)}&name=${encodeURIComponent(c.name)}&slug=${encodeURIComponent(c.slug)}&city=${encodeURIComponent(c.city ?? '')}&state=${encodeURIComponent(c.state ?? '')}`}
+          className="btn-secondary"
+        >
+          I study here — become a mentor
+        </Link>
+      </div>
     </div>
   )
 }

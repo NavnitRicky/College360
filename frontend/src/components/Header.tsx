@@ -21,6 +21,7 @@ const MORE_LINKS = [
   { to: '/network', label: 'Network' },
   { to: '/community', label: 'Community' },
   { to: '/mentors', label: 'Mentors' },
+  { to: '/student-connect', label: 'Student Connect' },
   { to: '/admissions', label: 'Admissions' },
   { to: '/events', label: 'Events' },
   { to: '/submit-college', label: 'Submit your college' },

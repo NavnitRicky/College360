@@ -45,6 +45,33 @@ const UNIQUE_KEYS: Record<string, Array<(row: Row) => string | null>> = {
   student_follows: [(r) => `follow:${String(r.follower_id)}|${String(r.following_id)}`],
   event_registrations: [(r) => `er:${String(r.event_id)}|${String(r.user_id)}`],
   student_verifications: [(r) => (r.status === 'pending' ? `pending:${String(r.user_id)}` : null)],
+  // Verified Student Connect (017): one mentor per user, unique weekly
+  // slots, singleton settings, one pricing row per combo, one open
+  // free-connect request per requester per college.
+  student_connect_mentors: [(r) => `sc-mentor:${String(r.user_id)}`],
+  student_connect_availability: [
+    (r) => `sc-slot:${String(r.mentor_id)}|${String(r.day_of_week)}|${String(r.start_time)}`,
+  ],
+  student_connect_settings: [(r) => `sc-settings:${String(r.id)}`],
+  student_connect_pricing: [
+    (r) =>
+      `sc-pricing:${String(r.college_id ?? '')}|${String(r.category ?? '')}|${String(r.duration_model)}`,
+  ],
+  student_connect_requests: [
+    (r) => (r.status === 'pending' ? `sc-open:${String(r.requester_id)}|${String(r.college_id)}` : null),
+  ],
+  // Verified Student Connect premium (018): unique booking code,
+  // per-user idempotency key, one earning + one review per consultation.
+  student_connect_consultations: [
+    (r) => `sc-booking:${String(r.booking_code)}`,
+    (r) => (r.idempotency_key ? `sc-idem:${String(r.user_id)}|${String(r.idempotency_key)}` : null),
+  ],
+  student_connect_earnings: [(r) => `sc-earning:${String(r.consultation_id)}`],
+  student_connect_reviews: [(r) => `sc-review:${String(r.consultation_id)}`],
+  payments: [
+    (r) => (r.razorpay_order_id ? `pay-order:${String(r.razorpay_order_id)}` : null),
+    (r) => (r.razorpay_payment_id ? `pay-id:${String(r.razorpay_payment_id)}` : null),
+  ],
 };
 
 function ilikeMatch(value: unknown, pattern: string): boolean {
