@@ -1,9 +1,8 @@
-/** Bootstrap: create the app and listen. All wiring lives in app.ts. */
-import { createApp } from './app';
+/** Bootstrap: start the Express app for local and traditional server hosting. */
+import app from './app';
 import { getEnv, isSupabaseConfigured } from './config/env';
 
 const env = getEnv();
-const app = createApp();
 
 app.listen(env.port, () => {
   // eslint-disable-next-line no-console

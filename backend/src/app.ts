@@ -146,3 +146,10 @@ export function createApp(): Express {
 
   return app;
 }
+
+// Vercel Express entry point: the platform expects a default export that is
+// the Express application (function/server). createApp() stays available for
+// tests and local bootstrapping.
+const app = createApp();
+
+export default app;
