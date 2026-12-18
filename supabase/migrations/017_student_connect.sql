@@ -195,7 +195,7 @@ CREATE TABLE IF NOT EXISTS public.student_connect_settings (
   -- Default prices in integer paise. NULL = not configured.
   per_minute_price_paise        int CHECK (per_minute_price_paise IS NULL OR per_minute_price_paise >= 0),
   thirty_min_price_paise        int CHECK (thirty_min_price_paise IS NULL OR thirty_min_price_paise >= 0),
-  hourly_price_paise            int CHECK (hourly_price_paise IS NULL OR hourly_price_price_paise >= 0),
+  hourly_price_paise            int CHECK (hourly_price_paise IS NULL OR hourly_price_paise >= 0),
   reminder_minutes_before_deadline int NOT NULL DEFAULT 60
     CHECK (reminder_minutes_before_deadline >= 0),
   created_at                    timestamptz NOT NULL DEFAULT now(),
