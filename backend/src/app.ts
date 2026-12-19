@@ -50,6 +50,12 @@ export function createApp(): Express {
   const env = getEnv();
   const app = express();
 
+  // Render and Vercel each sit one proxy in front of the app. Without this,
+  // req.ip is the proxy's address for every visitor, so the per-IP rate
+  // limiters below (and the AI/payment limiters) become one shared bucket
+  // for the whole site: 100 API calls from anyone blocks everyone.
+  app.set('trust proxy', 1);
+
   app.use(helmet());
   app.use(
     cors({
@@ -64,12 +70,15 @@ export function createApp(): Express {
   // larger than ordinary payloads; everything else stays small in practice.
   app.use(express.json({ limit: '2mb' }));
 
-  // 100 requests / 15 min per IP on all API routes.
+  // 100 requests / 15 min per IP on all API routes. Health checks are
+  // exempt so platform/monitoring probes never consume a visitor's budget
+  // or report the service down while it is up.
   app.use(
     '/api/',
     rateLimit({
       windowMs: 15 * 60 * 1000,
       limit: 100,
+      skip: (req: Request) => req.path === '/health',
       standardHeaders: 'draft-7',
       legacyHeaders: false,
       handler: (_req: Request, res: Response) => {
