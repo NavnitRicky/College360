@@ -12,6 +12,33 @@ import { getSupabase } from './supabase';
 export interface AuthedUser {
   id: string;
   email?: string;
+  /**
+   * Supabase Authenticator Assurance Level from the verified JWT
+   * ('aal1' = password only, 'aal2' = MFA verified this session).
+   * Undefined when the token carries no readable aal claim.
+   */
+  aal?: string;
+}
+
+/**
+ * Read the `aal` claim from a JWT payload segment. This is ONLY called
+ * after `sb.auth.getUser(token)` has verified the token server-side, so
+ * the claims are the verified token's own — decoding here is not
+ * trusting an unverified client claim, it is reading a field getUser
+ * does not surface. Identity (id/email) still comes from getUser.
+ * Non-JWT tokens (e.g. test fakes) yield undefined.
+ */
+function aalFromVerifiedToken(token: string): string | undefined {
+  const parts = token.split('.');
+  if (parts.length !== 3) return undefined;
+  try {
+    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as {
+      aal?: unknown;
+    };
+    return typeof payload.aal === 'string' && payload.aal ? payload.aal : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export interface AuthedRequest extends Request {
@@ -35,7 +62,7 @@ export async function requireAuth(req: AuthedRequest, res: Response, next: NextF
     res.status(401).json({ error: 'Invalid or expired token' });
     return;
   }
-  req.user = { id: data.user.id, email: data.user.email ?? undefined };
+  req.user = { id: data.user.id, email: data.user.email ?? undefined, aal: aalFromVerifiedToken(token) };
   next();
 }
 
@@ -59,7 +86,7 @@ export async function optionalAuth(req: AuthedRequest, _res: Response, next: Nex
   }
   const { data, error } = await sb.auth.getUser(token);
   if (!error && data.user) {
-    req.user = { id: data.user.id, email: data.user.email ?? undefined };
+    req.user = { id: data.user.id, email: data.user.email ?? undefined, aal: aalFromVerifiedToken(token) };
   }
   next();
 }

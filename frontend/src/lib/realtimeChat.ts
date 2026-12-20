@@ -66,7 +66,13 @@ export function mergeMessage(list: Message[], incoming: Message): Message[] {
   const existing = list.findIndex((m) => m.id === incoming.id)
   if (existing >= 0) {
     const next = [...list]
-    next[existing] = { ...next[existing], ...incoming }
+    // Realtime payloads carry media_path but no signed media_url —
+    // never let them wipe a media_url we already fetched.
+    next[existing] = {
+      ...next[existing],
+      ...incoming,
+      media_url: incoming.media_url ?? next[existing].media_url ?? null,
+    }
     return next
   }
   const next = [...list, incoming]
@@ -77,5 +83,9 @@ export function mergeMessage(list: Message[], incoming: Message): Message[] {
 /** Apply a status UPDATE (delivered_at / read_at) to a message list. */
 export function applyMessageUpdate(list: Message[], updated: Message): Message[] {
   if (!list.some((m) => m.id === updated.id)) return list
-  return list.map((m) => (m.id === updated.id ? { ...m, ...updated } : m))
+  return list.map((m) =>
+    m.id === updated.id
+      ? { ...m, ...updated, media_url: updated.media_url ?? m.media_url ?? null }
+      : m,
+  )
 }

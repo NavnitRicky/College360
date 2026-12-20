@@ -933,7 +933,7 @@ studentConnectRouter.post(
           type: 'student_connect',
           title: 'New free connect request',
           body: body.message.length > 200 ? `${body.message.slice(0, 200)}…` : body.message,
-          link: '/student-connect/inbox',
+          link: `/student-connect/inbox?request=${String(request.id)}`,
           metadata: { request_id: request.id, college_id: body.college_id },
         });
       } else {
@@ -953,7 +953,7 @@ studentConnectRouter.post(
             type: 'student_connect',
             title: 'New free connect request for your college',
             body: body.message.length > 200 ? `${body.message.slice(0, 200)}…` : body.message,
-            link: '/student-connect/inbox',
+            link: `/student-connect/inbox?request=${String(request.id)}`,
             metadata: { request_id: request.id, college_id: body.college_id },
           });
         }

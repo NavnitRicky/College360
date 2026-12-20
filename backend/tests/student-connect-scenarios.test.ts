@@ -274,7 +274,7 @@ test('S2: open request claimed by one mentor only; notified; two-way messaging +
       (n) => (n.metadata as Record<string, unknown>)?.request_id === requestId,
     );
     assert.equal(notes.length, 1, 'each eligible mentor notified once');
-    assert.equal(notes[0].link, '/student-connect/inbox');
+    assert.equal(notes[0].link, `/student-connect/inbox?request=${requestId}`);
   }
 
   const accepted = await call(baseUrl, sc(`/free-requests/${requestId}/accept`), reqJson('POST', {}, MENTOR1));

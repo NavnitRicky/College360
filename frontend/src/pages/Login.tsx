@@ -11,6 +11,7 @@ export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const from = (location.state as { from?: string } | null)?.from ?? '/dashboard'
+  const notice = (location.state as { notice?: string } | null)?.notice ?? null
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -57,6 +58,12 @@ export function LoginPage() {
     <div className="container-x flex max-w-md flex-col py-8 sm:py-12">
       <h1 className="text-2xl font-bold tracking-tight text-slate-900">Log in</h1>
       <p className="mt-2 text-slate-600">Welcome back to College360.</p>
+
+      {notice && (
+        <div className="mt-6 break-words rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900" role="status">
+          {notice}
+        </div>
+      )}
 
       {!configured && (
         <div className="mt-6 break-words rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">

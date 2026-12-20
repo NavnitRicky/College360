@@ -3,7 +3,7 @@
 // (start/complete), free-connect inbox, earnings, payouts, reviews and
 // availability. Notification deep links (/student-connect/inbox,
 // /mentor/consultations, /mentor/earnings, /mentor/payouts) land here too.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -29,6 +29,9 @@ import {
   type ScMentorFull,
 } from '../lib/apiStudentConnect'
 import { useAuth } from '../context/AuthContext'
+import { supabase } from '../lib/supabase'
+import { setRealtimeAuth } from '../lib/realtimeChat'
+import { ProfileAvatar } from '../components/ProfileAvatar'
 import { ActionDialog } from '../components/ApprovalWidgets'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
@@ -57,7 +60,9 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: 'availability', label: 'Availability & profile' },
 ]
 
-function initialSection(pathname: string, param: string | null): Section {
+function initialSection(pathname: string, param: string | null, requestId?: string | null): Section {
+  // Notification deep link /student-connect/inbox?request=<id>.
+  if (requestId) return 'inbox'
   if (param && SECTIONS.some((s) => s.id === param)) return param as Section
   if (pathname.endsWith('/inbox')) return 'inbox'
   if (pathname.endsWith('/earnings') || pathname.endsWith('/payouts')) return 'earnings'
@@ -69,8 +74,9 @@ export function StudentConnectMentorPage() {
   const { user, getToken } = useAuth()
   const location = useLocation()
   const [params, setParams] = useSearchParams()
+  const highlightRequestId = params.get('request')
   const [section, setSectionState] = useState<Section>(() =>
-    initialSection(location.pathname, params.get('section')),
+    initialSection(location.pathname, params.get('section'), highlightRequestId),
   )
   const [notice, setNotice] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -151,6 +157,55 @@ export function StudentConnectMentorPage() {
     queryFn: async () => studentConnectApi.mentorReviews(await tokenOrThrow()),
     enabled: isMentor && section === 'reviews',
   })
+
+  // Real-time inbox: a new notification for me (e.g. a free-connect
+  // request) refreshes the inbox + dashboard counts instantly, with no
+  // manual refresh. RLS scopes the stream to my own rows; the Header's
+  // global subscription is a separate channel and only updates the bell.
+  useEffect(() => {
+    if (!supabase || !user) return
+    const sb = supabase
+    let cancelled = false
+    const channel = sb.channel(`mentor-inbox:${user.id}`).on(
+      'postgres_changes',
+      {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'notifications',
+        filter: `user_id=eq.${user.id}`,
+      },
+      () => {
+        void queryClient.invalidateQueries({ queryKey: ['sc-free-inbox'] })
+        void queryClient.invalidateQueries({ queryKey: ['sc-mentor-dashboard'] })
+      },
+    )
+    void (async () => {
+      const authed = await setRealtimeAuth()
+      if (!cancelled && authed) channel.subscribe()
+    })()
+    return () => {
+      cancelled = true
+      void sb.removeChannel(channel)
+    }
+  }, [user, queryClient])
+
+  // Notification deep link (?request=<id>): land on the inbox even if
+  // this page was already open on another section, then scroll the
+  // highlighted card into view once it has loaded (once per request).
+  useEffect(() => {
+    if (highlightRequestId) setSectionState('inbox')
+  }, [highlightRequestId])
+  const scrolledToRequestRef = useRef<string | null>(null)
+  const inboxRows = inbox.data?.data
+  useEffect(() => {
+    if (!highlightRequestId || section !== 'inbox' || !inboxRows) return
+    if (scrolledToRequestRef.current === highlightRequestId) return
+    const el = document.getElementById(`free-request-${highlightRequestId}`)
+    if (el) {
+      scrolledToRequestRef.current = highlightRequestId
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }, [highlightRequestId, section, inboxRows])
 
   // --- Actions ---
   const [meetingAction, setMeetingAction] = useState<{ kind: 'accept' | 'start'; consultation: Consultation } | null>(null)
@@ -445,56 +500,101 @@ export function StudentConnectMentorPage() {
           ) : inbox.data.data.length === 0 ? (
             <EmptyState
               title="No free-connect requests waiting"
-              description="Requests sent to you, and open requests for your college, will appear here oldest first."
+              description={
+                highlightRequestId
+                  ? 'That request is no longer waiting — it may already have been accepted, declined or withdrawn. New requests sent to you, and open requests for your college, will appear here oldest first.'
+                  : 'Requests sent to you, and open requests for your college, will appear here oldest first.'
+              }
               icon={<MessageSquare className="h-6 w-6" aria-hidden />}
             />
           ) : (
-            <ul className="space-y-4">
-              {inbox.data.data.map((r) => (
-                <li key={r.id} className="card p-4 sm:p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <h3 className="break-words text-base font-semibold text-slate-900">
-                        {r.requester?.full_name ?? 'Student'}
-                        {r.mentor_id ? (
-                          <Badge tone="blue" className="ml-2">Sent to you</Badge>
-                        ) : (
-                          <Badge tone="outline" className="ml-2">Open to your college</Badge>
+            <>
+              {highlightRequestId &&
+                !inbox.data.data.some((r) => r.id === highlightRequestId) && (
+                  <p
+                    className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+                    role="status"
+                  >
+                    That request is no longer waiting in your inbox — it may already have been
+                    accepted, declined or withdrawn. Your current waiting requests are below.
+                  </p>
+                )}
+              <ul className="space-y-4">
+                {inbox.data.data.map((r) => {
+                  const highlighted = r.id === highlightRequestId
+                  return (
+                    <li
+                      key={r.id}
+                      id={`free-request-${r.id}`}
+                      className={`card scroll-mt-24 p-4 sm:p-5 ${
+                        highlighted ? 'bg-blue-50/60 ring-2 ring-royal' : ''
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <ProfileAvatar profile={r.requester} size="md" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <h3 className="min-w-0 break-words text-base font-semibold text-slate-900">
+                              {r.requester?.full_name ?? 'Student'}
+                              {highlighted && (
+                                <Badge tone="amber" className="ml-2">New request</Badge>
+                              )}
+                              {r.mentor_id ? (
+                                <Badge tone="blue" className="ml-2">Sent to you</Badge>
+                              ) : (
+                                <Badge tone="outline" className="ml-2">Open to your college</Badge>
+                              )}
+                              {r.status !== 'pending' && (
+                                <Badge tone="outline" className="ml-2">{r.status}</Badge>
+                              )}
+                            </h3>
+                            <span className="shrink-0 text-xs text-muted">{formatDateTime(r.created_at)}</span>
+                          </div>
+                          <p className="mt-0.5 text-sm text-slate-600">
+                            {[r.requester?.course, r.requester?.branch].filter(Boolean).join(' · ') || 'Course not listed'}
+                            {r.requester?.academic_year ? ` · Year ${r.requester.academic_year}` : ''}
+                            {r.requester?.college_name ? ` · ${r.requester.college_name}` : ''}
+                            {r.college_name && r.college_name !== r.requester?.college_name
+                              ? ` · ${r.college_name}`
+                              : ''}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700">{r.message}</p>
+                      <div className="mt-4 flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
+                        {r.status === 'pending' && (
+                          <Button size="sm" disabled={freeMutation.isPending} onClick={() => freeMutation.mutate({ id: r.id, action: 'accept' })}>
+                            {freeMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+                            Accept &amp; open chat
+                          </Button>
                         )}
-                      </h3>
-                      <p className="mt-0.5 text-sm text-slate-600">
-                        {[r.requester?.course, r.requester?.branch].filter(Boolean).join(' · ') || 'Course not listed'}
-                        {r.requester?.academic_year ? ` · Year ${r.requester.academic_year}` : ''}
-                        {r.college_name ? ` · ${r.college_name}` : ''}
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-xs text-muted">{formatDateTime(r.created_at)}</span>
-                  </div>
-                  <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700">{r.message}</p>
-                  <div className="mt-4 flex flex-wrap gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
-                    <Button size="sm" disabled={freeMutation.isPending} onClick={() => freeMutation.mutate({ id: r.id, action: 'accept' })}>
-                      {freeMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-                      Accept &amp; open chat
-                    </Button>
-                    {r.mentor_id ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="text-danger hover:bg-red-50"
-                        disabled={freeMutation.isPending}
-                        onClick={() => freeMutation.mutate({ id: r.id, action: 'decline' })}
-                      >
-                        Decline
-                      </Button>
-                    ) : (
-                      <p className="self-center text-xs text-muted">
-                        Open requests cannot be declined — they stay available to other mentors of your college.
-                      </p>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
+                        {r.conversation_id && (
+                          <Link to={`/messages/${r.conversation_id}`} className="btn-secondary">
+                            <MessageSquare className="h-4 w-4" aria-hidden /> Open chat
+                          </Link>
+                        )}
+                        {r.status === 'pending' &&
+                          (r.mentor_id ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="text-danger hover:bg-red-50"
+                              disabled={freeMutation.isPending}
+                              onClick={() => freeMutation.mutate({ id: r.id, action: 'decline' })}
+                            >
+                              Decline
+                            </Button>
+                          ) : (
+                            <p className="self-center text-xs text-muted">
+                              Open requests cannot be declined — they stay available to other mentors of your college.
+                            </p>
+                          ))}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </>
           )
         )}
 

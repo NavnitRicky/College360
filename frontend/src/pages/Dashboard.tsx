@@ -798,7 +798,12 @@ export function DashboardPage() {
                               {profileDisplayName(conv.other_participant)}
                             </span>
                             <span className="block truncate text-sm text-slate-600">
-                              {conv.last_message?.body ?? 'No messages yet'}
+                              {conv.last_message?.body ??
+                                (conv.last_message?.media_type === 'image'
+                                  ? 'Photo'
+                                  : conv.last_message?.media_type === 'video'
+                                    ? 'Video'
+                                    : 'No messages yet')}
                             </span>
                           </span>
                           {conv.unread_count > 0 && (

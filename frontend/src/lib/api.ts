@@ -16,6 +16,7 @@ import type {
   Course,
   Exam,
   Message,
+  MessageMediaType,
   MyProfile,
   Paginated,
   ProfileUpdateInput,
@@ -118,6 +119,25 @@ function toQuery(params: Record<string, string | number | boolean | undefined>):
   }
   const s = qs.toString()
   return s ? `?${s}` : ''
+}
+
+/** Media descriptor sent with POST /conversations/:id/messages. */
+export interface MessageMediaInput {
+  storage_path: string
+  media_type: MessageMediaType
+  mime_type: string
+  size_bytes: number
+  duration_seconds?: number | null
+}
+
+/** Signed-upload grant from POST /conversations/:id/media/upload-url. */
+export interface MediaUploadGrant {
+  storage_path: string
+  upload_url: string
+  token?: string
+  bucket?: string
+  media_type: MessageMediaType
+  max_bytes?: number
 }
 
 export const api = {
@@ -287,12 +307,53 @@ export const api = {
       { headers: authHeaders(token) },
     ),
 
-  sendMessage: (token: string, conversationId: string, body: string) =>
+  /**
+   * Send a text message, a media message, or media with a caption.
+   * Back-compat: existing callers pass (token, id, bodyString).
+   * Media must already be uploaded via requestMediaUpload + PUT to the
+   * signed upload_url; only its storage_path is sent here.
+   */
+  sendMessage: (
+    token: string,
+    conversationId: string,
+    body?: string | null,
+    media?: MessageMediaInput | null,
+  ) =>
     request<Message>(`/api/conversations/${encodeURIComponent(conversationId)}/messages`, {
       method: 'POST',
       headers: authHeaders(token),
-      body: JSON.stringify({ body }),
+      body: JSON.stringify({
+        ...(body?.trim() ? { body } : {}),
+        ...(media ? { media } : {}),
+      }),
     }),
+
+  /** Ask the backend for a signed upload URL for one chat photo/video. */
+  requestMediaUpload: (
+    token: string,
+    conversationId: string,
+    input: {
+      file_name: string
+      content_type: string
+      file_size: number
+      duration_seconds?: number | null
+    },
+  ) =>
+    request<MediaUploadGrant>(
+      `/api/conversations/${encodeURIComponent(conversationId)}/media/upload-url`,
+      {
+        method: 'POST',
+        headers: authHeaders(token),
+        body: JSON.stringify(input),
+      },
+    ),
+
+  /** Fresh signed URL for one media message (Realtime rows lack one). */
+  getMediaUrl: (token: string, conversationId: string, messageId: string) =>
+    request<{ media_url: string }>(
+      `/api/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/media-url`,
+      { headers: authHeaders(token) },
+    ),
 
   // Community feed (public read; token optional — liked/bookmarked flags
   // only appear when logged in). See backend/src/routes/posts.ts.

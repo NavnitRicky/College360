@@ -96,7 +96,7 @@ async function assertCollegeAccess(
     res.status(400).json({ error: 'Invalid college id' });
     return false;
   }
-  if (isSuper(req)) return true;
+  if (isSuper(req) && (process.env.SUPER_ADMIN_REQUIRE_MFA !== 'true' || req.user?.aal === 'aal2')) return true;
   const mine = await administeredCollegeIds(sb, req.user!.id);
   if (!mine.includes(collegeId)) {
     res.status(403).json({ error: 'College admin access required for this college' });
@@ -106,9 +106,20 @@ async function assertCollegeAccess(
 }
 
 function requireSuper(req: AuthedRequest, res: Response): boolean {
-  if (isSuper(req)) return true;
-  res.status(403).json({ error: 'Super admin access required' });
-  return false;
+  if (!isSuper(req)) {
+    res.status(403).json({ error: 'Super admin access required' });
+    return false;
+  }
+  // Same optional MFA gate as requireSuperAdmin (021): when enabled, a
+  // super admin session must be MFA-verified (aal2) on these routes too.
+  if (process.env.SUPER_ADMIN_REQUIRE_MFA === 'true' && req.user?.aal !== 'aal2') {
+    res.status(403).json({
+      error: 'Multi-factor authentication required for super admin access',
+      code: 'mfa_required',
+    });
+    return false;
+  }
+  return true;
 }
 
 /** Best-effort audit row; a failed audit write never fails the action. */

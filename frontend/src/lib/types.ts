@@ -415,11 +415,33 @@ export interface PendingConnections {
 
 export type ConnectionsResponse = PendingConnections | { data: Connection[] }
 
+export type MessageMediaType = 'image' | 'video'
+
+/**
+ * A participant's role inside one conversation, derived by the backend
+ * from the actual Student Connect request/consultation (never from the
+ * profile member_type, which defaults to 'current_student'). Null for
+ * direct chats with no mentor/aspiring-student relationship.
+ */
+export type ConversationRole = 'mentor' | 'aspiring_student' | null
+
 export interface Message {
   id: string
   conversation_id: string
   sender_id: string
-  body: string
+  /** Caption/text; null for a media-only message. */
+  body: string | null
+  media_type?: MessageMediaType | null
+  media_path?: string | null
+  media_mime?: string | null
+  media_size_bytes?: number | null
+  media_duration_seconds?: number | null
+  /**
+   * Short-lived signed URL (1h) enriched by the backend on GET.
+   * Absent on Realtime INSERT/UPDATE payloads (only media_path is in
+   * the row) — fetch it via GET .../messages/:id/media-url then.
+   */
+  media_url?: string | null
   /** Set when the receiver's client received the message (020). */
   delivered_at?: string | null
   read_at?: string | null
@@ -434,6 +456,10 @@ export interface Conversation {
   kind?: string
   participant_ids: string[]
   other_participant: PublicProfile | null
+  /** Role of the other participant in THIS conversation (see above). */
+  other_role?: ConversationRole
+  /** Role of the caller in THIS conversation. */
+  my_role?: ConversationRole
   last_message: Message | null
   unread_count: number
 }

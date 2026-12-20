@@ -6,7 +6,13 @@
  *
  *   requireSuperAdmin — the caller is a super admin when their email
  *     (lowercased / trimmed) appears in the SUPER_ADMIN_EMAILS env var
- *     (comma-separated list). No database lookup, no role table.
+ *     (comma-separated list). No database lookup, no role table. When
+ *     SUPER_ADMIN_REQUIRE_MFA === 'true', the session must additionally
+ *     be MFA-verified (JWT aal === 'aal2', populated by requireAuth from
+ *     the verified token); otherwise 403 with code 'mfa_required' so the
+ *     client can prompt for the authenticator step-up. Off by default so
+ *     enabling MFA in Supabase and flipping this env can be sequenced
+ *     without locking the admin out mid-setup.
  *   requireCollegeAdmin(getCollegeId) — the caller has a row in
  *     college_admins for the college the request targets. The college
  *     id is extracted from the request (params or body) by the caller
@@ -42,6 +48,13 @@ export function requireSuperAdmin(req: AuthedRequest, res: Response, next: NextF
   }
   if (!isSuperAdminEmail(req.user.email)) {
     res.status(403).json({ error: 'Super admin access required' });
+    return;
+  }
+  if (process.env.SUPER_ADMIN_REQUIRE_MFA === 'true' && req.user.aal !== 'aal2') {
+    res.status(403).json({
+      error: 'Multi-factor authentication required for super admin access',
+      code: 'mfa_required',
+    });
     return;
   }
   next();

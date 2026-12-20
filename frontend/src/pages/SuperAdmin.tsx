@@ -4,8 +4,13 @@
 // Refunds, Audit log. Deep-linkable via ?tab=review / ?tab=claims. All data comes from the real admin
 // API; a caller who is not a super admin sees an honest
 // "not authorised" state instead of any dashboard content.
-import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+// Session hardening (see docs/admin-security.md): this page signs the
+// user out after 30 minutes of inactivity, and surfaces a clear state
+// when the server demands an MFA-verified session (403 mfa_required).
+// Both are UX/hygiene only — authorisation is enforced server-side on
+// every admin API call.
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -61,6 +66,27 @@ const TABS: Array<{ id: Tab; label: string; icon: typeof LayoutDashboard }> = [
   { id: 'student-connect', label: 'Student Connect Management', icon: Users },
   { id: 'audit', label: 'Audit log', icon: ScrollText },
 ]
+
+/** Idle sign-out window for the super admin page only. */
+const ADMIN_IDLE_TIMEOUT_MS = 30 * 60 * 1000
+/** sessionStorage flag set when the idle timeout signs the user out. */
+const ADMIN_IDLE_SIGNOUT_FLAG = 'college360:admin-idle-signout'
+
+/**
+ * True when the server refused admin access because the session is not
+ * MFA-verified (backend: SUPER_ADMIN_REQUIRE_MFA=true requires a JWT
+ * with aal=aal2, otherwise 403 with code `mfa_required`).
+ * The API client (lib/api.ts, lib/apiAdmin.ts) only exposes the error
+ * message and status on ApiClientError — the response body's `code`
+ * field is discarded — so match on the message text, and also honour a
+ * `code` property if the client ever starts exposing one.
+ */
+function isMfaRequiredError(err: unknown): boolean {
+  if (!(err instanceof ApiClientError) || err.status !== 403) return false
+  const code = (err as { code?: unknown }).code
+  if (code === 'mfa_required') return true
+  return /mfa_required|\bmfa\b|multi[- ]factor|two[- ]factor|authenticator|aal2/i.test(err.message)
+}
 
 function tone(status: string): 'green' | 'amber' | 'red' | 'blue' | 'default' {
   if (['approved', 'accepted', 'officially_verified', 'paid', 'processed'].includes(status)) return 'green'
@@ -126,7 +152,8 @@ const refundReviewSchema = z.object({
 type RefundReviewValues = z.infer<typeof refundReviewSchema>
 
 export function SuperAdminPage() {
-  const { user, getToken } = useAuth()
+  const { user, getToken, signOut } = useAuth()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const initialTab = searchParams.get('tab')
@@ -138,6 +165,97 @@ export function SuperAdminPage() {
     setSearchParams(next === 'overview' ? {} : { tab: next }, { replace: true })
   }
   const [msg, setMsg] = useState<string | null>(null)
+  const [signingOut, setSigningOut] = useState(false)
+
+  // Latest callbacks for the idle timer, so the effect below only
+  // re-runs when the signed-in user changes — a background Supabase
+  // token refresh must not reset the inactivity clock.
+  const signOutRef = useRef(signOut)
+  signOutRef.current = signOut
+  const navigateRef = useRef(navigate)
+  navigateRef.current = navigate
+  const queryClientRef = useRef(queryClient)
+  queryClientRef.current = queryClient
+
+  // Admin idle timeout: 30 minutes without mouse/keyboard/touch/scroll
+  // activity on this page signs the user out and returns to /login.
+  // Scoped to this page and a signed-in user only; normal users and
+  // pages are unaffected. This is session hygiene — the server still
+  // authorises every admin API call independently.
+  const userId = user?.id
+  useEffect(() => {
+    if (!userId) return
+    let lastActivity = Date.now()
+    let lastRecorded = 0
+    let timer: number | undefined
+    let signingOutIdle = false
+
+    const check = () => {
+      const idleFor = Date.now() - lastActivity
+      if (idleFor < ADMIN_IDLE_TIMEOUT_MS) {
+        // Activity was recorded after this timer was scheduled (the
+        // activity handler is throttled) — wait out the remainder
+        // instead of signing out early.
+        timer = window.setTimeout(check, ADMIN_IDLE_TIMEOUT_MS - idleFor)
+        return
+      }
+      if (signingOutIdle) return
+      signingOutIdle = true
+      try {
+        sessionStorage.setItem(ADMIN_IDLE_SIGNOUT_FLAG, new Date().toISOString())
+      } catch {
+        // sessionStorage may be unavailable (private mode) — the
+        // sign-out below must still happen.
+      }
+      void (async () => {
+        try {
+          await signOutRef.current()
+        } catch {
+          // Even if sign-out fails, leave the admin page and drop any
+          // cached admin data.
+        } finally {
+          queryClientRef.current.clear()
+          navigateRef.current('/login', {
+            replace: true,
+            state: {
+              from: '/admin',
+              notice:
+                'You were signed out after 30 minutes of inactivity on the super admin page. Please log in again.',
+            },
+          })
+        }
+      })()
+    }
+
+    const onActivity = () => {
+      const now = Date.now()
+      if (now - lastRecorded < 1000) return
+      lastRecorded = now
+      lastActivity = now
+    }
+
+    // capture:true so scrolling nested panels/tables also counts.
+    const events = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'] as const
+    const options: AddEventListenerOptions = { passive: true, capture: true }
+    for (const event of events) window.addEventListener(event, onActivity, options)
+    timer = window.setTimeout(check, ADMIN_IDLE_TIMEOUT_MS)
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer)
+      for (const event of events) window.removeEventListener(event, onActivity, options)
+    }
+  }, [userId])
+
+  const signOutToLogin = async () => {
+    setSigningOut(true)
+    try {
+      await signOut()
+    } catch {
+      // Still leave the admin page and clear cached admin data below.
+    } finally {
+      queryClient.clear()
+      navigate('/login', { replace: true, state: { from: '/admin' } })
+    }
+  }
 
   // Users filters
   const [userSearch, setUserSearch] = useState('')
@@ -382,6 +500,25 @@ export function SuperAdminPage() {
 
   if (overview.isError) {
     const err = overview.error
+    if (isMfaRequiredError(err)) {
+      return (
+        <div className="container-x py-8">
+          <EmptyState
+            title="MFA verification required"
+            description="The server requires an MFA-verified session for super admin access, and this session was not verified with an authenticator, so admin access was refused. Sign out, then log in again and complete the authenticator (MFA) step. If you have not enrolled an authenticator for this account yet, enrol TOTP in Supabase Auth first, or ask whoever manages the backend settings (SUPER_ADMIN_EMAILS / SUPER_ADMIN_REQUIRE_MFA) for help. Do not switch MFA off just to get in."
+            icon={<KeyRound className="h-6 w-6" aria-hidden />}
+            action={
+              <>
+                <Button onClick={() => void signOutToLogin()} disabled={signingOut}>
+                  {signingOut ? 'Signing out…' : 'Sign out and log in again'}
+                </Button>
+                <Link to="/dashboard"><Button variant="outline">Back to dashboard</Button></Link>
+              </>
+            }
+          />
+        </div>
+      )
+    }
     if (err instanceof ApiClientError && err.status === 403) {
       return (
         <div className="container-x py-8">
@@ -411,6 +548,10 @@ export function SuperAdminPage() {
           <p className="mt-1 text-slate-600">
             College approval review queue, ownership claims, moderation, verifications, payments
             and audit log. No college is public until it is Approved in the review queue.
+          </p>
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            For security, you will be signed out after 30 minutes of inactivity.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
