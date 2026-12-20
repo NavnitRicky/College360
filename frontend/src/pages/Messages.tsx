@@ -4,11 +4,28 @@
 // started from a profile or the Connections page — creating one requires
 // an accepted connection, enforced by the backend (403 is surfaced
 // honestly where the conversation is started).
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+//
+// Real-time (migration 020): Supabase Realtime postgres_changes on
+// `messages` (participants-only RLS) appends incoming messages to the
+// open conversation instantly and updates delivered/read ticks on the
+// sender's screen; a private Broadcast channel carries typing
+// indicators. The backend API remains the write path and source of
+// truth — every Realtime merge is de-duplicated by message id, and a
+// reconnect refetches to fill any gap. No polling.
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { MessageSquare, Send } from 'lucide-react'
-import { api, API_URL, ApiClientError } from '../lib/api'
+import { Check, CheckCheck, MessageSquare, Send } from 'lucide-react'
+import { api, ApiClientError } from '../lib/api'
+import { supabase } from '../lib/supabase'
+import {
+  applyMessageUpdate,
+  markConversationDelivered,
+  markConversationRead,
+  mergeMessage,
+  setRealtimeAuth,
+} from '../lib/realtimeChat'
+import type { Conversation, Message, Paginated } from '../lib/types'
 import { useAuth } from '../context/AuthContext'
 import { profileDisplayName } from '../components/ConnectButton'
 import { ProfileAvatar } from '../components/ProfileAvatar'
@@ -20,6 +37,18 @@ import { Textarea } from '../components/ui/input'
 import { Badge } from '../components/ui/badge'
 
 const MESSAGE_LIMIT = 100
+const TYPING_EXPIRE_MS = 3000
+const TYPING_SEND_THROTTLE_MS = 1500
+
+function StatusTicks({ message }: { message: Message }) {
+  if (message.read_at) {
+    return <CheckCheck className="h-3.5 w-3.5 text-sky-300" aria-label="Read" />
+  }
+  if (message.delivered_at) {
+    return <CheckCheck className="h-3.5 w-3.5 text-slate-300" aria-label="Delivered" />
+  }
+  return <Check className="h-3.5 w-3.5 text-slate-300" aria-label="Sent" />
+}
 
 export function MessagesPage() {
   const { conversationId } = useParams()
@@ -29,7 +58,12 @@ export function MessagesPage() {
   const [draft, setDraft] = useState('')
   const [sendError, setSendError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
+  const [otherTyping, setOtherTyping] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const nearBottomRef = useRef(true)
+  const typingChannelRef = useRef<ReturnType<NonNullable<typeof supabase>['channel']> | null>(null)
+  const typingExpireRef = useRef<number | null>(null)
+  const lastTypingSentRef = useRef(0)
 
   const conversations = useQuery({
     queryKey: ['conversations'],
@@ -53,22 +87,23 @@ export function MessagesPage() {
   const active = (conversations.data?.data ?? []).find((c) => c.id === conversationId) ?? null
   const activeName = active ? profileDisplayName(active.other_participant) : 'Conversation'
 
-  // Mark the other participant's messages as read (POST /api/conversations/:id/read).
-  // Best-effort: a failure here must never break the chat view. The call uses
-  // the same VITE_API_URL + Bearer-token pattern as the queries above.
+  // Typing label: in a Student Connect thread the other side is the
+  // mentor (enrolled student) or the aspiring student; in direct chats
+  // use their name.
+  const typingLabel = useMemo(() => {
+    if (!active) return 'Typing…'
+    const other = active.other_participant
+    if (active.kind && active.kind.startsWith('student_connect')) {
+      if (other?.member_type === 'aspiring_student') return 'Student is typing…'
+      return 'Mentor is typing…'
+    }
+    return `${activeName} is typing…`
+  }, [active, activeName])
+
   const markRead = useCallback(
     async (id: string) => {
-      try {
-        const token = await getToken()
-        if (!token) return
-        await fetch(`${API_URL}/api/conversations/${encodeURIComponent(id)}/read`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        })
-        await queryClient.invalidateQueries({ queryKey: ['conversations'] })
-      } catch {
-        // Read-marking is best-effort; ignore failures silently.
-      }
+      await markConversationRead(getToken, id)
+      await queryClient.invalidateQueries({ queryKey: ['conversations'] })
     },
     [getToken, queryClient],
   )
@@ -80,13 +115,160 @@ export function MessagesPage() {
     }
   }, [messages.isSuccess, conversationId, markRead])
 
-  // Auto-scroll to the latest message when the thread loads or grows.
+  // Smart auto-scroll: only when the user is already near the bottom
+  // (or just opened the thread), never yank them away from history.
+  const messageCount = messages.data?.data.length ?? 0
+  const lastMessageId = messages.data?.data[messageCount - 1]?.id
   useEffect(() => {
     const el = scrollRef.current
-    if (el && messages.data) {
+    if (el && nearBottomRef.current) {
       el.scrollTop = el.scrollHeight
     }
-  }, [messages.data])
+  }, [lastMessageId, otherTyping])
+
+  useEffect(() => {
+    nearBottomRef.current = true
+  }, [conversationId])
+
+  const onScroll = () => {
+    const el = scrollRef.current
+    if (!el) return
+    nearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120
+  }
+
+  // ---------------------------------------------------------------------
+  // Real-time: open-conversation message events + typing broadcast.
+  // One subscription set per conversation; cleaned up on switch/unmount.
+  // ---------------------------------------------------------------------
+  useEffect(() => {
+    if (!supabase || !conversationId || !user) return
+    const sb = supabase
+    let cancelled = false
+    let subscribedOnce = false
+
+    const mergeIntoCache = (incoming: Message, isUpdate: boolean) => {
+      queryClient.setQueryData<Paginated<Message>>(['messages', conversationId], (old) => {
+        if (!old) return old
+        const data = isUpdate ? applyMessageUpdate(old.data, incoming) : mergeMessage(old.data, incoming)
+        return { ...old, data, total: Math.max(old.total, data.length) }
+      })
+    }
+
+    const channel = sb
+      .channel(`messages:${conversationId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'messages',
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          const incoming = payload.new as Message
+          mergeIntoCache(incoming, false)
+          // Conversation list preview/unread refresh in real time.
+          void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+          if (incoming.sender_id !== user.id) {
+            setOtherTyping(false)
+            // The chat is open on this device: delivered + read now.
+            void markConversationDelivered(getToken, conversationId)
+            void markRead(conversationId)
+          }
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'messages',
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          // delivered_at / read_at changes → tick updates for the sender.
+          mergeIntoCache(payload.new as Message, true)
+        },
+      )
+
+    const typingChannel = sb.channel(`typing:${conversationId}`, {
+      config: { private: true, broadcast: { self: false } },
+    })
+    typingChannel.on('broadcast', { event: 'typing' }, (payload) => {
+      const from = (payload.payload as { user_id?: string } | undefined)?.user_id
+      if (!from || from === user.id) return
+      setOtherTyping(true)
+      if (typingExpireRef.current) window.clearTimeout(typingExpireRef.current)
+      typingExpireRef.current = window.setTimeout(() => setOtherTyping(false), TYPING_EXPIRE_MS)
+    })
+    typingChannelRef.current = typingChannel
+
+    void (async () => {
+      const authed = await setRealtimeAuth()
+      if (cancelled || !authed) return
+      channel.subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          if (subscribedOnce) {
+            // Reconnected after a drop: refetch to fill any gap.
+            void queryClient.invalidateQueries({ queryKey: ['messages', conversationId] })
+            void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+          }
+          subscribedOnce = true
+        }
+      })
+      typingChannel.subscribe()
+    })()
+
+    return () => {
+      cancelled = true
+      setOtherTyping(false)
+      if (typingExpireRef.current) window.clearTimeout(typingExpireRef.current)
+      typingChannelRef.current = null
+      void sb.removeChannel(channel)
+      void sb.removeChannel(typingChannel)
+    }
+  }, [conversationId, user, getToken, queryClient, markRead])
+
+  // Real-time conversation list: any new message in any of my
+  // conversations (RLS-scoped) refreshes previews, unread badges and
+  // ordering instantly, even when a different chat (or none) is open.
+  useEffect(() => {
+    if (!supabase || !user) return
+    const sb = supabase
+    let cancelled = false
+    const channel = sb.channel('messages:list').on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'messages' },
+      (payload) => {
+        const incoming = payload.new as Message
+        void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+        if (incoming.sender_id !== user.id && incoming.conversation_id !== conversationId) {
+          // Received on this device while browsing: delivered, not read.
+          void markConversationDelivered(getToken, incoming.conversation_id)
+        }
+      },
+    )
+    void (async () => {
+      const authed = await setRealtimeAuth()
+      if (!cancelled && authed) channel.subscribe()
+    })()
+    return () => {
+      cancelled = true
+      void sb.removeChannel(channel)
+    }
+  }, [user, conversationId, getToken, queryClient])
+
+  const onDraftChange = (value: string) => {
+    setDraft(value)
+    const now = Date.now()
+    if (!user || now - lastTypingSentRef.current < TYPING_SEND_THROTTLE_MS) return
+    lastTypingSentRef.current = now
+    void typingChannelRef.current?.send({
+      type: 'broadcast',
+      event: 'typing',
+      payload: { user_id: user.id },
+    })
+  }
 
   const send = async (e: FormEvent) => {
     e.preventDefault()
@@ -101,9 +283,14 @@ export function MessagesPage() {
     if (!token) return
     setSending(true)
     try {
-      await api.sendMessage(token, conversationId, body)
+      const sent = await api.sendMessage(token, conversationId, body)
       setDraft('')
-      await queryClient.invalidateQueries({ queryKey: ['messages', conversationId] })
+      nearBottomRef.current = true
+      // Append immediately; the Realtime echo of the same row is
+      // de-duplicated by id in mergeMessage.
+      queryClient.setQueryData<Paginated<Message>>(['messages', conversationId], (old) =>
+        old ? { ...old, data: mergeMessage(old.data, sent), total: Math.max(old.total, old.data.length + 1) } : old,
+      )
       await queryClient.invalidateQueries({ queryKey: ['conversations'] })
       // Sending also marks the other participant's messages as read.
       await markRead(conversationId)
@@ -113,6 +300,16 @@ export function MessagesPage() {
       setSending(false)
     }
   }
+
+  const sortedConversations: Conversation[] = useMemo(() => {
+    const list = [...(conversations.data?.data ?? [])]
+    list.sort((a, b) =>
+      String(b.last_message?.created_at ?? b.updated_at ?? '').localeCompare(
+        String(a.last_message?.created_at ?? a.updated_at ?? ''),
+      ),
+    )
+    return list
+  }, [conversations.data])
 
   return (
     <div className="container-x py-8">
@@ -128,7 +325,7 @@ export function MessagesPage() {
             <div className="p-5">
               <ErrorState error={conversations.error} onRetry={() => conversations.refetch()} title="Could not load conversations" />
             </div>
-          ) : conversations.data.data.length === 0 ? (
+          ) : sortedConversations.length === 0 ? (
             <div className="p-5">
               <EmptyState
                 title="No conversations yet"
@@ -139,7 +336,7 @@ export function MessagesPage() {
             </div>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {conversations.data.data.map((c) => (
+              {sortedConversations.map((c) => (
                 <li key={c.id}>
                   <button
                     type="button"
@@ -153,8 +350,18 @@ export function MessagesPage() {
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
                         <span className="truncate font-semibold text-ink">{profileDisplayName(c.other_participant)}</span>
-                        {c.unread_count > 0 && (
+                        {c.unread_count > 0 && c.id !== conversationId && (
                           <Badge tone="blue">{c.unread_count} new</Badge>
+                        )}
+                        {c.last_message?.created_at && (
+                          <span className="ml-auto shrink-0 text-xs text-muted">
+                            {new Date(c.last_message.created_at).toLocaleString('en-IN', {
+                              day: 'numeric',
+                              month: 'short',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </span>
                         )}
                       </span>
                       <span className="block truncate text-sm text-muted">
@@ -196,12 +403,21 @@ export function MessagesPage() {
                     activeName
                   )}
                 </h2>
-                {active?.other_participant?.college_name && (
-                  <p className="text-sm text-muted">{active.other_participant.college_name}</p>
+                {otherTyping ? (
+                  <p className="text-sm text-royal" aria-live="polite">{typingLabel}</p>
+                ) : (
+                  active?.other_participant?.college_name && (
+                    <p className="text-sm text-muted">{active.other_participant.college_name}</p>
+                  )
                 )}
               </header>
 
-              <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-5 py-4" style={{ maxHeight: '52vh' }}>
+              <div
+                ref={scrollRef}
+                onScroll={onScroll}
+                className="flex-1 space-y-3 overflow-y-auto px-5 py-4"
+                style={{ maxHeight: '52vh' }}
+              >
                 {messages.data.data.length === 0 ? (
                   <EmptyState
                     title="No messages yet"
@@ -219,20 +435,26 @@ export function MessagesPage() {
                           }`}
                         >
                           <p className="whitespace-pre-wrap break-words">{m.body}</p>
-                          {m.created_at && (
-                            <p className={`mt-1 text-xs ${mine ? 'text-slate-300' : 'text-muted'}`}>
-                              {new Date(m.created_at).toLocaleString('en-IN', {
-                                day: 'numeric',
-                                month: 'short',
-                                hour: '2-digit',
-                                minute: '2-digit',
-                              })}
-                            </p>
-                          )}
+                          <p className={`mt-1 flex items-center justify-end gap-1 text-xs ${mine ? 'text-slate-300' : 'text-muted'}`}>
+                            {m.created_at && (
+                              <span>
+                                {new Date(m.created_at).toLocaleString('en-IN', {
+                                  day: 'numeric',
+                                  month: 'short',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </span>
+                            )}
+                            {mine && <StatusTicks message={m} />}
+                          </p>
                         </div>
                       </div>
                     )
                   })
+                )}
+                {otherTyping && (
+                  <p className="text-sm italic text-muted" aria-live="polite">{typingLabel}</p>
                 )}
                 {messages.data.total > MESSAGE_LIMIT && (
                   <p className="text-center text-xs text-muted">
@@ -245,7 +467,7 @@ export function MessagesPage() {
                 <div className="flex gap-2">
                   <Textarea
                     value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
+                    onChange={(e) => onDraftChange(e.target.value)}
                     placeholder="Write a message…"
                     aria-label="Write a message"
                     rows={2}

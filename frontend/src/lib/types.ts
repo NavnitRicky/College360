@@ -420,6 +420,8 @@ export interface Message {
   conversation_id: string
   sender_id: string
   body: string
+  /** Set when the receiver's client received the message (020). */
+  delivered_at?: string | null
   read_at?: string | null
   created_at?: string
 }
@@ -428,6 +430,8 @@ export interface Conversation {
   id: string
   created_at?: string
   updated_at?: string
+  /** direct | student_connect_free | student_connect_premium (017). */
+  kind?: string
   participant_ids: string[]
   other_participant: PublicProfile | null
   last_message: Message | null

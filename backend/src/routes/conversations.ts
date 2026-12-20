@@ -320,17 +320,75 @@ conversationsRouter.post('/:id/read', async (req: AuthedRequest, res: Response) 
       res.status(404).json({ error: 'Conversation not found' });
       return;
     }
+    const now = new Date().toISOString();
     const { data, error } = await sb
       .from('messages')
-      .update({ read_at: new Date().toISOString() })
+      .update({ read_at: now })
       .eq('conversation_id', parsed.data)
       .neq('sender_id', me)
       .is('read_at', null)
       .select('id');
     if (error) throw error;
+    // Read implies delivered (020): stamp delivered_at on anything the
+    // receiver has now seen, so the sender's ticks never go backwards.
+    const { error: deliveredError } = await sb
+      .from('messages')
+      .update({ delivered_at: now })
+      .eq('conversation_id', parsed.data)
+      .neq('sender_id', me)
+      .is('delivered_at', null)
+      .select('id');
+    // Tolerate a pre-020 database (delivered_at column missing) so the
+    // read endpoint keeps working if the backend deploys before the
+    // migration runs; any other error still fails the request.
+    if (deliveredError && (deliveredError as { code?: string }).code !== '42703') {
+      throw deliveredError;
+    }
     res.json({ marked: (data ?? []).length });
   } catch (err) {
     const e = err as { code?: string };
     res.status(dbErrorStatus(e)).json({ error: 'Failed to mark messages as read' });
+  }
+});
+
+/**
+ * POST /api/conversations/:id/delivered — mark the other participant's
+ * undelivered messages as delivered (delivered_at = now). Called by the
+ * receiver's client when a message actually arrives on their device
+ * (Supabase Realtime event) or is fetched while the app is open, so the
+ * sender's status can move sent -> delivered -> read honestly.
+ * Participant only (404 otherwise). Own messages are never touched.
+ * Returns { marked }.
+ */
+conversationsRouter.post('/:id/delivered', async (req: AuthedRequest, res: Response) => {
+  const sb = getSupabase();
+  if (!sb) {
+    serviceUnavailable(res);
+    return;
+  }
+  const parsed = uuidSchema.safeParse(req.params.id);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid conversation id' });
+    return;
+  }
+  const me = req.user!.id;
+  try {
+    const parts = await requireParticipant(sb, parsed.data, me);
+    if (!parts) {
+      res.status(404).json({ error: 'Conversation not found' });
+      return;
+    }
+    const { data, error } = await sb
+      .from('messages')
+      .update({ delivered_at: new Date().toISOString() })
+      .eq('conversation_id', parsed.data)
+      .neq('sender_id', me)
+      .is('delivered_at', null)
+      .select('id');
+    if (error) throw error;
+    res.json({ marked: (data ?? []).length });
+  } catch (err) {
+    const e = err as { code?: string };
+    res.status(dbErrorStatus(e)).json({ error: 'Failed to mark messages as delivered' });
   }
 });

@@ -126,6 +126,16 @@ export function NotificationsPage() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
 
   const markOneRead = async (item: NotificationItem) => {
+    // Clicking a message notification opens the conversation directly
+    // (the row is a Link to /messages/:id); invalidate that thread so
+    // the latest messages load even if a stale copy is cached. If the
+    // user is already in that conversation, Realtime has already
+    // appended the message in place.
+    const messageMatch = item.link?.match(/^\/messages\/([0-9a-fA-F-]{36})/)
+    if (messageMatch) {
+      void queryClient.invalidateQueries({ queryKey: ['messages', messageMatch[1]] })
+      void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+    }
     if (item.read_at) return
     setError(null)
     setBusyId(item.id)

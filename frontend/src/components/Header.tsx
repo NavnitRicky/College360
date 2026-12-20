@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, ChevronDown, GraduationCap, LogOut, Menu, Search, User, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { notificationsApi } from '../lib/apiNotifications'
+import { supabase } from '../lib/supabase'
+import { markConversationDelivered, setRealtimeAuth } from '../lib/realtimeChat'
+import type { Message } from '../lib/types'
 import { Button } from './ui/button'
 
 /** Primary nav — the sections most visitors need. Everything else lives
@@ -41,9 +44,11 @@ export function Header() {
   const [mobileSearch, setMobileSearch] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
+  const queryClient = useQueryClient()
   const moreRef = useRef<HTMLDivElement>(null)
 
   // Unread notification count for the bell badge (logged-in users only).
+  // Updated instantly by the Realtime subscription below — no polling.
   const unreadQuery = useQuery({
     queryKey: ['notifications', 'unread-count'],
     queryFn: async () => {
@@ -53,10 +58,64 @@ export function Header() {
     },
     enabled: !!user,
     staleTime: 30_000,
-    refetchInterval: 60_000,
     retry: false,
   })
   const unreadCount = unreadQuery.data?.unread_count ?? 0
+
+  // Global real-time (migration 020): new notifications update the bell
+  // instantly; new messages anywhere in the app refresh conversation
+  // previews/unread counts and are marked delivered on this device, so
+  // the sender's ticks move to delivered even outside the Messages page.
+  // RLS scopes both streams to this user only.
+  useEffect(() => {
+    if (!supabase || !user) return
+    const sb = supabase
+    let cancelled = false
+    let subscribedOnce = false
+    const channel = sb
+      .channel(`global:${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'notifications',
+          filter: `user_id=eq.${user.id}`,
+        },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ['notifications'] })
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'messages' },
+        (payload) => {
+          const incoming = payload.new as Message
+          void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+          if (incoming.sender_id !== user.id) {
+            void markConversationDelivered(getToken, incoming.conversation_id)
+          }
+        },
+      )
+    void (async () => {
+      const authed = await setRealtimeAuth()
+      if (cancelled || !authed) return
+      channel.subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          if (subscribedOnce) {
+            // Reconnected: refetch counts/previews to fill any gap.
+            void queryClient.invalidateQueries({ queryKey: ['notifications'] })
+            void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+          }
+          subscribedOnce = true
+        }
+      })
+    })()
+    return () => {
+      cancelled = true
+      void sb.removeChannel(channel)
+    }
+  }, [user, getToken, queryClient])
 
   // Close menus on navigation and on Escape; close "More" on outside click.
   useEffect(() => {
