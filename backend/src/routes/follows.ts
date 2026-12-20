@@ -20,8 +20,8 @@
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { getSupabase } from '../lib/supabase';
-import { requireAuth, type AuthedRequest } from '../lib/auth';
-import { getCollegeNames, getProfilesByUserIds, publicProfileFor } from '../lib/networking';
+import { optionalAuth, requireAuth, type AuthedRequest } from '../lib/auth';
+import { getCollegeNames, getMutualConnections, getProfilesByUserIds, publicProfileFor } from '../lib/networking';
 import {
   dbErrorStatus,
   paginatedResponse,
@@ -153,7 +153,7 @@ followsRouter.delete('/:userId/follow', requireAuth, async (req: AuthedRequest, 
 // ---------------------------------------------------------------------------
 async function listFollowProfiles(
   sb: Sb,
-  req: Request,
+  req: AuthedRequest,
   res: Response,
   direction: 'followers' | 'following',
 ): Promise<void> {
@@ -176,15 +176,27 @@ async function listFollowProfiles(
     const profiles = await getProfilesByUserIds(sb, otherIds);
     const collegeNames = await getCollegeNames(
       sb,
-      [...profiles.values()].flatMap((p) => [p.student?.college_id as string, p.alumni?.college_id as string]),
+      [...profiles.values()].flatMap((p) => [
+        p.student?.college_id as string,
+        p.student?.target_college_id as string,
+        p.alumni?.college_id as string,
+      ]),
     );
     const items = rows.map((r) => {
       const otherId = r[otherCol] as string;
       return {
         ...publicProfileFor(otherId, profiles.get(otherId), collegeNames),
         followed_at: r.created_at,
-      };
+      } as Row;
     });
+    // Viewer-relative mutual connections on each row, when signed in.
+    if (req.user) {
+      const mutuals = await getMutualConnections(sb, req.user.id, otherIds);
+      for (const item of items) {
+        const m = mutuals.get(item.user_id as string);
+        if (m) item.mutual_connections = m;
+      }
+    }
     res.json(paginatedResponse(items, count ?? 0, query.page, query.limit));
   } catch (err) {
     const e = err as { code?: string };
@@ -192,7 +204,7 @@ async function listFollowProfiles(
   }
 }
 
-followsRouter.get('/:userId/followers', validateQuery(listQuerySchema), async (req: Request, res: Response) => {
+followsRouter.get('/:userId/followers', optionalAuth, validateQuery(listQuerySchema), async (req: AuthedRequest, res: Response) => {
   const sb = getSupabase();
   if (!sb) {
     serviceUnavailable(res);
@@ -201,7 +213,7 @@ followsRouter.get('/:userId/followers', validateQuery(listQuerySchema), async (r
   await listFollowProfiles(sb, req, res, 'followers');
 });
 
-followsRouter.get('/:userId/following', validateQuery(listQuerySchema), async (req: Request, res: Response) => {
+followsRouter.get('/:userId/following', optionalAuth, validateQuery(listQuerySchema), async (req: AuthedRequest, res: Response) => {
   const sb = getSupabase();
   if (!sb) {
     serviceUnavailable(res);

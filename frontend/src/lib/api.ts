@@ -181,24 +181,33 @@ export const api = {
 
   // --- Phase 2: student networking ---
   // Students directory (public). See backend/src/routes/students.ts.
-  listStudents: (f: {
-    q?: string
-    college_id?: string
-    course?: string
-    branch?: string
-    year?: number
-    graduation_year?: number
-    page?: number
-    limit?: number
-  } = {}) =>
+  listStudents: (
+    f: {
+      q?: string
+      college_id?: string
+      course?: string
+      branch?: string
+      year?: number
+      graduation_year?: number
+      member_type?: 'current_student' | 'aspiring_student'
+      page?: number
+      limit?: number
+    } = {},
+    token?: string | null,
+  ) =>
     request<Paginated<PublicProfile>>(
       `/api/students${toQuery(f as Record<string, string | number | boolean | undefined>)}`,
+      token ? { headers: authHeaders(token) } : undefined,
     ),
 
-  getStudent: (userId: string) =>
-    request<{ profile: PublicProfile | null; alumni: PublicProfile | null }>(
-      `/api/students/${encodeURIComponent(userId)}`,
-    ),
+  getStudent: (userId: string, token?: string | null) =>
+    request<{
+      profile: PublicProfile | null
+      alumni: PublicProfile | null
+      followers_count: number
+      following_count: number
+      mutual_connections: { count: number; people: PublicProfile[] } | null
+    }>(`/api/students/${encodeURIComponent(userId)}`, token ? { headers: authHeaders(token) } : undefined),
 
   // Own profile (auth). GET returns 404 when the caller has no profile yet.
   getMyProfile: (token: string) =>

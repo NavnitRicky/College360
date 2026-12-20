@@ -319,11 +319,23 @@ export interface ApiError {
  * Alumni rows have no full_name / course / branch / avatar, so those are
  * null for alumni; current_position / company are null for students.
  */
+export type MemberType = 'current_student' | 'aspiring_student' | 'alumni'
+
+/** Viewer-relative mutual connections (signed-in viewers only). */
+export interface MutualConnections {
+  count: number
+  people: PublicProfile[]
+}
+
 export interface PublicProfile {
   user_id: string
   full_name: string | null
+  member_type: MemberType
   college_id: string | null
   college_name: string | null
+  target_college_id: string | null
+  target_college_name: string | null
+  target_exam: string | null
   course: string | null
   branch: string | null
   academic_year: number | null
@@ -336,6 +348,8 @@ export interface PublicProfile {
   verified: boolean
   current_position: string | null
   company: string | null
+  /** Present on Discover / follow-list rows for signed-in viewers. */
+  mutual_connections?: MutualConnections
 }
 
 export type StudentProfile = PublicProfile
@@ -362,6 +376,9 @@ export interface ProfileUpdateInput {
   achievements?: string | null
   avatar_url?: string | null
   is_public?: boolean
+  member_type?: 'current_student' | 'aspiring_student'
+  target_college_id?: string | null
+  target_exam?: string | null
 }
 
 export type StudentVerificationStatus = 'pending' | 'approved' | 'rejected' | 'none'

@@ -44,9 +44,11 @@ test.after(async () => {
 });
 
 const PUBLIC_KEYS = new Set([
-  'user_id', 'full_name', 'college_id', 'college_name', 'course', 'branch',
+  'user_id', 'full_name', 'member_type', 'college_id', 'college_name',
+  'target_college_id', 'target_college_name', 'target_exam', 'course', 'branch',
   'academic_year', 'graduation_year', 'bio', 'skills', 'interests',
   'achievements', 'avatar_url', 'verified', 'current_position', 'company',
+  'mutual_connections',
 ]);
 
 test('protected networking routes return 401 without a token', async () => {

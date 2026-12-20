@@ -1,12 +1,15 @@
 // /network/:userId — public student / alumni profile (Phase 2 networking).
 // Shows the student row when it exists and is public, the alumni row when
 // present, or an honest empty state when neither exists (404).
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { BadgeCheck, Briefcase, GraduationCap, MapPin, User, Users } from 'lucide-react'
 import { api, ApiClientError } from '../lib/api'
 import { ConnectButton, profileDisplayName, profileSummary } from '../components/ConnectButton'
 import { FollowButton } from '../components/FollowButton'
+import { FollowListDialog, MemberTypeBadge, MutualConnectionsLine } from '../components/MemberSocial'
+import { useAuth } from '../context/AuthContext'
 import { ProfileAvatar } from '../components/ProfileAvatar'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
@@ -16,10 +19,12 @@ import { Badge } from '../components/ui/badge'
 
 export function StudentProfilePage() {
   const { userId = '' } = useParams()
+  const { user, getToken } = useAuth()
+  const [followList, setFollowList] = useState<'followers' | 'following' | null>(null)
 
   const student = useQuery({
-    queryKey: ['student', userId],
-    queryFn: () => api.getStudent(userId),
+    queryKey: ['student', userId, user?.id ?? 'anon'],
+    queryFn: async () => api.getStudent(userId, await getToken()),
     enabled: !!userId,
     retry: false,
   })
@@ -93,6 +98,26 @@ export function StudentProfilePage() {
                   )}
                 </h1>
                 <p className="mt-2 text-slate-300">{profileSummary(main!) || 'Profile details not listed'}</p>
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                  <button
+                    type="button"
+                    onClick={() => setFollowList('followers')}
+                    className="font-semibold text-white hover:underline"
+                    aria-label="View followers"
+                  >
+                    {student.data.followers_count} follower{student.data.followers_count === 1 ? '' : 's'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFollowList('following')}
+                    className="font-semibold text-white hover:underline"
+                    aria-label="View following"
+                  >
+                    following {student.data.following_count}
+                  </button>
+                  {main && <MemberTypeBadge profile={main} />}
+                </div>
+                <MutualConnectionsLine mutuals={student.data.mutual_connections} className="mt-2 text-slate-300" />
                 {alumni && !profile && (
                   <p className="mt-1 flex items-center gap-1 text-sm text-slate-300">
                     <GraduationCap className="h-4 w-4" aria-hidden /> Alumni
@@ -101,7 +126,7 @@ export function StudentProfilePage() {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <FollowButton userId={userId} size="md" showCounts />
+              <FollowButton userId={userId} size="md" />
               <ConnectButton userId={userId} size="md" />
             </div>
           </div>
@@ -118,12 +143,27 @@ export function StudentProfilePage() {
           )}
 
           <section>
-            <h2 className="text-lg font-semibold tracking-tight text-slate-900">Education</h2>
+            <h2 className="text-lg font-semibold tracking-tight text-slate-900">
+              {main?.member_type === 'aspiring_student' ? 'Admission goal' : 'Education'}
+            </h2>
             <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-              <div>
-                <dt className="text-slate-600">College</dt>
-                <dd className="font-semibold text-slate-900">{main?.college_name ?? 'Not listed'}</dd>
-              </div>
+              {main?.member_type === 'aspiring_student' ? (
+                <>
+                  <div>
+                    <dt className="text-slate-600">Target college</dt>
+                    <dd className="font-semibold text-slate-900">{main.target_college_name ?? 'Not listed'}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-600">Preparing for</dt>
+                    <dd className="font-semibold text-slate-900">{main.target_exam ?? 'Not listed'}</dd>
+                  </div>
+                </>
+              ) : (
+                <div>
+                  <dt className="text-slate-600">College</dt>
+                  <dd className="font-semibold text-slate-900">{main?.college_name ?? 'Not listed'}</dd>
+                </div>
+              )}
               <div>
                 <dt className="text-slate-600">Course</dt>
                 <dd className="font-semibold text-slate-900">
@@ -209,13 +249,22 @@ export function StudentProfilePage() {
               <MapPin className="h-4 w-4" aria-hidden /> {profile.college_name}
             </p>
           )}
-          {profile && !profile.college_name && (
+          {profile && profile.member_type !== 'aspiring_student' && !profile.college_name && (
             <p className="flex items-center gap-1 text-sm text-muted">
               <Users className="h-4 w-4" aria-hidden /> College not listed
             </p>
           )}
         </div>
       </div>
+
+      {followList && (
+        <FollowListDialog
+          userId={userId}
+          direction={followList}
+          open
+          onClose={() => setFollowList(null)}
+        />
+      )}
     </div>
   )
 }

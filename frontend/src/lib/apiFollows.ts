@@ -59,13 +59,19 @@ export const followsApi = {
       headers: authHeaders(token),
     }),
 
-  /** Public follower list for a student. */
-  listFollowers: (userId: string) =>
-    request<{ data: PublicProfile[] }>(`/api/students/${encodeURIComponent(userId)}/followers`),
+  /** Public follower list for a student (paginated). */
+  listFollowers: (userId: string, page = 1, limit = 20, token?: string | null) =>
+    request<{ data: PublicProfile[]; total: number; page: number; totalPages: number }>(
+      `/api/students/${encodeURIComponent(userId)}/followers?page=${page}&limit=${limit}`,
+      token ? { headers: authHeaders(token) } : undefined,
+    ),
 
-  /** Public following list for a student. */
-  listFollowing: (userId: string) =>
-    request<{ data: PublicProfile[] }>(`/api/students/${encodeURIComponent(userId)}/following`),
+  /** Public following list for a student (paginated). */
+  listFollowing: (userId: string, page = 1, limit = 20, token?: string | null) =>
+    request<{ data: PublicProfile[]; total: number; page: number; totalPages: number }>(
+      `/api/students/${encodeURIComponent(userId)}/following?page=${page}&limit=${limit}`,
+      token ? { headers: authHeaders(token) } : undefined,
+    ),
 
   /** Whether the caller follows this student, plus both counts (auth). */
   getFollowStatus: (token: string, userId: string) =>

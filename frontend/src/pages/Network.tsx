@@ -9,6 +9,8 @@ import { BadgeCheck, Search, Users } from 'lucide-react'
 import { api } from '../lib/api'
 import { ConnectButton, profileDisplayName, profileSummary } from '../components/ConnectButton'
 import { FollowButton } from '../components/FollowButton'
+import { MemberTypeBadge, MutualConnectionsLine } from '../components/MemberSocial'
+import { useAuth } from '../context/AuthContext'
 import { ProfileAvatar } from '../components/ProfileAvatar'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
@@ -26,7 +28,9 @@ export function NetworkPage() {
   const [course, setCourse] = useState('')
   const [branch, setBranch] = useState('')
   const [year, setYear] = useState('')
+  const [memberType, setMemberType] = useState('')
   const [page, setPage] = useState(1)
+  const { user, getToken } = useAuth()
 
   const filters = useMemo(
     () => ({
@@ -35,15 +39,16 @@ export function NetworkPage() {
       course: course.trim() || undefined,
       branch: branch.trim() || undefined,
       year: year ? Number(year) : undefined,
+      member_type: (memberType || undefined) as 'current_student' | 'aspiring_student' | undefined,
       page,
       limit: PAGE_SIZE,
     }),
-    [q, collegeId, course, branch, year, page],
+    [q, collegeId, course, branch, year, memberType, page],
   )
 
   const students = useQuery({
-    queryKey: ['students', filters],
-    queryFn: () => api.listStudents(filters),
+    queryKey: ['students', filters, user?.id ?? 'anon'],
+    queryFn: async () => api.listStudents(filters, await getToken()),
   })
 
   const colleges = useQuery({
@@ -58,21 +63,23 @@ export function NetworkPage() {
     setCourse('')
     setBranch('')
     setYear('')
+    setMemberType('')
     setPage(1)
   }
 
-  const hasFilters = q.trim() !== '' || collegeId !== '' || course.trim() !== '' || branch.trim() !== '' || year !== ''
+  const hasFilters = q.trim() !== '' || collegeId !== '' || course.trim() !== '' || branch.trim() !== '' || year !== '' || memberType !== ''
 
   return (
     <div className="container-x py-8">
-      <h1 className="text-2xl font-bold tracking-tight text-slate-900">Student network</h1>
+      <h1 className="text-2xl font-bold tracking-tight text-slate-900">Discover people</h1>
       <p className="mt-1 text-slate-600">
-        Find students and alumni across colleges. Connect to message them, or follow them to keep
-        up with their public activity — only public profiles are listed here.
+        Find current students, aspiring students preparing for admissions and exams, and alumni
+        across colleges. Connect to message them, or follow them to keep up with their public
+        activity — only public profiles are listed here.
       </p>
 
       <form
-        className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_220px_180px_180px_120px_auto]"
+        className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_200px_160px_160px_110px_170px_auto]"
         onSubmit={(e) => {
           e.preventDefault()
           setPage(1)
@@ -83,7 +90,7 @@ export function NetworkPage() {
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search by name, course or branch…"
+            placeholder="Search by name, course, branch or exam…"
             aria-label="Search students"
             className="pl-10"
           />
@@ -130,6 +137,18 @@ export function NetworkPage() {
             </option>
           ))}
         </Select>
+        <Select
+          value={memberType}
+          onChange={(e) => {
+            setMemberType(e.target.value)
+            setPage(1)
+          }}
+          aria-label="Filter by member type"
+        >
+          <option value="">All members</option>
+          <option value="current_student">Current students</option>
+          <option value="aspiring_student">Aspiring students</option>
+        </Select>
         <Button type="submit">Search</Button>
       </form>
       {hasFilters && (
@@ -141,7 +160,7 @@ export function NetworkPage() {
       )}
 
       <p className="mt-6 text-sm text-muted" aria-live="polite">
-        {students.data ? `${students.data.total} student${students.data.total === 1 ? '' : 's'} found` : ''}
+        {students.data ? `${students.data.total} member${students.data.total === 1 ? '' : 's'} found` : ''}
       </p>
 
       <div className="mt-3">
@@ -151,8 +170,8 @@ export function NetworkPage() {
           <ErrorState error={students.error} onRetry={() => students.refetch()} title="Could not load students" />
         ) : students.data.data.length === 0 ? (
           <EmptyState
-            title="No students match your search"
-            description="Try removing some filters or searching a different name, course or branch."
+            title="No members match your search"
+            description="Try removing some filters or searching a different name, course, branch or exam."
             icon={<Users className="h-6 w-6" aria-hidden />}
             action={hasFilters ? <Button variant="outline" onClick={resetFilters}>Clear all filters</Button> : undefined}
           />
@@ -173,6 +192,7 @@ export function NetworkPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    <MemberTypeBadge profile={s} />
                     {s.verified && (
                       <Badge tone="green">
                         <BadgeCheck className="h-3.5 w-3.5" aria-hidden /> Verified student
@@ -185,6 +205,7 @@ export function NetworkPage() {
                     ))}
                   </div>
                   {s.bio && <p className="line-clamp-2 text-sm text-muted">{s.bio}</p>}
+                  <MutualConnectionsLine mutuals={s.mutual_connections} />
                   <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
                     <ConnectButton userId={s.user_id} />
                     <FollowButton userId={s.user_id} />

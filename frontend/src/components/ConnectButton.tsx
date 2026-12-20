@@ -195,7 +195,9 @@ export function profileDisplayName(p: { full_name: string | null } | null | unde
   return p?.full_name?.trim() ? p.full_name : 'College360 member'
 }
 
-/** One-line summary: college · course/branch · year, skipping blanks. */
+/** One-line summary: college · course/branch · year, skipping blanks.
+ * Aspiring students show their target college / exam instead of an
+ * enrolled college (019 networking discovery). */
 export function profileSummary(p: {
   college_name: string | null
   course: string | null
@@ -204,8 +206,19 @@ export function profileSummary(p: {
   graduation_year: number | null
   current_position: string | null
   company: string | null
+  member_type?: string | null
+  target_college_name?: string | null
+  target_exam?: string | null
 }): string {
   const parts: string[] = []
+  if (p.member_type === 'aspiring_student') {
+    parts.push('Aspiring student')
+    if (p.target_college_name) parts.push(`Target: ${p.target_college_name}`)
+    if (p.target_exam) parts.push(`Preparing for ${p.target_exam}`)
+    const course = [p.course, p.branch].filter(Boolean).join(' — ')
+    if (course) parts.push(course)
+    return parts.join(' · ')
+  }
   if (p.college_name) parts.push(p.college_name)
   const course = [p.course, p.branch].filter(Boolean).join(' — ')
   if (course) parts.push(course)

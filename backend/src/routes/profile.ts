@@ -55,8 +55,15 @@ profileRouter.get('/me', async (req: AuthedRequest, res: Response) => {
       return;
     }
     const row = data as Record<string, unknown>;
-    const collegeNames = await getCollegeNames(sb, [row.college_id as string]);
-    res.json({ ...row, college_name: collegeNames.get(row.college_id as string) ?? null });
+    const collegeNames = await getCollegeNames(sb, [
+      row.college_id as string,
+      row.target_college_id as string,
+    ]);
+    res.json({
+      ...row,
+      college_name: collegeNames.get(row.college_id as string) ?? null,
+      target_college_name: collegeNames.get(row.target_college_id as string) ?? null,
+    });
   } catch (err) {
     const e = err as { code?: string };
     res.status(dbErrorStatus(e)).json({ error: 'Failed to fetch profile' });
@@ -76,6 +83,12 @@ const profileBodySchema = z.object({
   achievements: z.string().trim().max(1000).optional().nullable(),
   avatar_url: httpUrlSchema.optional().nullable(),
   is_public: z.boolean().optional(),
+  // 019 networking discovery: aspiring students are discoverable with a
+  // target college / exam instead of an enrolled college. member_type
+  // is a self-description only — never a role or verification claim.
+  member_type: z.enum(['current_student', 'aspiring_student']).optional(),
+  target_college_id: uuidSchema.optional().nullable(),
+  target_exam: z.string().trim().min(1).max(100).optional().nullable(),
 });
 
 type ProfileBody = z.infer<typeof profileBodySchema>;
@@ -90,7 +103,7 @@ profileRouter.put('/me', validateBody(profileBodySchema), async (req: AuthedRequ
   try {
     const { data: existing, error: existingError } = await sb
       .from('student_profiles')
-      .select('user_id, college_id')
+      .select('user_id, college_id, target_college_id')
       .eq('user_id', req.user!.id)
       .maybeSingle();
     if (existingError) throw existingError;
@@ -105,11 +118,35 @@ profileRouter.put('/me', validateBody(profileBodySchema), async (req: AuthedRequ
         return;
       }
     }
+    // Same published-only rule for a NEW target college reference.
+    if (
+      body.target_college_id &&
+      body.target_college_id !== (existing as { target_college_id?: string } | null)?.target_college_id
+    ) {
+      if (!(await isPublicCollege(sb, body.target_college_id))) {
+        res.status(404).json({ error: 'College not found' });
+        return;
+      }
+    }
     // Only fields present in the body are sent. On update, unmentioned
     // columns keep their values; on first create they take defaults.
     const patch: Record<string, unknown> = { user_id: req.user!.id };
     for (const [key, value] of Object.entries(body)) {
       if (value !== undefined) patch[key] = value;
+    }
+    // De-duplicate skills/interests case-insensitively, keeping the
+    // member's first spelling and order (limits enforced by the schema).
+    for (const key of ['skills', 'interests'] as const) {
+      const arr = patch[key];
+      if (Array.isArray(arr)) {
+        const seen = new Set<string>();
+        patch[key] = arr.filter((item) => {
+          const norm = String(item).trim().toLowerCase();
+          if (!norm || seen.has(norm)) return false;
+          seen.add(norm);
+          return true;
+        });
+      }
     }
     if (existing) {
       const { data, error } = await sb

@@ -43,6 +43,9 @@ const profileSchema = z.object({
   achievements: z.string().trim().max(1000).optional(),
   avatar_url: optionalUrl,
   is_public: z.boolean(),
+  member_type: z.enum(['current_student', 'aspiring_student']),
+  target_college_id: z.string().optional(),
+  target_exam: z.string().trim().max(100).optional(),
 })
 
 type ProfileValues = z.infer<typeof profileSchema>
@@ -207,6 +210,9 @@ export function ProfileEditPage() {
       achievements: '',
       avatar_url: '',
       is_public: true,
+      member_type: 'current_student',
+      target_college_id: '',
+      target_exam: '',
     },
   })
 
@@ -229,6 +235,9 @@ export function ProfileEditPage() {
       achievements: p?.achievements ?? '',
       avatar_url: p?.avatar_url ?? '',
       is_public: p?.is_public ?? true,
+      member_type: p?.member_type === 'aspiring_student' ? 'aspiring_student' : 'current_student',
+      target_college_id: p?.target_college_id ?? '',
+      target_exam: p?.target_exam ?? '',
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded])
@@ -252,6 +261,9 @@ export function ProfileEditPage() {
         achievements: values.achievements?.trim() || null,
         avatar_url: values.avatar_url?.trim() || null,
         is_public: values.is_public,
+        member_type: values.member_type,
+        target_college_id: values.member_type === 'aspiring_student' ? values.target_college_id || null : null,
+        target_exam: values.member_type === 'aspiring_student' ? values.target_exam?.trim() || null : null,
       })
       setSaveMsg('Profile saved.')
       await queryClient.invalidateQueries({ queryKey: ['my-profile'] })
@@ -437,6 +449,59 @@ export function ProfileEditPage() {
           />
         </div>
 
+        <div>
+          <label htmlFor="pe-member-type" className="label">I am a…</label>
+          <Controller
+            name="member_type"
+            control={control}
+            render={({ field }) => (
+              <Select
+                id="pe-member-type"
+                value={field.value}
+                onChange={(e) => field.onChange(e.target.value)}
+                onBlur={field.onBlur}
+              >
+                <option value="current_student">Current student (enrolled in a college)</option>
+                <option value="aspiring_student">Aspiring student (preparing for admission / exams)</option>
+              </Select>
+            )}
+          />
+          <p className="mt-1 text-xs text-slate-600">
+            Aspiring students appear in Discover People with their target college and exam instead
+            of an enrolled college.
+          </p>
+        </div>
+
+        {watch('member_type') === 'aspiring_student' && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="pe-target-college" className="label">Target college</label>
+              <Controller
+                name="target_college_id"
+                control={control}
+                render={({ field }) => (
+                  <Select
+                    id="pe-target-college"
+                    value={field.value ?? ''}
+                    onChange={(e) => field.onChange(e.target.value)}
+                    onBlur={field.onBlur}
+                  >
+                    <option value="">No target college selected</option>
+                    {(colleges.data?.data ?? []).map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </Select>
+                )}
+              />
+            </div>
+            <div>
+              <label htmlFor="pe-target-exam" className="label">Preparing for (exam)</label>
+              <Input id="pe-target-exam" {...register('target_exam')} placeholder="e.g. JEE Main, NEET, CUET" maxLength={100} />
+              {errors.target_exam && <p className="mt-1 text-sm text-danger">{errors.target_exam.message}</p>}
+            </div>
+          </div>
+        )}
+
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="pe-course" className="label">Course</label>
@@ -472,11 +537,11 @@ export function ProfileEditPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="pe-skills" className="label">Skills (comma-separated)</label>
-            <Input id="pe-skills" {...register('skills')} placeholder="React, Python, Design" />
+            <Input id="pe-skills" {...register('skills')} placeholder="React, Python, Design (up to 20)" />
           </div>
           <div>
             <label htmlFor="pe-interests" className="label">Interests (comma-separated)</label>
-            <Input id="pe-interests" {...register('interests')} placeholder="Robotics, Music, Cricket" />
+            <Input id="pe-interests" {...register('interests')} placeholder="Robotics, Music, Cricket (up to 20)" />
           </div>
         </div>
 

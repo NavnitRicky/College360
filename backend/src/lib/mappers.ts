@@ -109,8 +109,15 @@ function emptyPublicProfile(userId: string): Row {
   return {
     user_id: userId,
     full_name: null,
+    // 019: 'current_student' | 'aspiring_student' on student rows,
+    // 'alumni' for alumni rows. Default keeps pre-019 rows meaning
+    // what they always meant.
+    member_type: 'current_student',
     college_id: null,
     college_name: null,
+    target_college_id: null,
+    target_college_name: null,
+    target_exam: null,
     course: null,
     branch: null,
     academic_year: null,
@@ -127,12 +134,17 @@ function emptyPublicProfile(userId: string): Row {
 }
 
 /** student_profiles row -> public profile, or null when absent / not public. */
-export function mapPublicProfile(row: Row | null | undefined, collegeName?: string | null): Row | null {
+export function mapPublicProfile(
+  row: Row | null | undefined,
+  collegeName?: string | null,
+  targetCollegeName?: string | null,
+): Row | null {
   if (!row || row.is_public === false) return null;
   return {
     ...emptyPublicProfile(asString(row.user_id) ?? ''),
     user_id: row.user_id,
     full_name: asString(row.full_name),
+    member_type: row.member_type === 'aspiring_student' ? 'aspiring_student' : 'current_student',
     // Approval workflow: callers resolve collegeName through
     // getCollegeNames (published-only), so a missing name means the
     // college is unpublished (or gone) — hide its id too, not just
@@ -140,6 +152,10 @@ export function mapPublicProfile(row: Row | null | undefined, collegeName?: stri
     // pending/rejected/suspended colleges.
     college_id: collegeName ? asString(row.college_id) : null,
     college_name: collegeName ?? null,
+    // Same published-only rule for an aspiring student's target college.
+    target_college_id: targetCollegeName ? asString(row.target_college_id) : null,
+    target_college_name: targetCollegeName ?? null,
+    target_exam: asString(row.target_exam),
     course: asString(row.course),
     branch: asString(row.branch),
     academic_year: asNumber(row.academic_year),
@@ -159,6 +175,7 @@ export function mapAlumniProfile(row: Row | null | undefined, collegeName?: stri
   return {
     ...emptyPublicProfile(asString(row.user_id) ?? ''),
     user_id: row.user_id,
+    member_type: 'alumni',
     // See mapPublicProfile: unpublished college -> no id either.
     college_id: collegeName ? asString(row.college_id) : null,
     college_name: collegeName ?? null,
