@@ -153,7 +153,7 @@ export function NetworkPage() {
       </form>
       {hasFilters && (
         <p className="mt-3">
-          <Button variant="ghost" size="sm" onClick={resetFilters}>
+          <Button variant="ghost" size="sm" className="min-h-10 sm:min-h-8" onClick={resetFilters}>
             Clear all filters
           </Button>
         </p>
@@ -179,16 +179,16 @@ export function NetworkPage() {
           <>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {students.data.data.map((s) => (
-                <article key={s.user_id} className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:border-slate-300 hover:shadow-md">
+                <article key={s.user_id} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 transition-all hover:border-slate-300 hover:shadow-md">
                   <div className="flex items-start gap-3">
                     <ProfileAvatar profile={s} size="md" />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <h2 className="truncate font-bold text-ink">
                         <Link to={`/network/${s.user_id}`} className="hover:underline">
                           {profileDisplayName(s)}
                         </Link>
                       </h2>
-                      <p className="mt-0.5 text-sm text-muted">{profileSummary(s) || 'Profile details not listed'}</p>
+                      <p className="mt-0.5 break-words text-sm text-muted">{profileSummary(s) || 'Profile details not listed'}</p>
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -207,10 +207,10 @@ export function NetworkPage() {
                   {s.bio && <p className="line-clamp-2 text-sm text-muted">{s.bio}</p>}
                   <MutualConnectionsLine mutuals={s.mutual_connections} />
                   <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
-                    <ConnectButton userId={s.user_id} />
-                    <FollowButton userId={s.user_id} />
-                    <Link to={`/network/${s.user_id}`}>
-                      <Button variant="outline" size="sm">
+                    <ConnectButton userId={s.user_id} className="flex-1 sm:flex-none" />
+                    <FollowButton userId={s.user_id} className="flex-1 sm:flex-none" />
+                    <Link to={`/network/${s.user_id}`} className="flex-1 sm:flex-none">
+                      <Button variant="outline" size="sm" className="min-h-10 w-full sm:min-h-8 sm:w-auto">
                         View profile
                       </Button>
                     </Link>

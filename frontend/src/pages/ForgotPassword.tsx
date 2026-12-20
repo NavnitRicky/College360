@@ -36,27 +36,27 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <div className="container-x flex max-w-md flex-col py-12">
+    <div className="container-x flex max-w-md flex-col py-8 sm:py-12">
       <h1 className="text-2xl font-bold tracking-tight text-slate-900">Forgot your password?</h1>
       <p className="mt-2 text-slate-600">
         Enter the email you signed up with and we will send you a link to set a new password.
       </p>
 
       {sent ? (
-        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" role="status">
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" role="status">
           <MailCheck className="h-8 w-8 text-green-600" aria-hidden />
           <h2 className="mt-3 text-lg font-semibold tracking-tight text-slate-900">Check your inbox</h2>
           <p className="mt-2 text-sm text-slate-600">
-            If an account exists for <span className="font-semibold text-slate-900">{email.trim()}</span>, a
+            If an account exists for <span className="break-all font-semibold text-slate-900">{email.trim()}</span>, a
             password-reset link is on its way. The link expires after an hour — check your spam folder
             if you do not see it.
           </p>
           <p className="mt-4 text-sm text-slate-600">
-            <Link to="/login" className="font-semibold text-royal hover:underline">Back to log in</Link>
+            <Link to="/login" className="inline-flex min-h-10 items-center font-semibold text-royal hover:underline sm:min-h-0">Back to log in</Link>
           </p>
         </div>
       ) : (
-        <form onSubmit={onSubmit} className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <form onSubmit={onSubmit} className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
           <div>
             <label htmlFor="fp-email" className="label">Email</label>
             <Input

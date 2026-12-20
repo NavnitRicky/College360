@@ -27,33 +27,33 @@ export function ExamsPage() {
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {exams.data.data.map((e) => (
-              <Card key={e.id} className="p-5 transition hover:border-slate-300 hover:shadow-md">
+              <Card key={e.id} className="p-4 transition sm:p-5 hover:border-slate-300 hover:shadow-md">
                 <CardContent className="px-0 py-0">
                   <div className="flex items-start gap-3">
                     <span className="icon-chip">
                       <ClipboardList className="h-5 w-5" aria-hidden />
                     </span>
-                    <div>
-                      <Link to={`/exams/${e.slug}`} className="font-bold text-navy hover:text-royal">
+                    <div className="min-w-0">
+                      <Link to={`/exams/${e.slug}`} className="break-words font-bold text-navy hover:text-royal">
                         {e.name}
                       </Link>
-                      <p className="mt-0.5 text-sm text-muted">{e.conducting_body ?? 'Conducting body not listed'}</p>
+                      <p className="mt-0.5 break-words text-sm text-muted">{e.conducting_body ?? 'Conducting body not listed'}</p>
                     </div>
                   </div>
                   <div className="mt-3"><DemoBadgeIf status={e.verification_status} /></div>
                   {e.description && <p className="mt-3 line-clamp-2 text-sm text-muted">{e.description}</p>}
                   {e.dates && e.dates.length > 0 && (
-                    <p className="mt-3 flex items-center gap-1.5 text-sm text-muted">
-                      <CalendarDays className="h-4 w-4 text-royal" aria-hidden />
+                    <p className="mt-3 flex items-start gap-1.5 text-sm text-muted">
+                      <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-royal" aria-hidden />
                       {e.dates.length} date{e.dates.length === 1 ? '' : 's'} listed
                     </p>
                   )}
-                  <div className="mt-4 flex gap-4">
-                    <Link to={`/exams/${e.slug}`} className="text-sm font-semibold text-royal hover:underline">
+                  <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1">
+                    <Link to={`/exams/${e.slug}`} className="inline-flex min-h-10 items-center text-sm font-semibold text-royal hover:underline">
                       View details →
                     </Link>
                     {e.website && (
-                      <a href={e.website.startsWith('http') ? e.website : `https://${e.website}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-sm font-semibold text-royal hover:underline">
+                      <a href={e.website.startsWith('http') ? e.website : `https://${e.website}`} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-royal hover:underline">
                         Official site <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                       </a>
                     )}

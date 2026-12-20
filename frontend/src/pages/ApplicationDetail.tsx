@@ -221,7 +221,7 @@ export function ApplicationDetailPage() {
 
   return (
     <div className="container-x py-8">
-      <Link to="/applications" className="text-sm font-semibold text-royal hover:underline">
+      <Link to="/applications" className="inline-flex min-h-10 items-center text-sm font-semibold text-royal hover:underline sm:min-h-0">
         ← My applications
       </Link>
 
@@ -234,8 +234,8 @@ export function ApplicationDetailPage() {
       ) : (
         <>
           <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <div className="min-w-0 flex-1 basis-60">
+              <h1 className="break-words text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
                 {app.college_slug ? (
                   <Link to={`/colleges/${app.college_slug}`} className="text-navy hover:text-royal">
                     {app.college_name ?? 'College'}
@@ -245,12 +245,12 @@ export function ApplicationDetailPage() {
                 )}
                 {app.course_name ? ` — ${app.course_name}` : ''}
               </h1>
-              <p className="mt-1 text-slate-600">
+              <p className="mt-1 break-all text-slate-600">
                 {app.application_number}
                 {app.created_at ? ` · Created ${formatDate(app.created_at)}` : ''}
               </p>
             </div>
-            <Badge tone={STATUS_TONES[app.status]}>{APPLICATION_STATUS_LABELS[app.status]}</Badge>
+            <Badge tone={STATUS_TONES[app.status]} className="shrink-0">{APPLICATION_STATUS_LABELS[app.status]}</Badge>
           </div>
 
           {actionError && (
@@ -272,7 +272,7 @@ export function ApplicationDetailPage() {
                     {payError && (
                       <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{payError}</p>
                     )}
-                    <Button onClick={payFee} disabled={payState === 'working'}>
+                    <Button className="w-full sm:w-auto" onClick={payFee} disabled={payState === 'working'}>
                       {payState === 'working' && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
                       <IndianRupee className="h-4 w-4" aria-hidden /> Pay application fee
                     </Button>
@@ -282,7 +282,7 @@ export function ApplicationDetailPage() {
             </Card>
           )}
 
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <div className="mt-6 grid min-w-0 gap-6 lg:grid-cols-2">
             {/* Details */}
             <Card>
               <CardHeader title="Application details" />
@@ -290,8 +290,8 @@ export function ApplicationDetailPage() {
                 <dl className="grid gap-3 text-sm sm:grid-cols-2">
                   {detailEntries(app.personal_details).map(([k, v]) => (
                     <div key={k}>
-                      <dt className="font-medium capitalize text-muted">{k}</dt>
-                      <dd className="text-ink">{v}</dd>
+                      <dt className="break-words font-medium capitalize text-muted">{k}</dt>
+                      <dd className="break-all text-ink">{v}</dd>
                     </div>
                   ))}
                 </dl>
@@ -302,15 +302,15 @@ export function ApplicationDetailPage() {
                   <dl className="mt-2 grid gap-3 text-sm sm:grid-cols-2">
                     {detailEntries(app.academic_details).map(([k, v]) => (
                       <div key={k}>
-                        <dt className="font-medium capitalize text-muted">{k}</dt>
-                        <dd className="text-ink">{v}</dd>
+                        <dt className="break-words font-medium capitalize text-muted">{k}</dt>
+                        <dd className="break-all text-ink">{v}</dd>
                       </div>
                     ))}
                   </dl>
                 )}
                 {app.status === 'draft' && (
-                  <div className="mt-5 flex gap-2">
-                    <Button variant="outline" size="sm" onClick={() => navigate(`/applications/new?college=${app.college_slug ?? ''}`)}>
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    <Button variant="outline" size="sm" className="min-h-10 w-full sm:min-h-8 sm:w-auto" onClick={() => navigate(`/applications/new?college=${app.college_slug ?? ''}`)}>
                       Continue application
                     </Button>
                   </div>
@@ -340,7 +340,7 @@ export function ApplicationDetailPage() {
                           <p className="text-sm font-semibold text-ink">
                             {APPLICATION_STATUS_LABELS[h.to_status as ApplicationStatus] ?? h.to_status}
                           </p>
-                          {h.note && <p className="text-sm text-muted">{h.note}</p>}
+                          {h.note && <p className="break-words text-sm text-muted">{h.note}</p>}
                           {h.created_at && <p className="text-xs text-muted">{formatDate(h.created_at)}</p>}
                         </li>
                       )
@@ -364,12 +364,12 @@ export function ApplicationDetailPage() {
                 <ul className="space-y-2">
                   {app.documents.map((d) => (
                     <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-2 text-sm">
-                      <span className="flex items-center gap-2 text-ink">
-                        <FileText className="h-4 w-4 text-royal" aria-hidden />
+                      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2 break-all text-ink">
+                        <FileText className="h-4 w-4 shrink-0 text-royal" aria-hidden />
                         {d.file_name}
                         <Badge tone="outline">{d.document_type}</Badge>
                       </span>
-                      <span className="text-xs text-muted">
+                      <span className="shrink-0 text-xs text-muted">
                         {(d.file_size / 1024).toFixed(0)} KB
                         {d.created_at ? ` · ${formatDate(d.created_at)}` : ''}
                       </span>
@@ -393,13 +393,14 @@ export function ApplicationDetailPage() {
                 <div>
                   <label className="label" htmlFor="doc-file">File (PDF, JPG, PNG — max 10 MB)</label>
                   <Input
+                    className="min-w-0"
                     id="doc-file"
                     type="file"
                     accept="application/pdf,image/jpeg,image/png"
                     onChange={(e) => setDocFile(e.target.files?.[0] ?? null)}
                   />
                 </div>
-                <Button onClick={uploadDocument} disabled={!docFile || uploading}>
+                <Button className="w-full sm:w-auto" onClick={uploadDocument} disabled={!docFile || uploading}>
                   {uploading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" aria-hidden />}
                   {uploading ? 'Uploading…' : 'Upload'}
                 </Button>
@@ -415,21 +416,21 @@ export function ApplicationDetailPage() {
           {WITHDRAWABLE.includes(app.status) && (
             <Card className="mt-6">
               <CardContent className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-muted">
+                <p className="min-w-0 flex-1 basis-64 text-sm text-muted">
                   Withdrawing is final for this college and course — a withdrawn application blocks
                   re-application to the same college and course.
                 </p>
                 {confirmWithdraw ? (
-                  <span className="flex gap-2">
-                    <Button variant="danger" size="sm" onClick={withdraw} disabled={withdrawing}>
+                  <span className="flex w-full flex-wrap gap-2 sm:w-auto">
+                    <Button variant="danger" size="sm" className="min-h-12 flex-1 px-3 sm:min-h-8 sm:flex-none" onClick={withdraw} disabled={withdrawing}>
                       {withdrawing ? 'Withdrawing…' : 'Yes, withdraw this application'}
                     </Button>
-                    <Button variant="outline" size="sm" onClick={() => setConfirmWithdraw(false)}>
+                    <Button variant="outline" size="sm" className="min-h-12 flex-1 sm:min-h-8 sm:flex-none" onClick={() => setConfirmWithdraw(false)}>
                       Keep it
                     </Button>
                   </span>
                 ) : (
-                  <Button variant="danger" size="sm" onClick={() => setConfirmWithdraw(true)}>
+                  <Button variant="danger" size="sm" className="min-h-10 w-full sm:min-h-8 sm:w-auto" onClick={() => setConfirmWithdraw(true)}>
                     Withdraw application
                   </Button>
                 )}

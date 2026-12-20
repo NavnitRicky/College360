@@ -11,10 +11,10 @@ export function LoadingSkeleton({ lines = 3 }: { lines?: number }) {
 
 export function CollegeCardSkeleton() {
   return (
-    <div className="card animate-pulse p-5" aria-busy="true" aria-label="Loading college">
+    <div className="card animate-pulse p-4 sm:p-5" aria-busy="true" aria-label="Loading college">
       <div className="mb-3 flex items-center gap-3">
-        <div className="skeleton h-11 w-11 rounded-xl" />
-        <div className="flex-1 space-y-2">
+        <div className="skeleton h-11 w-11 shrink-0 rounded-xl" />
+        <div className="min-w-0 flex-1 space-y-2">
           <div className="skeleton h-4 w-3/4" />
           <div className="skeleton h-3 w-1/2" />
         </div>
@@ -36,7 +36,7 @@ export function ListSkeleton({ rows = 3 }: { rows?: number }) {
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="card flex items-start gap-3 p-4">
           <div className="skeleton h-10 w-10 shrink-0 rounded-xl" />
-          <div className="flex-1 space-y-2">
+          <div className="min-w-0 flex-1 space-y-2">
             <div className="skeleton h-4 w-2/3" />
             <div className="skeleton h-3 w-full" />
             <div className="skeleton h-3 w-1/2" />

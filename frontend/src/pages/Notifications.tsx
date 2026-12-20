@@ -55,13 +55,13 @@ function NotificationRow({
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
-            <span className={`text-sm ${unread ? 'font-bold text-slate-900' : 'font-medium text-slate-900'}`}>
+            <span className={`min-w-0 break-words text-sm ${unread ? 'font-bold text-slate-900' : 'font-medium text-slate-900'}`}>
               {item.title}
             </span>
             {unread && <Badge tone="blue">Unread</Badge>}
-            <span className="text-xs text-slate-500">{timeAgo(item.created_at)}</span>
+            <span className="shrink-0 text-xs text-slate-500">{timeAgo(item.created_at)}</span>
           </span>
-          {item.body && <span className="mt-0.5 block text-sm text-slate-600">{item.body}</span>}
+          {item.body && <span className="mt-0.5 block break-words text-sm text-slate-600">{item.body}</span>}
           {link && (
             <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-royal">
               {isInternal ? 'Open' : 'Open link'}
@@ -73,7 +73,7 @@ function NotificationRow({
     </>
   )
 
-  const rowClass = `block w-full rounded-2xl border px-4 py-3 text-left transition-all ${
+  const rowClass = `block min-h-11 w-full rounded-2xl border px-3 py-3 text-left transition-all sm:px-4 ${
     unread
       ? 'border-slate-300 bg-white shadow-sm hover:shadow-md'
       : 'border-slate-200 bg-white shadow-sm hover:border-slate-300'
@@ -172,7 +172,7 @@ export function NotificationsPage() {
   return (
     <div className="container-x max-w-3xl py-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0 flex-1 basis-56">
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Notifications</h1>
           <p className="mt-1 text-slate-600">
             {unreadCount > 0
@@ -181,7 +181,7 @@ export function NotificationsPage() {
           </p>
         </div>
         {unreadCount > 0 && (
-          <Button variant="outline" size="sm" disabled={markingAll} onClick={markAllRead}>
+          <Button variant="outline" size="sm" className="min-h-10 w-full sm:min-h-8 sm:w-auto" disabled={markingAll} onClick={markAllRead}>
             <CheckCheck className="h-4 w-4" aria-hidden /> {markingAll ? 'Marking…' : 'Mark all read'}
           </Button>
         )}

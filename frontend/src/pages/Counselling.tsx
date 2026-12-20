@@ -235,9 +235,9 @@ export function CounsellingPage() {
         exam and year.
       </p>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[380px_1fr]">
+      <div className="mt-6 grid min-w-0 gap-6 lg:grid-cols-[380px_1fr]">
         {/* Left: records + new record form */}
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <Card>
             <CardHeader title="Add a counselling record" subtitle="Saving the same exam and year again updates your rank — it never resets your round." />
             <CardContent>
@@ -247,7 +247,7 @@ export function CounsellingPage() {
                   <Input id="exam" {...register('exam')} placeholder="e.g. JEE Main" />
                   {errors.exam && <p className="mt-1 text-xs text-red-600">{errors.exam.message}</p>}
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-2 sm:gap-3">
                   <div>
                     <label className="label" htmlFor="rank">Rank</label>
                     <Input id="rank" type="number" min={1} step={1} {...register('rank')} placeholder="e.g. 1234" />
@@ -266,7 +266,7 @@ export function CounsellingPage() {
                 {formError && (
                   <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{formError}</p>
                 )}
-                <Button type="submit" disabled={isSubmitting}>
+                <Button type="submit" className="w-full sm:w-auto" disabled={isSubmitting}>
                   {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
                   Save record
                 </Button>
@@ -294,14 +294,14 @@ export function CounsellingPage() {
                       <button
                         type="button"
                         onClick={() => setSelectedId(r.id)}
-                        className={`w-full rounded-lg border px-3 py-2 text-left transition ${
+                        className={`min-h-11 w-full rounded-lg border px-3 py-2.5 text-left transition sm:py-2 ${
                           selected?.id === r.id ? 'border-navy bg-navy-50' : 'border-slate-200 hover:border-navy'
                         }`}
                         aria-current={selected?.id === r.id}
                       >
-                        <span className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-ink">{r.exam} {r.year}</span>
-                          <Badge tone={r.allotment_status === 'none' ? 'default' : 'green'}>
+                        <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                          <span className="min-w-0 break-words font-semibold text-ink">{r.exam} {r.year}</span>
+                          <Badge tone={r.allotment_status === 'none' ? 'default' : 'green'} className="shrink-0">
                             {ALLOTMENT_LABELS[r.allotment_status]}
                           </Badge>
                         </span>
@@ -319,7 +319,7 @@ export function CounsellingPage() {
         </div>
 
         {/* Right: selected record detail */}
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           {actionError && (
             <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{actionError}</p>
           )}
@@ -347,16 +347,18 @@ export function CounsellingPage() {
                       <Button
                         variant="outline"
                         size="sm"
+                        className="min-h-11 min-w-11 shrink-0 sm:min-h-8 sm:min-w-0"
                         aria-label="Previous round"
                         disabled={selected.current_round <= 1}
                         onClick={() => updateSelected({ current_round: selected.current_round - 1 })}
                       >
                         <Minus className="h-4 w-4" aria-hidden />
                       </Button>
-                      <span className="min-w-16 text-center text-xl font-bold text-ink">Round {selected.current_round}</span>
+                      <span className="min-w-[5.5rem] flex-1 text-center text-xl font-bold text-ink sm:flex-none">Round {selected.current_round}</span>
                       <Button
                         variant="outline"
                         size="sm"
+                        className="min-h-11 min-w-11 shrink-0 sm:min-h-8 sm:min-w-0"
                         aria-label="Next round"
                         onClick={() => updateSelected({ current_round: selected.current_round + 1 })}
                       >
@@ -384,7 +386,7 @@ export function CounsellingPage() {
                       role="switch"
                       aria-checked={selected.document_verified}
                       onClick={() => updateSelected({ document_verified: !selected.document_verified })}
-                      className={`mt-2 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold transition ${
+                      className={`mt-2 inline-flex min-h-11 items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold transition sm:min-h-0 sm:py-1.5 ${
                         selected.document_verified ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-600'
                       }`}
                     >
@@ -430,7 +432,7 @@ export function CounsellingPage() {
                         ))}
                       </Select>
                     </div>
-                    <Button onClick={addPreference} disabled={!prefCollege}>
+                    <Button className="w-full sm:w-auto" onClick={addPreference} disabled={!prefCollege}>
                       Add preference
                     </Button>
                   </div>
@@ -450,24 +452,24 @@ export function CounsellingPage() {
                     ) : (
                       <ol className="space-y-2">
                         {preferences.data.data.map((p, i) => (
-                          <li key={p.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-2">
-                            <span className="flex items-center gap-3">
+                          <li key={p.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 px-2 py-2 sm:px-3">
+                            <span className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
                               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-navy text-xs font-bold text-white">
                                 {p.preference_order}
                               </span>
-                              <span>
-                                <span className="block text-sm font-semibold text-ink">{p.college_name ?? 'College'}</span>
-                                {p.course_name && <span className="block text-xs text-muted">{p.course_name}</span>}
+                              <span className="min-w-0">
+                                <span className="block break-words text-sm font-semibold text-ink">{p.college_name ?? 'College'}</span>
+                                {p.course_name && <span className="block break-words text-xs text-muted">{p.course_name}</span>}
                               </span>
                             </span>
-                            <span className="flex items-center gap-1">
-                              <Button variant="ghost" size="sm" aria-label={`Move ${p.college_name ?? 'preference'} up`} disabled={i === 0} onClick={() => movePreference(i, -1)}>
+                            <span className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+                              <Button variant="ghost" size="sm" className="min-h-10 min-w-10 px-2 sm:min-h-8 sm:min-w-0 sm:px-3" aria-label={`Move ${p.college_name ?? 'preference'} up`} disabled={i === 0} onClick={() => movePreference(i, -1)}>
                                 <ArrowUp className="h-4 w-4" aria-hidden />
                               </Button>
-                              <Button variant="ghost" size="sm" aria-label={`Move ${p.college_name ?? 'preference'} down`} disabled={i === preferences.data.data.length - 1} onClick={() => movePreference(i, 1)}>
+                              <Button variant="ghost" size="sm" className="min-h-10 min-w-10 px-2 sm:min-h-8 sm:min-w-0 sm:px-3" aria-label={`Move ${p.college_name ?? 'preference'} down`} disabled={i === preferences.data.data.length - 1} onClick={() => movePreference(i, 1)}>
                                 <ArrowDown className="h-4 w-4" aria-hidden />
                               </Button>
-                              <Button variant="ghost" size="sm" aria-label={`Remove ${p.college_name ?? 'preference'}`} onClick={() => deletePreference(p.id)}>
+                              <Button variant="ghost" size="sm" className="min-h-10 min-w-10 px-2 sm:min-h-8 sm:min-w-0 sm:px-3" aria-label={`Remove ${p.college_name ?? 'preference'}`} onClick={() => deletePreference(p.id)}>
                                 <Trash2 className="h-4 w-4 text-red-600" aria-hidden />
                               </Button>
                             </span>
@@ -533,7 +535,7 @@ export function CounsellingPage() {
                     </ul>
                   )}
                   <details className="mt-4 text-sm text-muted">
-                    <summary className="cursor-pointer font-medium text-ink">How rounds work</summary>
+                    <summary className="min-h-10 cursor-pointer py-2 font-medium text-ink sm:min-h-0 sm:py-0">How rounds work</summary>
                     <p className="mt-2">
                       Each counselling round allots seats by rank and preference order. If you are allotted a
                       seat you can accept it, wait for an upgrade in the next round, or withdraw. Update the
@@ -547,7 +549,7 @@ export function CounsellingPage() {
         </div>
       </div>
 
-      <p className="mt-6 flex items-center gap-2 text-xs text-muted">
+      <p className="mt-6 flex items-start gap-2 text-xs text-muted">
         <ChevronUp className="h-4 w-4 shrink-0 text-royal" aria-hidden />
         Preference order is what counselling uses — put the college and course you want most at the top.
       </p>

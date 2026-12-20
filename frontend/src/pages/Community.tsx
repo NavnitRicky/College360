@@ -121,22 +121,22 @@ function CommentThread({
   }
 
   const renderComment = (c: Comment, isReply: boolean) => (
-    <div key={c.id} className={isReply ? 'ml-6 border-l-2 border-slate-200 pl-3' : ''}>
+    <div key={c.id} className={isReply ? 'ml-4 border-l-2 border-slate-200 pl-2.5 sm:ml-6 sm:pl-3' : ''}>
       <div className="flex items-start gap-2">
         <ProfileAvatar profile={c.author} size="xs" />
         <div className="min-w-0 flex-1">
           <p className="text-sm">
-            <Link to={`/network/${c.author.user_id}`} className="font-semibold text-ink hover:underline">
+            <Link to={`/network/${c.author.user_id}`} className="break-words font-semibold text-ink hover:underline">
               {profileDisplayName(c.author)}
             </Link>
             <span className="ml-2 text-xs text-muted">{timeAgo(c.created_at)}</span>
           </p>
-          <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-ink">{c.body}</p>
-          <div className="mt-1 flex gap-3">
+          <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-ink [overflow-wrap:anywhere]">{c.body}</p>
+          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
             {!isReply && (
               <button
                 type="button"
-                className="text-xs font-semibold text-royal hover:underline"
+                className="inline-flex min-h-9 items-center px-1 text-xs font-semibold text-royal hover:underline sm:min-h-0 sm:px-0"
                 onClick={() => {
                   setReplyTo(replyTo === c.id ? null : c.id)
                   setDraft('')
@@ -147,7 +147,7 @@ function CommentThread({
             )}
             <button
               type="button"
-              className="flex items-center gap-1 text-xs font-semibold text-muted hover:text-danger"
+              className="inline-flex min-h-9 items-center gap-1 px-1 text-xs font-semibold text-muted hover:text-danger sm:min-h-0 sm:px-0"
               onClick={() => reportComment(c)}
               disabled={reportedIds.has(c.id)}
             >
@@ -163,13 +163,14 @@ function CommentThread({
               }}
             >
               <Input
+                className="min-w-0 flex-1"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="Write a reply…"
                 aria-label="Write a reply"
                 maxLength={2000}
               />
-              <Button type="submit" size="sm" disabled={busy || draft.trim().length === 0}>
+              <Button type="submit" size="sm" className="min-h-11 shrink-0 self-center sm:min-h-8" disabled={busy || draft.trim().length === 0}>
                 Reply
               </Button>
             </form>
@@ -185,7 +186,7 @@ function CommentThread({
     return (
       <p className="mt-3 text-sm text-danger">
         Could not load comments.{' '}
-        <button type="button" className="font-semibold text-royal hover:underline" onClick={() => comments.refetch()}>
+        <button type="button" className="inline-flex min-h-9 items-center font-semibold text-royal hover:underline sm:min-h-0" onClick={() => comments.refetch()}>
           Try again
         </button>
       </p>
@@ -207,6 +208,7 @@ function CommentThread({
         }}
       >
         <Input
+          className="min-w-0 flex-1"
           value={topDraft}
           onChange={(e) => setTopDraft(e.target.value)}
           placeholder={user ? 'Write a comment…' : 'Log in to comment'}
@@ -216,7 +218,7 @@ function CommentThread({
             if (!user) onLoginNeeded()
           }}
         />
-        <Button type="submit" size="sm" disabled={busy || topDraft.trim().length === 0}>
+        <Button type="submit" size="sm" className="min-h-11 shrink-0 self-center sm:min-h-8" disabled={busy || topDraft.trim().length === 0}>
           Comment
         </Button>
       </form>
@@ -238,7 +240,7 @@ function CommentThread({
               required
             />
           </div>
-          <Button type="submit" disabled={reportReason.trim().length === 0}>Send report</Button>
+          <Button type="submit" className="w-full sm:w-auto" disabled={reportReason.trim().length === 0}>Send report</Button>
         </form>
       </Dialog>
     </div>
@@ -373,19 +375,19 @@ function PostCard({ post, onLoginNeeded }: { post: CommunityPost; onLoginNeeded:
   const isOwn = user?.id === post.author_id
 
   return (
-    <article id={`post-${post.id}`} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:border-slate-300 hover:shadow-md">
-      <div className="flex items-start gap-3">
+    <article id={`post-${post.id}`} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 transition-all hover:border-slate-300 hover:shadow-md">
+      <div className="flex flex-wrap items-start gap-3">
         <ProfileAvatar profile={post.author} size="sm" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-44">
           <p className="text-sm">
-            <Link to={`/network/${post.author.user_id}`} className="font-semibold text-ink hover:underline">
+            <Link to={`/network/${post.author.user_id}`} className="break-words font-semibold text-ink hover:underline">
               {profileDisplayName(post.author)}
             </Link>
             <span className="ml-2 text-xs text-muted">{timeAgo(post.created_at)}</span>
           </p>
-          {post.author.college_name && <p className="text-xs text-muted">{post.author.college_name}</p>}
+          {post.author.college_name && <p className="break-words text-xs text-muted">{post.author.college_name}</p>}
         </div>
-        <span className="flex flex-wrap justify-end gap-2">
+        <span className="flex max-w-full flex-wrap justify-end gap-2 max-sm:order-3 max-sm:w-full max-sm:justify-start max-sm:pl-[52px]">
           {post.post_type && (
             <Badge tone="blue">{post.post_type}</Badge>
           )}
@@ -393,39 +395,40 @@ function PostCard({ post, onLoginNeeded }: { post: CommunityPost; onLoginNeeded:
         </span>
       </div>
 
-      <p className="mt-3 whitespace-pre-wrap break-words leading-relaxed text-ink">{post.body}</p>
+      <p className="mt-3 whitespace-pre-wrap break-words leading-relaxed text-ink [overflow-wrap:anywhere]">{post.body}</p>
 
       <div className="mt-4 flex flex-wrap items-center gap-1 border-t border-slate-100 pt-3">
-        <Button variant="ghost" size="sm" disabled={busy} onClick={toggleLike} aria-pressed={liked} aria-label={liked ? 'Unlike this post' : 'Like this post'}>
+        <Button variant="ghost" size="sm" className="min-h-10 sm:min-h-8 px-2" disabled={busy} onClick={toggleLike} aria-pressed={liked} aria-label={liked ? 'Unlike this post' : 'Like this post'}>
           <Heart className={`h-4 w-4 ${liked ? 'fill-red-500 text-red-500' : ''}`} aria-hidden />
           {likeCount} {likeCount === 1 ? 'like' : 'likes'}
         </Button>
         <Button
           variant="ghost"
           size="sm"
+          className="min-h-10 sm:min-h-8 px-2"
           onClick={() => setShowComments((v) => !v)}
           aria-expanded={showComments}
         >
           <MessageSquare className="h-4 w-4" aria-hidden />
           {post.comment_count} {post.comment_count === 1 ? 'comment' : 'comments'}
         </Button>
-        <Button variant="ghost" size="sm" disabled={busy} onClick={toggleBookmark} aria-pressed={bookmarked} aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark this post'}>
+        <Button variant="ghost" size="sm" className="min-h-10 sm:min-h-8 px-2" disabled={busy} onClick={toggleBookmark} aria-pressed={bookmarked} aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark this post'}>
           {bookmarked ? <BookmarkCheck className="h-4 w-4 text-royal" aria-hidden /> : <Bookmark className="h-4 w-4" aria-hidden />}
           {bookmarked ? 'Saved' : 'Save'}
         </Button>
-        <Button variant="ghost" size="sm" onClick={sharePost} aria-label="Share this post">
+        <Button variant="ghost" size="sm" className="min-h-10 sm:min-h-8 px-2" onClick={sharePost} aria-label="Share this post">
           <Share2 className="h-4 w-4" aria-hidden /> Share
         </Button>
-        <span className="ml-auto flex gap-1">
+        <span className="ml-auto flex flex-wrap justify-end gap-1">
           {reportDone ? (
             <span className="px-2 py-1 text-xs font-semibold text-green-700">Reported — thanks</span>
           ) : (
-            <Button variant="ghost" size="sm" onClick={() => setReportOpen(true)}>
+            <Button variant="ghost" size="sm" className="min-h-10 sm:min-h-8 px-2" onClick={() => setReportOpen(true)}>
               <Flag className="h-4 w-4" aria-hidden /> Report
             </Button>
           )}
           {isOwn && (
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setDeleteOpen(true)} aria-label="Delete this post">
+            <Button variant="ghost" size="sm" className="min-h-10 sm:min-h-8 px-2" disabled={busy} onClick={() => setDeleteOpen(true)} aria-label="Delete this post">
               <Trash2 className="h-4 w-4 text-danger" aria-hidden /> Delete
             </Button>
           )}
@@ -454,7 +457,7 @@ function PostCard({ post, onLoginNeeded }: { post: CommunityPost; onLoginNeeded:
               required
             />
           </div>
-          <Button type="submit" disabled={busy || reportReason.trim().length === 0}>
+          <Button type="submit" className="w-full sm:w-auto" disabled={busy || reportReason.trim().length === 0}>
             {busy ? 'Sending…' : 'Send report'}
           </Button>
         </form>
@@ -462,11 +465,11 @@ function PostCard({ post, onLoginNeeded }: { post: CommunityPost; onLoginNeeded:
 
       <Dialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title="Delete this post?">
         <p className="text-sm text-muted">This cannot be undone. Comments on this post will be deleted too.</p>
-        <div className="mt-4 flex gap-2">
-          <Button variant="danger" disabled={busy} onClick={deletePost}>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button variant="danger" className="flex-1 sm:flex-none" disabled={busy} onClick={deletePost}>
             {busy ? 'Deleting…' : 'Delete post'}
           </Button>
-          <Button variant="outline" onClick={() => setDeleteOpen(false)}>Cancel</Button>
+          <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => setDeleteOpen(false)}>Cancel</Button>
         </div>
       </Dialog>
     </article>
@@ -542,7 +545,7 @@ export function CommunityPage() {
       <p className="mt-1 text-slate-600">Questions, notes and discussions from students across colleges.</p>
 
       {/* Composer — auth-gated */}
-      <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         {user ? (
           <form onSubmit={submitPost} className="space-y-3">
             <label htmlFor="new-post" className="label">Share something with the community</label>
@@ -584,7 +587,7 @@ export function CommunityPage() {
                 maxLength={100}
                 className="sm:w-56"
               />
-              <Button type="submit" disabled={posting || body.trim().length === 0} className="ml-auto">
+              <Button type="submit" disabled={posting || body.trim().length === 0} className="w-full sm:ml-auto sm:w-auto">
                 {posting ? 'Posting…' : 'Post'}
               </Button>
             </div>
@@ -596,9 +599,9 @@ export function CommunityPage() {
         ) : (
           <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-muted">Log in to post, like, comment and save posts in the community.</p>
-            <div className="flex gap-2">
-              <Link to="/login"><Button>Log in</Button></Link>
-              <Link to="/register"><Button variant="outline">Create account</Button></Link>
+            <div className="flex w-full gap-2 sm:w-auto">
+              <Link to="/login" className="flex-1 sm:flex-none"><Button className="w-full sm:w-auto">Log in</Button></Link>
+              <Link to="/register" className="flex-1 sm:flex-none"><Button variant="outline" className="w-full sm:w-auto">Create account</Button></Link>
             </div>
           </div>
         )}
@@ -641,8 +644,8 @@ export function CommunityPage() {
             <option key={t.value} value={t.value}>{t.label}</option>
           ))}
         </Select>
-        <div className="ml-auto flex items-center gap-2">
-          <label htmlFor="community-sort" className="text-sm font-medium text-ink">Sort by</label>
+        <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
+          <label htmlFor="community-sort" className="shrink-0 text-sm font-medium text-ink">Sort by</label>
           <Select
             id="community-sort"
             value={sort}
@@ -650,7 +653,7 @@ export function CommunityPage() {
               setSort(e.target.value as 'latest' | 'trending')
               setPage(1)
             }}
-            className="w-36"
+            className="min-w-0 flex-1 sm:w-36 sm:flex-none"
           >
             <option value="latest">Latest</option>
             <option value="trending">Trending</option>

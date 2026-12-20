@@ -107,7 +107,7 @@ function LinkListCard({
         <div className="flex flex-col gap-2">
           {links.map((l) => (
             <Link key={l.to} to={l.to}>
-              <Button variant="outline" size="sm" className="w-full justify-start">
+              <Button variant="outline" size="sm" className="min-h-10 w-full justify-start text-left sm:min-h-8">
                 {l.icon} {l.label}
               </Button>
             </Link>
@@ -379,26 +379,26 @@ export function DashboardPage() {
       <h1 className="page-title">Dashboard</h1>
       <p className="page-subtitle">Your saved colleges, applications, messages and recommendations — all from your real data.</p>
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-[320px_1fr]">
+      <div className="mt-6 grid min-w-0 gap-5 lg:grid-cols-[320px_1fr]">
         {/* Left column */}
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <Card>
             <CardHeader
               title="Profile"
               action={
-                <Button variant="ghost" size="sm" onClick={() => setEditing((v) => !v)}>
+                <Button variant="ghost" size="sm" className="min-h-10 sm:min-h-8" onClick={() => setEditing((v) => !v)}>
                   <Pencil className="h-4 w-4" aria-hidden /> {editing ? 'Cancel' : 'Edit'}
                 </Button>
               }
             />
             <CardContent>
               <div className="flex items-center gap-3">
-                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-navy text-white">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-navy text-white">
                   <User className="h-6 w-6" aria-hidden />
                 </span>
-                <div>
-                  <p className="font-bold text-slate-900">{fullName || 'No name set'}</p>
-                  <p className="text-sm text-slate-600">{user?.email}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="break-words font-bold text-slate-900">{fullName || 'No name set'}</p>
+                  <p className="break-all text-sm text-slate-600">{user?.email}</p>
                   <Badge tone="navy" className="mt-1">{roleLabel}</Badge>
                 </div>
               </div>
@@ -429,7 +429,7 @@ export function DashboardPage() {
                     />
                     {errors.role && <p className="mt-1 text-sm text-danger">{errors.role.message}</p>}
                   </div>
-                  <Button type="submit" disabled={isSubmitting}>
+                  <Button type="submit" className="w-full sm:w-auto" disabled={isSubmitting}>
                     {isSubmitting ? 'Saving…' : 'Save profile'}
                   </Button>
                   {profileMsg && <p className="text-sm text-slate-600" role="status">{profileMsg}</p>}
@@ -532,14 +532,14 @@ export function DashboardPage() {
         </div>
 
         {/* Right column */}
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           {/* Verified Student Connect — real bookings/requests/minutes */}
           <section aria-label="Student Connect">
-            <div className="mb-3 flex items-center justify-between gap-3">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <h2 className="section-title flex items-center gap-2">
                 <BadgeCheck className="h-5 w-5 text-royal" aria-hidden /> Student Connect
               </h2>
-              <Link to="/student-connect/my" className="text-sm font-medium text-royal hover:underline">
+              <Link to="/student-connect/my" className="shrink-0 py-1 text-sm font-medium text-royal hover:underline sm:py-0">
                 Open →
               </Link>
             </div>
@@ -554,9 +554,9 @@ export function DashboardPage() {
             ) : (
               <Card>
                 <CardContent>
-                  <dl className="grid grid-cols-3 gap-3 text-center">
+                  <dl className="grid grid-cols-3 gap-2 text-center sm:gap-3">
                     <div>
-                      <dt className="text-xs text-muted">Active bookings</dt>
+                      <dt className="break-words text-[11px] leading-tight text-muted sm:text-xs">Active bookings</dt>
                       <dd className="mt-1 text-xl font-extrabold text-ink">
                         {(scConsultations.data?.data ?? []).filter((c) =>
                           ['payment_pending', 'confirmed', 'mentor_notified', 'accepted', 'contact_pending', 'consultation_started', 'sla_breached', 'refund_pending'].includes(c.status),
@@ -564,13 +564,13 @@ export function DashboardPage() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-muted">Free requests waiting</dt>
+                      <dt className="break-words text-[11px] leading-tight text-muted sm:text-xs">Free requests waiting</dt>
                       <dd className="mt-1 text-xl font-extrabold text-ink">
                         {(scFreeRequests.data?.data ?? []).filter((r) => r.status === 'pending').length}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-muted">Subscription minutes</dt>
+                      <dt className="break-words text-[11px] leading-tight text-muted sm:text-xs">Subscription minutes</dt>
                       <dd className="mt-1 text-xl font-extrabold text-ink">
                         {(scSubscriptions.data?.data ?? [])
                           .filter((sub) => sub.status === 'active')
@@ -583,8 +583,8 @@ export function DashboardPage() {
                     premium bookings carry a response deadline shown before you pay.
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Link to="/student-connect" className="btn-primary">Find a verified student</Link>
-                    <Link to="/student-connect/my" className="btn-secondary">My Student Connect</Link>
+                    <Link to="/student-connect" className="btn-primary flex-1 sm:flex-none">Find a verified student</Link>
+                    <Link to="/student-connect/my" className="btn-secondary flex-1 sm:flex-none">My Student Connect</Link>
                   </div>
                 </CardContent>
               </Card>
@@ -593,11 +593,11 @@ export function DashboardPage() {
 
           {/* Application tracking summary — real applications only */}
           <section aria-label="Application tracking">
-            <div className="mb-3 flex items-center justify-between gap-3">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <h2 className="section-title flex items-center gap-2">
                 <ClipboardList className="h-5 w-5 text-royal" aria-hidden /> Application tracking
               </h2>
-              <Link to="/applications" className="text-sm font-medium text-royal hover:underline">
+              <Link to="/applications" className="shrink-0 py-1 text-sm font-medium text-royal hover:underline sm:py-0">
                 View all →
               </Link>
             </div>
@@ -624,11 +624,11 @@ export function DashboardPage() {
                   <ul className="mt-4 space-y-3">
                     {recentApps.map((a) => (
                       <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 first:border-0 first:pt-0">
-                        <div>
+                        <div className="min-w-0 flex-1 basis-48">
                           <Link to={`/applications/${a.id}`} className="font-medium text-slate-900 hover:text-royal">
                             {a.college_name ?? 'College application'}
                           </Link>
-                          <p className="text-sm text-slate-600">
+                          <p className="break-all text-sm text-slate-600">
                             {a.course_name ?? 'Course not listed'} · {a.application_number}
                           </p>
                         </div>
@@ -645,11 +645,11 @@ export function DashboardPage() {
 
           {/* Upcoming admission deadlines — real admission_information rows */}
           <section aria-label="Upcoming admission deadlines">
-            <div className="mb-3 flex items-center justify-between gap-3">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <h2 className="section-title flex items-center gap-2">
                 <CalendarDays className="h-5 w-5 text-royal" aria-hidden /> Upcoming admission deadlines
               </h2>
-              <Link to="/admissions" className="text-sm font-medium text-royal hover:underline">
+              <Link to="/admissions" className="shrink-0 py-1 text-sm font-medium text-royal hover:underline sm:py-0">
                 Admissions centre →
               </Link>
             </div>
@@ -671,7 +671,7 @@ export function DashboardPage() {
                       const college = collegeById.get(d.college_id)
                       return (
                         <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 first:border-0 first:pt-0">
-                          <div>
+                          <div className="min-w-0 flex-1 basis-48">
                             {college ? (
                               <Link to={`/colleges/${college.slug}`} className="font-medium text-slate-900 hover:text-royal">
                                 {college.name}
@@ -699,11 +699,11 @@ export function DashboardPage() {
 
           {/* Recommended colleges */}
           <section aria-label="Recommended colleges">
-            <div className="mb-3 flex items-center justify-between gap-3">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <h2 className="section-title flex items-center gap-2">
                 <Compass className="h-5 w-5 text-royal" aria-hidden /> Recommended for you
               </h2>
-              <Link to="/explore" className="text-sm font-medium text-royal hover:underline">
+              <Link to="/explore" className="shrink-0 py-1 text-sm font-medium text-royal hover:underline sm:py-0">
                 Explore all →
               </Link>
             </div>
@@ -739,11 +739,11 @@ export function DashboardPage() {
 
           {/* Saved colleges */}
           <section aria-label="Saved colleges">
-            <div className="mb-3 flex items-center justify-between gap-3">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <h2 className="section-title flex items-center gap-2">
                 <Bookmark className="h-5 w-5 text-royal" aria-hidden /> Saved colleges
               </h2>
-              <Link to="/saved" className="text-sm font-medium text-royal hover:underline">View all →</Link>
+              <Link to="/saved" className="shrink-0 py-1 text-sm font-medium text-royal hover:underline sm:py-0">View all →</Link>
             </div>
             {saved.isPending ? (
               <LoadingSkeleton lines={4} />
@@ -766,12 +766,12 @@ export function DashboardPage() {
 
           {/* Messages — real unread count */}
           <section aria-label="Messages">
-            <div className="mb-3 flex items-center justify-between gap-3">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <h2 className="section-title flex items-center gap-2">
                 <MessageSquare className="h-5 w-5 text-royal" aria-hidden /> Messages
                 {unreadTotal > 0 && <Badge tone="red">{unreadTotal} unread</Badge>}
               </h2>
-              <Link to="/messages" className="text-sm font-medium text-royal hover:underline">
+              <Link to="/messages" className="shrink-0 py-1 text-sm font-medium text-royal hover:underline sm:py-0">
                 Open messages →
               </Link>
             </div>
@@ -792,9 +792,9 @@ export function DashboardPage() {
                   <ul className="space-y-3">
                     {topConvos.map((conv) => (
                       <li key={conv.id} className="border-t border-slate-100 pt-3 first:border-0 first:pt-0">
-                        <Link to={`/messages/${conv.id}`} className="flex items-center justify-between gap-3">
-                          <span>
-                            <span className="font-medium text-slate-900">
+                        <Link to={`/messages/${conv.id}`} className="flex items-center justify-between gap-3 py-1">
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium text-slate-900">
                               {profileDisplayName(conv.other_participant)}
                             </span>
                             <span className="block truncate text-sm text-slate-600">
@@ -802,7 +802,7 @@ export function DashboardPage() {
                             </span>
                           </span>
                           {conv.unread_count > 0 && (
-                            <Badge tone="red">{conv.unread_count} new</Badge>
+                            <Badge tone="red" className="shrink-0">{conv.unread_count} new</Badge>
                           )}
                         </Link>
                       </li>
@@ -835,12 +835,12 @@ export function DashboardPage() {
                           <Link to={`/network/${s.user_id}`} className="font-medium text-slate-900 hover:text-royal">
                             {profileDisplayName(s)}
                           </Link>
-                          <p className="text-sm text-slate-600">{profileSummary(s) || 'College360 member'}</p>
+                          <p className="break-words text-sm text-slate-600">{profileSummary(s) || 'College360 member'}</p>
                         </li>
                       ))}
                     </ul>
                   )}
-                  <Link to="/network" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-royal hover:underline">
+                  <Link to="/network" className="mt-4 inline-flex min-h-10 items-center gap-1 text-sm font-medium text-royal hover:underline sm:min-h-0">
                     Browse the network <ArrowRight className="h-4 w-4" aria-hidden />
                   </Link>
                 </CardContent>
@@ -869,7 +869,7 @@ export function DashboardPage() {
                       ))}
                     </ul>
                   )}
-                  <Link to="/mentors" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-royal hover:underline">
+                  <Link to="/mentors" className="mt-4 inline-flex min-h-10 items-center gap-1 text-sm font-medium text-royal hover:underline sm:min-h-0">
                     Find a mentor <ArrowRight className="h-4 w-4" aria-hidden />
                   </Link>
                 </CardContent>
@@ -879,11 +879,11 @@ export function DashboardPage() {
 
           {/* Scholarships with upcoming deadlines */}
           <section aria-label="Scholarships">
-            <div className="mb-3 flex items-center justify-between gap-3">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <h2 className="section-title flex items-center gap-2">
                 <Award className="h-5 w-5 text-royal" aria-hidden /> Scholarships closing soon
               </h2>
-              <Link to="/scholarships" className="text-sm font-medium text-royal hover:underline">
+              <Link to="/scholarships" className="shrink-0 py-1 text-sm font-medium text-royal hover:underline sm:py-0">
                 All scholarships →
               </Link>
             </div>
@@ -904,7 +904,7 @@ export function DashboardPage() {
                   <ul className="space-y-3">
                     {upcomingScholarships.map((s) => (
                       <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 first:border-0 first:pt-0">
-                        <div>
+                        <div className="min-w-0 flex-1 basis-48">
                           <Link to={`/scholarships/${s.id}`} className="font-medium text-slate-900 hover:text-royal">
                             {s.name}
                           </Link>
@@ -924,7 +924,7 @@ export function DashboardPage() {
 
           {/* Recently viewed — local browser history only */}
           <section aria-label="Recently viewed colleges">
-            <div className="mb-3 flex items-center justify-between gap-3">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <h2 className="section-title flex items-center gap-2">
                 <History className="h-5 w-5 text-royal" aria-hidden /> Recently viewed
               </h2>
@@ -935,7 +935,7 @@ export function DashboardPage() {
                     clearRecentlyViewed()
                     setRecent([])
                   }}
-                  className="rounded text-sm font-medium text-royal hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                  className="min-h-10 shrink-0 rounded px-2 text-sm font-medium text-royal hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:min-h-0 sm:px-0"
                 >
                   Clear
                 </button>
@@ -985,15 +985,15 @@ export function DashboardPage() {
               <div className="space-y-3">
                 {comparisons.data.data.map((comp) => (
                   <div key={comp.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
-                    <div>
-                      <p className="font-semibold text-slate-900">{comp.name}</p>
+                    <div className="min-w-0 flex-1 basis-40">
+                      <p className="break-words font-semibold text-slate-900">{comp.name}</p>
                       <p className="text-sm text-slate-600">{comp.college_ids.length} colleges</p>
                     </div>
                     <div className="flex gap-2">
-                      <Button variant="outline" size="sm" onClick={() => openComparison(comp.college_ids)}>
+                      <Button variant="outline" size="sm" className="min-h-10 sm:min-h-8" onClick={() => openComparison(comp.college_ids)}>
                         Open
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => deleteComparison(comp.id)} aria-label={`Delete comparison ${comp.name}`}>
+                      <Button variant="ghost" size="sm" className="min-h-10 min-w-10 sm:min-h-8 sm:min-w-0" onClick={() => deleteComparison(comp.id)} aria-label={`Delete comparison ${comp.name}`}>
                         <Trash2 className="h-4 w-4 text-danger" aria-hidden />
                       </Button>
                     </div>

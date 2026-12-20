@@ -121,7 +121,7 @@ export function SubmitCollegePage() {
             <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-green-700">
               <CheckCircle2 className="h-7 w-7" aria-hidden />
             </span>
-            <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="mt-4 break-words text-2xl font-bold tracking-tight text-slate-900">
               “{submittedName}” submitted for review
             </h1>
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600">
@@ -129,7 +129,7 @@ export function SubmitCollegePage() {
               College360 only after a super admin verifies the details and approves the listing.
               If the admin needs more information, you will see the request under My submissions.
             </p>
-            <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <div className="mt-6 flex flex-wrap justify-center gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
               <Link to="/my-submissions" className="btn-primary">View my submissions</Link>
               <Link to="/explore" className="btn-secondary">Browse approved colleges</Link>
             </div>
@@ -307,8 +307,8 @@ export function SubmitCollegePage() {
                 </p>
               )}
 
-              <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-                <Button type="submit" disabled={submit.isPending || unresolvedUploads > 0}>
+              <div className="flex flex-col items-stretch gap-3 sm:col-span-2 sm:flex-row sm:flex-wrap sm:items-center">
+                <Button type="submit" className="w-full sm:w-auto" disabled={submit.isPending || unresolvedUploads > 0}>
                   {submit.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                   ) : (
@@ -316,7 +316,7 @@ export function SubmitCollegePage() {
                   )}
                   {submit.isPending ? 'Submitting…' : 'Submit for admin review'}
                 </Button>
-                <Link to="/my-submissions" className="text-sm font-medium text-royal hover:underline">
+                <Link to="/my-submissions" className="inline-flex min-h-10 items-center justify-center text-sm font-medium text-royal hover:underline sm:min-h-0 sm:justify-start">
                   View my submissions
                 </Link>
               </div>

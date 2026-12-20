@@ -164,21 +164,21 @@ export function MentorProfilePage() {
         ← Back to mentors
       </Link>
 
-      <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-6">
+      <div className="mt-4 grid min-w-0 gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="min-w-0 space-y-6">
           <Card>
-            <CardContent className="flex flex-wrap items-start gap-4">
+            <CardContent className="flex flex-wrap items-start gap-3 sm:gap-4">
               <ProfileAvatar profile={mentor.profile} size="lg" />
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-52">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-bold tracking-tight text-slate-900">{name}</h1>
+                  <h1 className="min-w-0 break-words text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{name}</h1>
                   {mentor.verified && (
                     <Badge tone="green">
                       <BadgeCheck className="h-3 w-3" aria-hidden /> Verified mentor
                     </Badge>
                   )}
                 </div>
-                <p className="mt-1 text-muted">
+                <p className="mt-1 break-words text-muted">
                   {[mentor.course, mentor.branch].filter(Boolean).join(' · ')}
                   {mentor.college_name ? ` · ${mentor.college_name}` : ''}
                   {mentor.graduation_year ? ` · Class of ${mentor.graduation_year}` : ''}
@@ -192,7 +192,7 @@ export function MentorProfilePage() {
                 ) : (
                   <p className="mt-1 text-sm text-muted">No session reviews yet</p>
                 )}
-                {mentor.bio && <p className="mt-3 text-ink">{mentor.bio}</p>}
+                {mentor.bio && <p className="mt-3 break-words text-ink">{mentor.bio}</p>}
                 {mentor.skills.length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-2">
                     {mentor.skills.map((s) => (
@@ -215,7 +215,7 @@ export function MentorProfilePage() {
                 <ul className="space-y-2">
                   {availabilityByDay.map(([day, slots]) => (
                     <li key={day} className="flex flex-wrap items-center gap-2 text-sm">
-                      <span className="w-28 font-medium text-ink">{DAY_NAMES[day]}</span>
+                      <span className="w-24 shrink-0 font-medium text-ink sm:w-28">{DAY_NAMES[day]}</span>
                       {slots.map((s) => (
                         <Badge key={`${s.start_time}-${s.end_time}`} tone="outline">
                           <Clock className="h-3 w-3" aria-hidden /> {s.start_time.slice(0, 5)} –{' '}
@@ -238,15 +238,15 @@ export function MentorProfilePage() {
                 <ul className="space-y-4">
                   {reviews.map((r) => (
                     <li key={r.id} className="border-b border-slate-100 pb-4 last:border-0 last:pb-0">
-                      <div className="flex items-center gap-2">
-                        <span className="flex items-center gap-0.5 text-sm font-semibold text-ink">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="flex shrink-0 items-center gap-0.5 text-sm font-semibold text-ink">
                           <Star className="h-4 w-4 text-amber-500" aria-hidden /> {r.rating} / 5
                         </span>
-                        <span className="text-sm text-muted">
+                        <span className="min-w-0 break-words text-sm text-muted">
                           {r.reviewer?.full_name ?? 'A student'}
                         </span>
                       </div>
-                      {r.body && <p className="mt-1 text-sm text-ink">{r.body}</p>}
+                      {r.body && <p className="mt-1 break-words text-sm text-ink">{r.body}</p>}
                     </li>
                   ))}
                 </ul>
@@ -255,7 +255,7 @@ export function MentorProfilePage() {
           </Card>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <Card>
             <CardHeader
               title="Book a session"
@@ -282,12 +282,13 @@ export function MentorProfilePage() {
                     <label className="label" id="duration-label">
                       Duration
                     </label>
-                    <div className="mt-1 flex gap-2" role="group" aria-labelledby="duration-label">
+                    <div className="mt-1 flex flex-wrap gap-2" role="group" aria-labelledby="duration-label">
                       {DURATIONS.map((d) => (
                         <Button
                           key={d}
                           variant={duration === d ? 'primary' : 'outline'}
                           size="sm"
+                          className="min-h-11 min-w-0 flex-1 px-1.5 sm:min-h-8 sm:flex-none sm:px-3"
                           onClick={() => setDuration(d)}
                           aria-pressed={duration === d}
                         >
@@ -296,7 +297,7 @@ export function MentorProfilePage() {
                       ))}
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid gap-3 min-[480px]:grid-cols-2">
                     <div>
                       <label className="label" htmlFor="session-date">
                         Date
@@ -321,8 +322,8 @@ export function MentorProfilePage() {
                       />
                     </div>
                   </div>
-                  <p className="flex items-center gap-2 text-sm text-muted">
-                    <Video className="h-4 w-4" aria-hidden />
+                  <p className="flex items-start gap-2 text-sm text-muted">
+                    <Video className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                     Sessions run on a video call — the mentor shares the meeting link once they accept.
                   </p>
                   {formError && (
@@ -361,8 +362,8 @@ export function MentorProfilePage() {
                     </p>
                   )}
                   {phase === 'done' && (
-                    <p className="flex items-center gap-2 text-sm text-green-700">
-                      <CheckCircle2 className="h-4 w-4" aria-hidden /> Booking created — see your sessions.
+                    <p className="flex items-start gap-2 text-sm text-green-700">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> Booking created — see your sessions.
                     </p>
                   )}
                 </div>

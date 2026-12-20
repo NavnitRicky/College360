@@ -208,7 +208,7 @@ export function StudentConnectMyPage() {
       (c.status === 'completed' && !c.user_confirmed_at)
     const canReview = c.status === 'completed' && !reviewedIds.has(c.id)
     return (
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
         <MessageThreadLink conversationId={c.conversation_id} label="Message mentor" />
         {canConfirm && (
           <Button size="sm" onClick={() => setConfirmTarget(c)}>
@@ -232,7 +232,7 @@ export function StudentConnectMyPage() {
           </Button>
         )}
         {c.status === 'payment_pending' && (
-          <p className="self-center text-xs text-muted">
+          <p className="basis-full self-center text-xs text-muted">
             Payment is not verified yet. Reopen the college page booking to retry payment, or cancel
             this booking — you will not be charged twice for the same booking.
           </p>
@@ -243,15 +243,15 @@ export function StudentConnectMyPage() {
 
   return (
     <div className="container-x py-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+        <div className="min-w-0">
           <p className="eyebrow">Verified Student Connect</p>
           <h1 className="page-title mt-1">My Student Connect</h1>
           <p className="page-subtitle">
             Your premium bookings, free-connect requests, conversations and subscription minutes.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none">
           <Link to="/student-connect" className="btn-primary">
             <Sparkles className="h-4 w-4" aria-hidden /> Find a verified student
           </Link>
@@ -291,7 +291,7 @@ export function StudentConnectMyPage() {
         </div>
       </div>
 
-      <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="My Student Connect sections">
+      <div className="-mx-1 mt-6 flex gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="tablist" aria-label="My Student Connect sections">
         {SECTIONS.map((s) => (
           <Button
             key={s.id}
@@ -300,6 +300,7 @@ export function StudentConnectMyPage() {
             role="tab"
             aria-selected={section === s.id}
             onClick={() => setSection(s.id)}
+            className="shrink-0"
           >
             {s.label}
           </Button>
@@ -368,9 +369,9 @@ export function StudentConnectMyPage() {
           ) : (
             <ul className="space-y-3">
               {conversations.map((conv) => (
-                <li key={conv.key} className="card flex flex-wrap items-center justify-between gap-3 p-4">
-                  <div>
-                    <p className="font-medium text-slate-900">{conv.title}</p>
+                <li key={conv.key} className="card flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words font-medium text-slate-900">{conv.title}</p>
                     <p className="text-sm text-slate-600">
                       {conv.subtitle}
                       {conv.date ? ` · ${formatDate(conv.date)}` : ''}
@@ -398,10 +399,10 @@ export function StudentConnectMyPage() {
           ) : (
             <ul className="space-y-4">
               {free.map((r) => (
-                <li key={r.id} className="card p-5">
+                <li key={r.id} className="card p-4 sm:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h3 className="text-base font-semibold text-slate-900">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="break-words text-base font-semibold text-slate-900">
                         {r.mentor ? r.mentor.full_name ?? 'Verified student' : 'Open request'}
                         {r.college_name ? <span className="font-normal text-muted"> · {r.college_name}</span> : null}
                       </h3>
@@ -409,8 +410,8 @@ export function StudentConnectMyPage() {
                     </div>
                     <FreeRequestStatusPill status={r.status} />
                   </div>
-                  <p className="mt-3 whitespace-pre-wrap text-sm text-slate-700">{r.message}</p>
-                  <div className="mt-4 flex flex-wrap gap-2">
+                  <p className="mt-3 whitespace-pre-wrap break-words text-sm text-slate-700">{r.message}</p>
+                  <div className="mt-4 flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
                     {r.status === 'accepted' && <MessageThreadLink conversationId={r.conversation_id} />}
                     {r.status === 'pending' && (
                       <Button
@@ -451,10 +452,10 @@ export function StudentConnectMyPage() {
               ) : (
                 <ul className="mt-4 grid gap-4 sm:grid-cols-2">
                   {subscriptions.data.data.map((sub) => (
-                    <li key={sub.id} className="card p-5">
+                    <li key={sub.id} className="card p-4 sm:p-5">
                       <div className="flex items-start justify-between gap-3">
-                        <h3 className="font-semibold text-slate-900">{sub.plan?.name ?? 'Subscription'}</h3>
-                        <Badge tone={sub.status === 'active' ? 'green' : sub.status === 'payment_pending' ? 'amber' : 'default'}>
+                        <h3 className="min-w-0 break-words font-semibold text-slate-900">{sub.plan?.name ?? 'Subscription'}</h3>
+                        <Badge tone={sub.status === 'active' ? 'green' : sub.status === 'payment_pending' ? 'amber' : 'default'} className="shrink-0">
                           {sub.status.replace(/_/g, ' ')}
                         </Badge>
                       </div>
@@ -714,11 +715,11 @@ function PlanCard({
   }
 
   return (
-    <article className="card flex flex-col p-5">
-      <h3 className="font-semibold text-slate-900">{plan.name}</h3>
+    <article className="card flex flex-col p-4 sm:p-5">
+      <h3 className="break-words font-semibold text-slate-900">{plan.name}</h3>
       <p className="mt-2 text-2xl font-extrabold text-ink">
         {formatPrice(plan.price_paise)}
-        <span className="ml-2 text-sm font-medium text-muted">
+        <span className="mt-1 block text-sm font-medium text-muted sm:ml-2 sm:mt-0 sm:inline">
           {plan.included_minutes} minutes · valid {plan.validity_days} days
         </span>
       </p>
@@ -726,7 +727,7 @@ function PlanCard({
         {plan.college_id ? 'Valid for one college (shown at booking).' : 'Valid for all colleges.'}{' '}
         Minutes are deducted per premium booking; unused minutes expire with the plan.
       </p>
-      <Button className="mt-4" disabled={busy} onClick={() => void buy()}>
+      <Button className="mt-4 w-full" disabled={busy} onClick={() => void buy()}>
         {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
         {pendingVerify ? 'Retry payment verification' : `Buy for ${formatPrice(plan.price_paise)}`}
       </Button>
@@ -793,7 +794,7 @@ function ReviewDialog({
                 aria-checked={rating === n}
                 aria-label={`${n} star${n === 1 ? '' : 's'}`}
                 onClick={() => setRating(n)}
-                className="rounded-lg p-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg p-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
               >
                 <Star className={`h-7 w-7 ${n <= rating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`} aria-hidden />
               </button>
@@ -816,7 +817,7 @@ function ReviewDialog({
             {error}
           </p>
         )}
-        <div className="mt-4 flex flex-wrap justify-end gap-2">
+        <div className="mt-4 flex flex-wrap justify-end gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
           <Button variant="outline" size="sm" onClick={onClose} disabled={busy}>Cancel</Button>
           <Button type="submit" size="sm" disabled={busy}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}

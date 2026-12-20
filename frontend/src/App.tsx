@@ -144,7 +144,7 @@ function Layout({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen flex-col">
       <ScrollToTop />
       <Header />
-      <main className="flex-1">{children}</main>
+      <main className="w-full min-w-0 flex-1">{children}</main>
       <Footer />
     </div>
   )

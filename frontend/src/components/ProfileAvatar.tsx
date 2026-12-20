@@ -17,8 +17,8 @@ const SIZES = {
   xs: 'h-7 w-7 text-xs',
   sm: 'h-10 w-10 text-sm',
   md: 'h-12 w-12 text-lg',
-  lg: 'h-16 w-16 text-2xl',
-  xl: 'h-20 w-20 text-3xl',
+  lg: 'h-14 w-14 text-xl sm:h-16 sm:w-16 sm:text-2xl',
+  xl: 'h-16 w-16 text-2xl sm:h-20 sm:w-20 sm:text-3xl',
 } as const
 
 export type AvatarSize = keyof typeof SIZES

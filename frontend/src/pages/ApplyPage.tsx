@@ -86,8 +86,8 @@ function NonParticipatingCard({
   infoLoading: boolean
 }) {
   return (
-    <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h2 className="text-lg font-semibold tracking-tight text-slate-900">
+    <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+      <h2 className="break-words text-lg font-semibold tracking-tight text-slate-900">
         {college.name} does not take direct applications here
       </h2>
       <p className="mt-2 text-sm leading-relaxed text-slate-600">
@@ -100,14 +100,14 @@ function NonParticipatingCard({
         {infoLoading ? (
           <p className="text-sm text-slate-600" aria-busy="true">Finding the official application link…</p>
         ) : info?.application_url ? (
-          <a href={info.application_url} target="_blank" rel="noreferrer">
-            <Button>
+          <a href={info.application_url} target="_blank" rel="noreferrer" className="w-full sm:w-auto">
+            <Button className="min-h-12 w-full px-3 sm:min-h-10 sm:w-auto sm:px-4">
               Apply on the college&apos;s official portal
             </Button>
           </a>
         ) : college.website ? (
-          <a href={college.website} target="_blank" rel="noreferrer">
-            <Button>
+          <a href={college.website} target="_blank" rel="noreferrer" className="w-full sm:w-auto">
+            <Button className="min-h-12 w-full px-3 sm:min-h-10 sm:w-auto sm:px-4">
               Visit the college website to apply
             </Button>
           </a>
@@ -117,8 +117,8 @@ function NonParticipatingCard({
             website directly.
           </p>
         )}
-        <Link to="/admissions">
-          <Button variant="outline">Back to admissions</Button>
+        <Link to="/admissions" className="w-full sm:w-auto">
+          <Button variant="outline" className="w-full sm:w-auto">Back to admissions</Button>
         </Link>
       </div>
     </div>
@@ -320,7 +320,7 @@ export function ApplyPage() {
 
   return (
     <div className="container-x max-w-3xl py-8">
-      <Link to="/admissions" className="inline-flex items-center gap-1 text-sm font-semibold text-royal hover:underline">
+      <Link to="/admissions" className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-royal hover:underline sm:min-h-0">
         <ArrowLeft className="h-4 w-4" aria-hidden /> Back to admissions
       </Link>
       <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">Apply</h1>
@@ -335,7 +335,7 @@ export function ApplyPage() {
         <NonParticipatingCard college={college.data} info={info} infoLoading={admissionInfo.isPending} />
       ) : (
         <>
-          <p className="mt-1 text-slate-600">
+          <p className="mt-1 break-words text-slate-600">
             {college.data.name} — {college.data.city}, {college.data.state}
             {fee > 0 ? ` · Application fee ${formatINR(fee)}` : ' · Free application'}
           </p>
@@ -343,9 +343,9 @@ export function ApplyPage() {
           {/* Stepper */}
           <ol className="mt-6 flex flex-wrap gap-2" aria-label="Application steps">
             {STEPS.map((label, i) => (
-              <li key={label}>
+              <li key={label} className="max-w-full">
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                  className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1.5 text-left text-xs font-semibold sm:px-3 sm:py-1 ${
                     i === step
                       ? 'bg-navy text-white'
                       : i < step || createdApp
@@ -382,22 +382,22 @@ export function ApplyPage() {
                   />
                 ) : (
                   <>
-                    <p className="flex items-center gap-2 text-sm text-muted">
-                      <IndianRupee className="h-4 w-4 text-royal" aria-hidden />
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+                      <IndianRupee className="h-4 w-4 shrink-0 text-royal" aria-hidden />
                       Amount: <span className="font-semibold text-ink">{formatINR(fee)}</span> · secure payment via Razorpay
                     </p>
                     {payError && (
                       <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{payError}</p>
                     )}
                     <div className="mt-4 flex flex-wrap gap-2">
-                      <Button onClick={payFee} disabled={payState === 'creating-order' || payState === 'verifying' || payState === 'checkout'}>
+                      <Button className="w-full sm:w-auto" onClick={payFee} disabled={payState === 'creating-order' || payState === 'verifying' || payState === 'checkout'}>
                         {(payState === 'creating-order' || payState === 'verifying') && (
                           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                         )}
                         {payState === 'verifying' ? 'Verifying payment…' : payState === 'creating-order' ? 'Starting payment…' : 'Pay fee now'}
                       </Button>
-                      <Link to={`/applications/${createdApp.id}`}>
-                        <Button variant="outline">Pay later — view application</Button>
+                      <Link to={`/applications/${createdApp.id}`} className="w-full sm:w-auto">
+                        <Button variant="outline" className="min-h-12 w-full px-3 sm:min-h-10 sm:w-auto sm:px-4">Pay later — view application</Button>
                       </Link>
                     </div>
                   </>
@@ -531,19 +531,19 @@ export function ApplyPage() {
                   <CardHeader title="Review & submit" subtitle="Check everything before submitting. You can edit a draft afterwards, but not a submitted application." />
                   <CardContent>
                     <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                      <div><dt className="font-medium text-muted">College</dt><dd className="font-semibold text-ink">{college.data.name}</dd></div>
+                      <div><dt className="font-medium text-muted">College</dt><dd className="break-words font-semibold text-ink">{college.data.name}</dd></div>
                       <div>
                         <dt className="font-medium text-muted">Course</dt>
-                        <dd className="font-semibold text-ink">
+                        <dd className="break-words font-semibold text-ink">
                           {courses.find((c) => c.course_id === values.course_id)?.course_name ?? 'General application'}
                         </dd>
                       </div>
-                      <div><dt className="font-medium text-muted">Applicant</dt><dd className="text-ink">{values.full_name}</dd></div>
-                      <div><dt className="font-medium text-muted">Email</dt><dd className="text-ink">{values.email}</dd></div>
-                      <div><dt className="font-medium text-muted">Phone</dt><dd className="text-ink">{values.phone}</dd></div>
+                      <div><dt className="font-medium text-muted">Applicant</dt><dd className="break-words text-ink">{values.full_name}</dd></div>
+                      <div><dt className="font-medium text-muted">Email</dt><dd className="break-all text-ink">{values.email}</dd></div>
+                      <div><dt className="font-medium text-muted">Phone</dt><dd className="break-words text-ink">{values.phone}</dd></div>
                       <div>
                         <dt className="font-medium text-muted">Marks</dt>
-                        <dd className="text-ink">
+                        <dd className="break-words text-ink">
                           {values.tenth_pct !== undefined ? `10th: ${values.tenth_pct}%` : '10th: —'}
                           {' · '}
                           {values.twelfth_pct !== undefined ? `12th: ${values.twelfth_pct}%` : '12th: —'}
@@ -551,14 +551,14 @@ export function ApplyPage() {
                       </div>
                       <div>
                         <dt className="font-medium text-muted">Entrance exam</dt>
-                        <dd className="text-ink">
+                        <dd className="break-words text-ink">
                           {values.entrance_exam || '—'}
                           {values.entrance_rank !== undefined ? ` · Rank ${values.entrance_rank}` : ''}
                         </dd>
                       </div>
                       <div>
                         <dt className="font-medium text-muted">Application fee</dt>
-                        <dd className="font-semibold text-ink">{fee > 0 ? formatINR(fee) : 'Free'}</dd>
+                        <dd className="break-words font-semibold text-ink">{fee > 0 ? formatINR(fee) : 'Free'}</dd>
                       </div>
                     </dl>
                     {fee > 0 && (
@@ -575,16 +575,16 @@ export function ApplyPage() {
                 </Card>
               )}
 
-              <div className="mt-6 flex items-center justify-between gap-3">
-                <Button variant="outline" onClick={() => setStep((s) => Math.max(s - 1, 0))} disabled={step === 0 || submitting}>
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+                <Button variant="outline" className="min-h-12 shrink-0 sm:min-h-10" onClick={() => setStep((s) => Math.max(s - 1, 0))} disabled={step === 0 || submitting}>
                   <ArrowLeft className="h-4 w-4" aria-hidden /> Back
                 </Button>
                 {step < STEPS.length - 1 ? (
-                  <Button onClick={nextStep}>
+                  <Button className="min-h-12 min-w-0 flex-1 sm:min-h-10 sm:flex-none" onClick={nextStep}>
                     Continue <ArrowRight className="h-4 w-4" aria-hidden />
                   </Button>
                 ) : (
-                  <Button type="submit" disabled={submitting}>
+                  <Button type="submit" className="min-h-12 min-w-0 flex-1 px-3 sm:min-h-10 sm:flex-none sm:px-4" disabled={submitting}>
                     {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
                     {submitting ? 'Submitting…' : fee > 0 ? 'Submit & continue to payment' : 'Submit application'}
                   </Button>
@@ -593,7 +593,7 @@ export function ApplyPage() {
             </form>
           )}
 
-          <p className="mt-6 flex items-center gap-2 text-xs text-muted">
+          <p className="mt-6 flex items-start gap-2 text-xs text-muted">
             <GraduationCap className="h-4 w-4 shrink-0 text-royal" aria-hidden />
             Withdrawing an application is final for that college and course — a withdrawn application blocks
             re-application to the same college and course.

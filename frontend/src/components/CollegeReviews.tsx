@@ -78,7 +78,7 @@ function Stars({ value, onChange, label }: { value: number; onChange?: (n: numbe
           disabled={!onChange}
           aria-label={`${n} star${n === 1 ? '' : 's'}`}
           aria-pressed={onChange ? value === n : undefined}
-          className="rounded p-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-default"
+          className={`inline-flex items-center justify-center rounded p-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-default ${onChange ? 'min-h-10 min-w-10' : ''}`}
         >
           <Star
             className={`h-5 w-5 ${n <= value ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`}
@@ -259,7 +259,7 @@ function ReviewCard({ review }: { review: ProfileReview }) {
           </Badge>
         )}
         {review.category && <Badge tone="outline">{review.category}</Badge>}
-        <span className="ml-auto text-sm text-muted">
+        <span className="ml-auto min-w-0 break-words text-sm text-muted">
           {review.author?.user_id ? (
             <Link to={`/network/${review.author.user_id}`} className="font-semibold text-royal hover:underline">
               {authorName}
@@ -272,32 +272,32 @@ function ReviewCard({ review }: { review: ProfileReview }) {
         </span>
       </div>
       {ratedCategories.length > 0 && (
-        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
+        <dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-1 text-sm min-[420px]:grid-cols-2 sm:grid-cols-3">
           {ratedCategories.map((c) => (
             <div key={c.key} className="flex items-center justify-between gap-2">
-              <dt className="text-muted">{c.label}</dt>
-              <dd className="font-semibold text-ink">{review[c.key]}/5</dd>
+              <dt className="min-w-0 break-words text-muted">{c.label}</dt>
+              <dd className="shrink-0 font-semibold text-ink">{review[c.key]}/5</dd>
             </div>
           ))}
           {extraCategories.map((c) => (
             <div key={c.key} className="flex items-center justify-between gap-2">
-              <dt className="text-muted">{c.label}</dt>
-              <dd className="font-semibold text-ink">{review[c.key]}/5</dd>
+              <dt className="min-w-0 break-words text-muted">{c.label}</dt>
+              <dd className="shrink-0 font-semibold text-ink">{review[c.key]}/5</dd>
             </div>
           ))}
         </dl>
       )}
       {ratedCategories.length === 0 && extraCategories.length > 0 && (
-        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
+        <dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-1 text-sm min-[420px]:grid-cols-2 sm:grid-cols-3">
           {extraCategories.map((c) => (
             <div key={c.key} className="flex items-center justify-between gap-2">
-              <dt className="text-muted">{c.label}</dt>
-              <dd className="font-semibold text-ink">{review[c.key]}/5</dd>
+              <dt className="min-w-0 break-words text-muted">{c.label}</dt>
+              <dd className="shrink-0 font-semibold text-ink">{review[c.key]}/5</dd>
             </div>
           ))}
         </dl>
       )}
-      {review.title && <p className="mt-2 font-semibold text-ink">{review.title}</p>}
+      {review.title && <p className="mt-2 break-words font-semibold text-ink">{review.title}</p>}
       {review.body && <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted">{review.body}</p>}
       {photos.length > 0 && (
         <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -356,16 +356,16 @@ function ReviewCard({ review }: { review: ProfileReview }) {
               required
             />
           </div>
-          <Button type="submit" disabled={busy || reportReason.trim().length === 0}>Send report</Button>
+          <Button type="submit" className="w-full sm:w-auto" disabled={busy || reportReason.trim().length === 0}>Send report</Button>
         </form>
       </Dialog>
       <Dialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title="Delete your review?">
         <p className="text-sm text-muted">This cannot be undone. You will be able to write a new review afterwards.</p>
-        <div className="mt-4 flex gap-2">
-          <Button variant="danger" disabled={busy} onClick={deleteReview}>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button variant="danger" className="min-w-[140px] flex-1 sm:flex-none" disabled={busy} onClick={deleteReview}>
             {busy ? 'Deleting…' : 'Delete review'}
           </Button>
-          <Button variant="outline" onClick={() => setDeleteOpen(false)}>Cancel</Button>
+          <Button variant="outline" className="min-w-[120px] flex-1 sm:flex-none" onClick={() => setDeleteOpen(false)}>Cancel</Button>
         </div>
       </Dialog>
     </article>
@@ -456,13 +456,13 @@ export function CollegeReviews({ slug }: { slug: string }) {
               from {reviews.data!.total} review{reviews.data!.total === 1 ? '' : 's'}
             </span>
           </p>
-          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
+          <dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-1 text-sm min-[420px]:grid-cols-2 sm:grid-cols-3">
             {CATEGORIES.map((c) => {
               const v = averages[c.key.replace('rating_', '') as keyof typeof averages] as number | null
               return v == null ? null : (
                 <div key={c.key} className="flex items-center justify-between gap-2">
-                  <dt className="text-muted">{c.label}</dt>
-                  <dd className="font-semibold text-ink">{v.toFixed(1)}/5</dd>
+                  <dt className="min-w-0 break-words text-muted">{c.label}</dt>
+                  <dd className="shrink-0 font-semibold text-ink">{v.toFixed(1)}/5</dd>
                 </div>
               )
             })}
@@ -470,8 +470,8 @@ export function CollegeReviews({ slug }: { slug: string }) {
               const v = (averages as unknown as Record<string, number | null | undefined>)[c.avgKey]
               return v == null ? null : (
                 <div key={c.key} className="flex items-center justify-between gap-2">
-                  <dt className="text-muted">{c.label}</dt>
-                  <dd className="font-semibold text-ink">{v.toFixed(1)}/5</dd>
+                  <dt className="min-w-0 break-words text-muted">{c.label}</dt>
+                  <dd className="shrink-0 font-semibold text-ink">{v.toFixed(1)}/5</dd>
                 </div>
               )
             })}
@@ -492,7 +492,7 @@ export function CollegeReviews({ slug }: { slug: string }) {
       )}
 
       {/* Write a review */}
-      <div className="card p-5">
+      <div className="card p-4 sm:p-5">
         <h3 className="section-title">Write a review</h3>
         {formDone && (
           <p className="mt-2 text-sm font-medium text-green-700" role="status">
@@ -552,9 +552,9 @@ export function CollegeReviews({ slug }: { slug: string }) {
             </div>
             <div>
               <label htmlFor="review-year" className="label">Academic year</label>
-              <Input id="review-year" {...register('academic_year')} placeholder="e.g. 2024-25" maxLength={20} className="sm:w-48" />
+              <Input id="review-year" {...register('academic_year')} placeholder="e.g. 2024-25" maxLength={20} className="w-full min-w-0 sm:w-48" />
             </div>
-            <Button type="submit" disabled={isSubmitting}>
+            <Button type="submit" className="w-full sm:w-auto" disabled={isSubmitting}>
               {isSubmitting ? 'Submitting…' : 'Submit review'}
             </Button>
             {formError && (

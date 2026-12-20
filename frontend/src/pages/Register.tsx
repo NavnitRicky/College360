@@ -83,12 +83,12 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="container-x flex max-w-md flex-col py-12">
+    <div className="container-x flex max-w-md flex-col py-8 sm:py-12">
       <h1 className="text-2xl font-bold tracking-tight text-slate-900">Create your account</h1>
       <p className="mt-2 text-slate-600">Save colleges and comparisons, free forever.</p>
 
       {!configured && (
-        <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+        <div className="mt-6 break-words rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
           <strong>Registration is not configured yet.</strong> Supabase credentials
           (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY) are missing, so accounts
           cannot be created right now.
@@ -96,22 +96,22 @@ export function RegisterPage() {
       )}
 
       {done === 'session' ? (
-        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" role="status">
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" role="status">
           <h2 className="text-lg font-semibold tracking-tight text-slate-900">Account created</h2>
           <p className="mt-2 text-sm text-slate-600">
             Your account was created and you are signed in. Redirecting to your Dashboard…
           </p>
-          <Link to="/dashboard" className="mt-4 inline-block font-semibold text-royal hover:underline">
+          <Link to="/dashboard" className="mt-4 inline-flex min-h-10 items-center font-semibold text-royal hover:underline sm:min-h-0">
             Go to Dashboard →
           </Link>
         </div>
       ) : done === 'verify' ? (
-        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" role="status">
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" role="status">
           <MailCheck className="h-8 w-8 text-royal" aria-hidden />
           <h2 className="mt-3 text-lg font-semibold tracking-tight text-slate-900">Check your email to verify</h2>
           <p className="mt-2 text-sm text-slate-600">
             Your account was created. We sent a verification link to{' '}
-            <span className="font-semibold text-slate-900">{registeredEmail}</span> — click it to
+            <span className="break-all font-semibold text-slate-900">{registeredEmail}</span> — click it to
             activate your account, then log in. The link expires after an hour.
           </p>
           <p className="mt-2 text-sm text-slate-600">
@@ -124,16 +124,16 @@ export function RegisterPage() {
             <p className="mt-3 text-sm text-danger" role="alert">{resendError}</p>
           )}
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button onClick={resend} disabled={resending} variant="outline">
+            <Button className="w-full sm:w-auto" onClick={resend} disabled={resending} variant="outline">
               {resending ? 'Sending…' : 'Resend verification email'}
             </Button>
-            <Link to="/login">
-              <Button>Go to log in</Button>
+            <Link to="/login" className="w-full sm:w-auto">
+              <Button className="w-full sm:w-auto">Go to log in</Button>
             </Link>
           </div>
         </div>
       ) : (
-        <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" noValidate>
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" noValidate>
           <div>
             <label htmlFor="reg-name" className="label">Full name</label>
             <Input id="reg-name" autoComplete="name" placeholder="Your full name" {...register('fullName')} />

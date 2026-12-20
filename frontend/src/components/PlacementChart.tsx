@@ -65,7 +65,7 @@ export function PlacementChart({ rows }: { rows: PlacementRow[] }) {
   return (
     <figure className="card p-4 sm:p-5">
       <figcaption className="flex flex-wrap items-center justify-between gap-2">
-        <span className="section-title">Placement trend</span>
+        <span className="section-title min-w-0">Placement trend</span>
         <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
           {activeSeries.map((s) => (
             <span key={s.key} className="flex items-center gap-1.5">
@@ -82,10 +82,10 @@ export function PlacementChart({ rows }: { rows: PlacementRow[] }) {
         </span>
       </figcaption>
 
-      <div className="mt-3 overflow-x-auto">
+      <div className="mt-3 overflow-x-auto pb-1">
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          className="min-w-[560px] w-full"
+          className="min-w-[480px] w-full sm:min-w-[560px]"
           role="img"
           aria-label={`Placement trend by academic year: ${data
             .map(

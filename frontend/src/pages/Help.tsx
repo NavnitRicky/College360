@@ -64,9 +64,9 @@ const SECTIONS: { title: string; items: { q: string; a: ReactNode }[] }[] = [
 export function HelpPage() {
   const [open, setOpen] = useState<string | null>(null)
   return (
-    <div className="container-x max-w-3xl py-12">
+    <div className="container-x max-w-3xl py-8 sm:py-12">
       <h1 className="page-title flex items-center gap-2">
-        <HelpCircle className="h-7 w-7 text-royal" aria-hidden /> Help centre
+        <HelpCircle className="h-7 w-7 shrink-0 text-royal" aria-hidden /> Help centre
       </h1>
       <p className="page-subtitle">Answers to the most common questions about using College360.</p>
 
@@ -83,9 +83,9 @@ export function HelpPage() {
                     type="button"
                     onClick={() => setOpen(isOpen ? null : key)}
                     aria-expanded={isOpen}
-                    className="flex w-full items-center justify-between gap-4 rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                    className="flex min-h-10 w-full items-center justify-between gap-4 rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                   >
-                    <span className="font-semibold text-slate-900">{item.q}</span>
+                    <span className="min-w-0 break-words font-semibold text-slate-900">{item.q}</span>
                     <ChevronDown className={`h-5 w-5 shrink-0 text-muted transition ${isOpen ? 'rotate-180' : ''}`} aria-hidden />
                   </button>
                   {isOpen && <p className="mt-2 text-sm leading-relaxed text-muted">{item.a}</p>}

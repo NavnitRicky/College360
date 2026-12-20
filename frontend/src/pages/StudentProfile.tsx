@@ -84,12 +84,12 @@ export function StudentProfilePage() {
       <Link to="/network" className="text-sm font-semibold text-royal hover:underline">← Back to Network</Link>
 
       <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="bg-[#0B1F4B] px-6 py-8 text-white">
+        <div className="bg-[#0B1F4B] px-4 py-6 text-white sm:px-6 sm:py-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex items-start gap-4">
+            <div className="flex w-full min-w-0 items-start gap-3 sm:w-auto sm:flex-1 sm:gap-4">
               <ProfileAvatar profile={main} size="xl" className="ring-4 ring-white/20" />
-              <div>
-                <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold tracking-tight">
+              <div className="min-w-0 flex-1">
+                <h1 className="flex flex-wrap items-center gap-2 break-words text-xl font-bold tracking-tight sm:text-2xl">
                   {name}
                   {verified && (
                     <Badge tone="green">
@@ -97,12 +97,12 @@ export function StudentProfilePage() {
                     </Badge>
                   )}
                 </h1>
-                <p className="mt-2 text-slate-300">{profileSummary(main!) || 'Profile details not listed'}</p>
+                <p className="mt-2 break-words text-slate-300">{profileSummary(main!) || 'Profile details not listed'}</p>
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                   <button
                     type="button"
                     onClick={() => setFollowList('followers')}
-                    className="font-semibold text-white hover:underline"
+                    className="inline-flex min-h-10 items-center font-semibold text-white hover:underline sm:min-h-0"
                     aria-label="View followers"
                   >
                     {student.data.followers_count} follower{student.data.followers_count === 1 ? '' : 's'}
@@ -110,7 +110,7 @@ export function StudentProfilePage() {
                   <button
                     type="button"
                     onClick={() => setFollowList('following')}
-                    className="font-semibold text-white hover:underline"
+                    className="inline-flex min-h-10 items-center font-semibold text-white hover:underline sm:min-h-0"
                     aria-label="View following"
                   >
                     following {student.data.following_count}
@@ -120,23 +120,23 @@ export function StudentProfilePage() {
                 <MutualConnectionsLine mutuals={student.data.mutual_connections} className="mt-2 text-slate-300" />
                 {alumni && !profile && (
                   <p className="mt-1 flex items-center gap-1 text-sm text-slate-300">
-                    <GraduationCap className="h-4 w-4" aria-hidden /> Alumni
+                    <GraduationCap className="h-4 w-4 shrink-0" aria-hidden /> Alumni
                   </p>
                 )}
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <FollowButton userId={userId} size="md" />
-              <ConnectButton userId={userId} size="md" />
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <FollowButton userId={userId} size="md" className="flex-1 sm:flex-none" />
+              <ConnectButton userId={userId} size="md" className="flex-1 sm:flex-none" />
             </div>
           </div>
         </div>
 
-        <div className="space-y-6 px-6 py-6">
+        <div className="space-y-6 px-4 py-5 sm:px-6 sm:py-6">
           {main?.bio ? (
             <section>
               <h2 className="text-lg font-semibold tracking-tight text-slate-900">About</h2>
-              <p className="mt-2 leading-relaxed text-slate-600">{main.bio}</p>
+              <p className="mt-2 break-words leading-relaxed text-slate-600">{main.bio}</p>
             </section>
           ) : (
             <EmptyState title="No bio yet" description="This student has not written a bio." />
@@ -151,34 +151,34 @@ export function StudentProfilePage() {
                 <>
                   <div>
                     <dt className="text-slate-600">Target college</dt>
-                    <dd className="font-semibold text-slate-900">{main.target_college_name ?? 'Not listed'}</dd>
+                    <dd className="break-words font-semibold text-slate-900">{main.target_college_name ?? 'Not listed'}</dd>
                   </div>
                   <div>
                     <dt className="text-slate-600">Preparing for</dt>
-                    <dd className="font-semibold text-slate-900">{main.target_exam ?? 'Not listed'}</dd>
+                    <dd className="break-words font-semibold text-slate-900">{main.target_exam ?? 'Not listed'}</dd>
                   </div>
                 </>
               ) : (
                 <div>
                   <dt className="text-slate-600">College</dt>
-                  <dd className="font-semibold text-slate-900">{main?.college_name ?? 'Not listed'}</dd>
+                  <dd className="break-words font-semibold text-slate-900">{main?.college_name ?? 'Not listed'}</dd>
                 </div>
               )}
               <div>
                 <dt className="text-slate-600">Course</dt>
-                <dd className="font-semibold text-slate-900">
+                <dd className="break-words font-semibold text-slate-900">
                   {[main?.course, main?.branch].filter(Boolean).join(' — ') || 'Not listed'}
                 </dd>
               </div>
               <div>
                 <dt className="text-slate-600">Academic year</dt>
-                <dd className="font-semibold text-slate-900">
+                <dd className="break-words font-semibold text-slate-900">
                   {main?.academic_year ? `Year ${main.academic_year}` : 'Not listed'}
                 </dd>
               </div>
               <div>
                 <dt className="text-slate-600">Graduation year</dt>
-                <dd className="font-semibold text-slate-900">{main?.graduation_year ?? 'Not listed'}</dd>
+                <dd className="break-words font-semibold text-slate-900">{main?.graduation_year ?? 'Not listed'}</dd>
               </div>
             </dl>
           </section>
@@ -213,40 +213,40 @@ export function StudentProfilePage() {
           {main?.achievements && (
             <section>
               <h2 className="text-lg font-semibold tracking-tight text-slate-900">Achievements</h2>
-              <p className="mt-2 leading-relaxed text-slate-600">{main.achievements}</p>
+              <p className="mt-2 break-words leading-relaxed text-slate-600">{main.achievements}</p>
             </section>
           )}
 
           {alumni && (
-            <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+            <section className="rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
               <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900">
                 <Briefcase className="h-5 w-5 text-royal" aria-hidden /> Alumni info
               </h2>
               <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
                 <div>
                   <dt className="text-muted">College</dt>
-                  <dd className="font-semibold text-ink">{alumni.college_name ?? 'Not listed'}</dd>
+                  <dd className="break-words font-semibold text-ink">{alumni.college_name ?? 'Not listed'}</dd>
                 </div>
                 <div>
                   <dt className="text-muted">Graduation year</dt>
-                  <dd className="font-semibold text-ink">{alumni.graduation_year ?? 'Not listed'}</dd>
+                  <dd className="break-words font-semibold text-ink">{alumni.graduation_year ?? 'Not listed'}</dd>
                 </div>
                 <div>
                   <dt className="text-muted">Current role</dt>
-                  <dd className="font-semibold text-ink">{alumni.current_position ?? 'Not listed'}</dd>
+                  <dd className="break-words font-semibold text-ink">{alumni.current_position ?? 'Not listed'}</dd>
                 </div>
                 <div>
                   <dt className="text-muted">Company</dt>
-                  <dd className="font-semibold text-ink">{alumni.company ?? 'Not listed'}</dd>
+                  <dd className="break-words font-semibold text-ink">{alumni.company ?? 'Not listed'}</dd>
                 </div>
               </dl>
-              {alumni.bio && <p className="mt-3 text-sm leading-relaxed text-muted">{alumni.bio}</p>}
+              {alumni.bio && <p className="mt-3 break-words text-sm leading-relaxed text-muted">{alumni.bio}</p>}
             </section>
           )}
 
           {profile?.college_name && (
             <p className="flex items-center gap-1 text-sm text-muted">
-              <MapPin className="h-4 w-4" aria-hidden /> {profile.college_name}
+              <MapPin className="h-4 w-4 shrink-0" aria-hidden /> <span className="min-w-0 break-words">{profile.college_name}</span>
             </p>
           )}
           {profile && profile.member_type !== 'aspiring_student' && !profile.college_name && (

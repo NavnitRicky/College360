@@ -36,19 +36,19 @@ export function DocumentList({ documents }: { documents?: SubmissionDocument[] |
   return (
     <ul className="space-y-1.5">
       {documents.map((d, i) => (
-        <li key={`${d.storage_path}-${i}`} className="flex items-center gap-2 text-sm">
+        <li key={`${d.storage_path}-${i}`} className="flex min-w-0 items-start gap-2 text-sm">
           <FileText className="h-4 w-4 shrink-0 text-muted" aria-hidden />
           {d.download_url ? (
             <a
               href={d.download_url}
               target="_blank"
               rel="noreferrer"
-              className="font-medium text-royal hover:underline"
+              className="min-w-0 break-all font-medium text-royal hover:underline"
             >
               {d.name}
             </a>
           ) : (
-            <span className="text-ink">{d.name}</span>
+            <span className="min-w-0 break-all text-ink">{d.name}</span>
           )}
         </li>
       ))}
@@ -156,7 +156,7 @@ export function DocumentUploader({
       <span className="label">{label}</span>
       <p className="mt-0.5 text-xs text-muted">{hint}</p>
       <div className="mt-2">
-        <Button variant="outline" size="sm" onClick={() => inputRef.current?.click()}>
+        <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={() => inputRef.current?.click()}>
           <Upload className="h-4 w-4" aria-hidden /> Add documents
         </Button>
         <input
@@ -181,9 +181,9 @@ export function DocumentUploader({
           {value.map((d, i) => (
             <li
               key={`${d.storage_path}-${i}`}
-              className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm sm:gap-3"
             >
-              <span className="flex min-w-0 items-center gap-2">
+              <span className="flex min-w-0 flex-1 items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-green-600" aria-hidden />
                 <span className="truncate text-ink">{d.name}</span>
                 <span className="shrink-0 text-xs text-muted">uploaded</span>
@@ -191,7 +191,7 @@ export function DocumentUploader({
               <Button
                 variant="ghost"
                 size="sm"
-                className="text-danger hover:bg-red-50"
+                className="shrink-0 text-danger hover:bg-red-50"
                 aria-label={`Remove ${d.name}`}
                 onClick={() => onChange(value.filter((_, j) => j !== i))}
               >
@@ -206,8 +206,8 @@ export function DocumentUploader({
                 item.state === 'failed' ? 'border-red-200 bg-red-50' : 'border-slate-200 bg-white'
               }`}
             >
-              <div className="flex items-center justify-between gap-3">
-                <span className="flex min-w-0 items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+                <span className="flex min-w-0 flex-1 items-center gap-2">
                   {item.state === 'uploading' ? (
                     <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted" aria-hidden />
                   ) : (
@@ -219,7 +219,7 @@ export function DocumentUploader({
                   </span>
                 </span>
                 {item.state === 'failed' && (
-                  <span className="flex shrink-0 gap-1">
+                  <span className="flex shrink-0 flex-wrap gap-1">
                     <Button variant="outline" size="sm" onClick={() => void uploadOne(item)}>
                       Retry
                     </Button>
@@ -291,7 +291,7 @@ export function ActionDialog({
   const canConfirm = !busy && (!requireText || text.trim().length > 0)
   return (
     <Dialog open={open} onClose={onClose} title={title}>
-      {description && <div className="text-sm leading-relaxed text-slate-600">{description}</div>}
+      {description && <div className="break-words text-sm leading-relaxed text-slate-600">{description}</div>}
       {children}
       {requireText && (
         <div className="mt-3">
@@ -313,7 +313,7 @@ export function ActionDialog({
           {error}
         </p>
       )}
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
+      <div className="mt-4 flex flex-wrap justify-end gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
         <Button variant="outline" size="sm" disabled={busy} onClick={onClose}>
           Cancel
         </Button>

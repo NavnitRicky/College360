@@ -12,9 +12,19 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    /* Decorative absolutely-positioned blobs must never widen the page.
+       `clip` (unlike `hidden`) does not create a scroll container, so
+       sticky headers keep working. */
+    overflow-x: clip;
   }
   body {
     @apply bg-surface font-sans text-ink antialiased;
+    overflow-x: clip;
+  }
+  img,
+  video,
+  iframe {
+    max-width: 100%;
   }
   a {
     @apply text-royal;
@@ -30,12 +40,12 @@
 
 @layer components {
   .container-x {
-    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+    @apply mx-auto w-full min-w-0 max-w-7xl px-4 sm:px-6 lg:px-8;
   }
 
   /* --- Cards --- */
   .card {
-    @apply rounded-2xl border border-slate-200 bg-white shadow-sm;
+    @apply min-w-0 rounded-2xl border border-slate-200 bg-white shadow-sm;
   }
   /* Interactive card: lift + darker border on hover (cards linking out). */
   .card-interactive {
@@ -44,13 +54,13 @@
 
   /* --- Page / section headings (one system, every page) --- */
   .page-title {
-    @apply text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl;
+    @apply break-words text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl;
   }
   .page-subtitle {
     @apply mt-1 text-sm text-slate-600 sm:text-base;
   }
   .section-title {
-    @apply text-lg font-semibold tracking-tight text-slate-900;
+    @apply break-words text-lg font-semibold tracking-tight text-slate-900;
   }
   .section-subtitle {
     @apply mt-1 text-sm text-slate-600;
@@ -61,26 +71,27 @@
 
   /* --- Buttons (mirror components/ui/button.tsx variants) --- */
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[#1E2A78] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#0B1F4B] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-10 max-w-full items-center justify-center gap-2 rounded-xl text-center bg-[#1E2A78] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#0B1F4B] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-10 max-w-full items-center justify-center gap-2 rounded-xl text-center border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[#DC2626] px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-10 max-w-full items-center justify-center gap-2 rounded-xl text-center bg-[#DC2626] px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-ghost-light {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-white/40 bg-transparent px-4 py-2 text-sm font-medium text-white transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-navy disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-10 max-w-full items-center justify-center gap-2 rounded-xl text-center border border-white/40 bg-transparent px-4 py-2 text-sm font-medium text-white transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-navy disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   /* --- Badges --- */
   .badge {
-    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium;
+    @apply inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium;
   }
 
   /* --- Forms --- */
   .input {
-    @apply w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-ink outline-none transition placeholder:text-slate-400 focus:border-royal focus:ring-2 focus:ring-blue-600/30 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400;
+    /* text-base on mobile prevents iOS focus zoom; min-h-11 = tap target. */
+    @apply min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base sm:min-h-10 sm:py-2 sm:text-sm text-ink outline-none transition placeholder:text-slate-400 focus:border-royal focus:ring-2 focus:ring-blue-600/30 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400;
   }
   .label {
     @apply mb-1 block text-sm font-medium text-ink;
@@ -88,7 +99,7 @@
 
   /* --- Empty + loading states --- */
   .empty-state {
-    @apply flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center;
+    @apply flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-10 text-center sm:px-6 sm:py-12;
   }
   .empty-state-icon {
     @apply mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-navy-50 text-navy;

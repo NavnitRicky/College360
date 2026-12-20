@@ -94,7 +94,7 @@ export function StudentConnectAdminTab({ tokenOrThrow }: { tokenOrThrow: () => P
 
   return (
     <div>
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Student Connect management sections">
+      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="tablist" aria-label="Student Connect management sections">
         {SECTIONS.map((s) => (
           <Button
             key={s.id}
@@ -103,6 +103,7 @@ export function StudentConnectAdminTab({ tokenOrThrow }: { tokenOrThrow: () => P
             role="tab"
             aria-selected={section === s.id}
             onClick={() => setSection(s.id)}
+            className="shrink-0"
           >
             {s.label}
           </Button>
@@ -220,7 +221,7 @@ function MentorQueue({ tokenOrThrow, onSuccess, onError }: Helpers) {
   })
 
   const actionButtons = (m: ScMentorFull) => (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
       <Button variant="outline" size="sm" onClick={() => setDetailId(m.id)}>
         View details &amp; documents
       </Button>
@@ -287,7 +288,7 @@ function MentorQueue({ tokenOrThrow, onSuccess, onError }: Helpers) {
         </div>
         <CollegePicker value={college} onChange={(c) => { setCollege(c); setPage(1) }} label="College (optional)" allowClear />
         <div className="flex items-end">
-          <Button type="submit" size="sm">
+          <Button type="submit" size="sm" className="w-full sm:w-auto">
             <Search className="h-4 w-4" aria-hidden /> Search
           </Button>
         </div>
@@ -308,10 +309,10 @@ function MentorQueue({ tokenOrThrow, onSuccess, onError }: Helpers) {
           <>
             <ul className="space-y-4">
               {queue.data.data.map((m) => (
-                <li key={m.id} className="card p-5">
+                <li key={m.id} className="card p-4 sm:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h3 className="text-base font-semibold text-slate-900">{m.full_name ?? 'Mentor applicant'}</h3>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="break-words text-base font-semibold text-slate-900">{m.full_name ?? 'Mentor applicant'}</h3>
                       <p className="mt-0.5 text-sm text-slate-600">
                         {m.college_name ?? 'College not listed'}
                         {[m.course, m.branch].filter(Boolean).length > 0
@@ -343,7 +344,7 @@ function MentorQueue({ tokenOrThrow, onSuccess, onError }: Helpers) {
         ) : detail.data ? (
           <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1 text-sm">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-base font-semibold text-slate-900">{detail.data.full_name}</span>
+              <span className="min-w-0 break-words text-base font-semibold text-slate-900">{detail.data.full_name}</span>
               <VerificationStatusPill status={detail.data.verification_status} />
             </div>
             <dl className="grid gap-2 sm:grid-cols-2">
@@ -365,14 +366,14 @@ function MentorQueue({ tokenOrThrow, onSuccess, onError }: Helpers) {
               ].map(([label, value]) => (
                 <div key={label as string}>
                   <dt className="text-muted">{label}</dt>
-                  <dd className="font-medium text-ink">{value ?? '—'}</dd>
+                  <dd className="break-all font-medium text-ink">{value ?? '—'}</dd>
                 </div>
               ))}
             </dl>
             {detail.data.intro && (
               <div>
                 <h3 className="font-medium text-ink">Intro</h3>
-                <p className="mt-1 whitespace-pre-wrap text-slate-700">{detail.data.intro}</p>
+                <p className="mt-1 whitespace-pre-wrap break-words text-slate-700">{detail.data.intro}</p>
               </div>
             )}
             <div>
@@ -503,7 +504,7 @@ function BookingsAdmin({ tokenOrThrow, onSuccess, onError }: Helpers) {
   })
 
   const actions = (c: Consultation) => (
-    <div className="mt-4 flex flex-wrap gap-2">
+    <div className="mt-4 flex flex-wrap gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
       <Button variant="outline" size="sm" onClick={() => setDetailId(c.id)}>
         View detail &amp; events
       </Button>
@@ -563,7 +564,7 @@ function BookingsAdmin({ tokenOrThrow, onSuccess, onError }: Helpers) {
         </div>
         <CollegePicker value={college} onChange={(c) => { setCollege(c); setPage(1) }} label="College (optional)" allowClear />
         <div className="flex items-end">
-          <Button type="submit" size="sm"><Search className="h-4 w-4" aria-hidden /> Search</Button>
+          <Button type="submit" size="sm" className="w-full sm:w-auto"><Search className="h-4 w-4" aria-hidden /> Search</Button>
         </div>
       </form>
 
@@ -690,7 +691,7 @@ function BookingDetailBody({ detail, actions }: { detail: AdminConsultationDetai
       </dl>
       <div>
         <h3 className="font-medium text-ink">Student question</h3>
-        <p className="mt-1 whitespace-pre-wrap text-slate-700">{detail.query}</p>
+        <p className="mt-1 whitespace-pre-wrap break-words text-slate-700">{detail.query}</p>
       </div>
       {detail.events.length > 0 && (
         <div>
@@ -776,7 +777,7 @@ function ReassignDialog({
         <label htmlFor="reassign-reason" className="label">Reason (optional)</label>
         <Textarea id="reassign-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={2000} />
       </div>
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
+      <div className="mt-4 flex flex-wrap justify-end gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
         <Button variant="outline" size="sm" onClick={onClose} disabled={mutation.isPending}>Cancel</Button>
         <Button size="sm" disabled={!mentorId || mutation.isPending} onClick={() => mutation.mutate()}>
           {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
@@ -826,7 +827,7 @@ function AdminCancelDialog({
         />
         <span>Queue a refund / restore subscription minutes</span>
       </label>
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
+      <div className="mt-4 flex flex-wrap justify-end gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
         <Button variant="outline" size="sm" onClick={onClose} disabled={busy}>Back</Button>
         <Button variant="danger" size="sm" disabled={!reason.trim() || busy} onClick={() => onConfirm(reason.trim(), refund)}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
@@ -962,7 +963,7 @@ function SettingsForm({
 
   return (
     <form
-      className="card mt-4 p-5"
+      className="card mt-4 p-4 sm:p-5"
       onSubmit={(e) => {
         e.preventDefault()
         if (!mutation.isPending) mutation.mutate()
@@ -1013,7 +1014,7 @@ function SettingsForm({
           <Textarea id="sc-refund-policy" value={form.refund_policy} onChange={(e) => set({ refund_policy: e.target.value })} rows={2} maxLength={5000} />
         </div>
       </div>
-      <Button type="submit" className="mt-5" disabled={mutation.isPending}>
+      <Button type="submit" className="mt-5 w-full sm:w-auto" disabled={mutation.isPending}>
         {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
         Save settings
       </Button>
@@ -1125,7 +1126,7 @@ function PricingRowsAdmin({ tokenOrThrow, onSuccess, onError }: Helpers) {
           <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#1E2A78]" />
           <span>Active <span className="text-muted">(inactive rows never resolve)</span></span>
         </label>
-        <div className="flex items-end gap-2">
+        <div className="flex flex-wrap items-end gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
           <Button type="submit" size="sm" disabled={save.isPending}>
             {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
             {editing ? 'Save pricing row' : 'Add pricing row'}
@@ -1186,7 +1187,7 @@ function PricingRowsAdmin({ tokenOrThrow, onSuccess, onError }: Helpers) {
                       <Badge tone={row.is_active ? 'green' : 'default'}>{row.is_active ? 'Active' : 'Inactive'}</Badge>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="flex gap-1">
+                      <span className="flex flex-wrap gap-1">
                         <Button variant="outline" size="sm" onClick={() => setEditing(row)}>Edit</Button>
                         <Button variant="ghost" size="sm" className="text-danger hover:bg-red-50" onClick={() => setDeleteTarget(row)}>
                           Delete
@@ -1324,7 +1325,7 @@ function SubscriptionPlansAdmin({ tokenOrThrow, onSuccess, onError }: Helpers) {
           <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#1E2A78]" />
           <span>Active <span className="text-muted">(visible for purchase)</span></span>
         </label>
-        <div className="flex items-end gap-2">
+        <div className="flex flex-wrap items-end gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
           <Button type="submit" size="sm" disabled={save.isPending}>
             {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
             {editing ? 'Save plan' : 'Add plan'}
@@ -1368,7 +1369,7 @@ function SubscriptionPlansAdmin({ tokenOrThrow, onSuccess, onError }: Helpers) {
                       <Badge tone={plan.is_active ? 'green' : 'default'}>{plan.is_active ? 'Active' : 'Inactive'}</Badge>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="flex gap-1">
+                      <span className="flex flex-wrap gap-1">
                         <Button variant="outline" size="sm" onClick={() => setEditing(plan)}>Edit</Button>
                         <Button variant="ghost" size="sm" className="text-danger hover:bg-red-50" onClick={() => setDeleteTarget(plan)}>
                           Delete
@@ -1509,7 +1510,7 @@ function PayoutsAdmin({ tokenOrThrow, onSuccess, onError }: Helpers) {
           </Select>
         </div>
         <div className="flex items-end">
-          <Button type="submit" size="sm" disabled={!mentorId || create.isPending}>
+          <Button type="submit" size="sm" className="w-full sm:w-auto" disabled={!mentorId || create.isPending}>
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
             Create payout
           </Button>
@@ -1517,7 +1518,7 @@ function PayoutsAdmin({ tokenOrThrow, onSuccess, onError }: Helpers) {
       </form>
 
       <div className="mt-5 flex flex-wrap items-end gap-3">
-        <div className="w-52">
+        <div className="w-full min-w-0 sm:w-52">
           <label htmlFor="payout-filter-status" className="label">Payout status</label>
           <Select id="payout-filter-status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>
             <option value="">All payouts</option>
@@ -1561,7 +1562,7 @@ function PayoutsAdmin({ tokenOrThrow, onSuccess, onError }: Helpers) {
                       <td className="px-4 py-3">{formatDate(p.processed_at ?? p.created_at)}</td>
                       <td className="px-4 py-3">
                         {p.status === 'pending' ? (
-                          <span className="flex gap-1">
+                          <span className="flex flex-wrap gap-1">
                             <Button variant="outline" size="sm" onClick={() => setSettleTarget({ id: p.id, kind: 'processed' })}>
                               Mark processed
                             </Button>
@@ -1659,7 +1660,7 @@ function SlaAdmin({ tokenOrThrow, onSuccess, onError }: Helpers) {
         </div>
       ) : null}
 
-      <Button className="mt-5" disabled={sweep.isPending} onClick={() => sweep.mutate()}>
+      <Button className="mt-5 w-full sm:w-auto" disabled={sweep.isPending} onClick={() => sweep.mutate()}>
         {sweep.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Clock className="h-4 w-4" aria-hidden />}
         Run SLA sweep now
       </Button>
@@ -1702,11 +1703,11 @@ function AnalyticsAdmin({ tokenOrThrow }: { tokenOrThrow: () => Promise<string> 
   const stat = (label: string, value: string | number) => (
     <div key={label} className="card p-4">
       <p className="text-sm text-muted">{label}</p>
-      <p className="mt-1 text-2xl font-extrabold text-ink">{value}</p>
+      <p className="mt-1 break-words text-2xl font-extrabold text-ink">{value}</p>
     </div>
   )
   const breakdown = (title: string, entries: [string, number][], emptyText: string) => (
-    <section className="card p-5" aria-label={title}>
+    <section className="card p-4 sm:p-5" aria-label={title}>
       <h3 className="section-title">{title}</h3>
       {entries.length === 0 ? (
         <p className="mt-2 text-sm text-muted">{emptyText}</p>
@@ -1714,8 +1715,8 @@ function AnalyticsAdmin({ tokenOrThrow }: { tokenOrThrow: () => Promise<string> 
         <ul className="mt-3 space-y-1.5 text-sm">
           {entries.map(([label, count]) => (
             <li key={label} className="flex items-center justify-between gap-3">
-              <span className="text-slate-700">{label}</span>
-              <span className="font-semibold text-ink">{count}</span>
+              <span className="min-w-0 break-words text-slate-700">{label}</span>
+              <span className="shrink-0 text-right font-semibold text-ink">{count}</span>
             </li>
           ))}
         </ul>

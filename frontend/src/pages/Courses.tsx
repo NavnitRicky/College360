@@ -32,7 +32,7 @@ export function CoursesPage() {
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search courses…"
           aria-label="Search courses"
-          className="flex-1"
+          className="min-w-0 flex-1"
         />
         <Select
           value={category}
@@ -43,7 +43,7 @@ export function CoursesPage() {
             setParams(next)
           }}
           aria-label="Course category"
-          className="sm:w-56"
+          className="w-full min-w-0 sm:w-56"
         >
           <option value="">All categories</option>
           {COURSE_CATEGORIES.map((c) => (
@@ -65,14 +65,14 @@ export function CoursesPage() {
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {courses.data.data.map((course) => (
-              <Card key={course.id} className="flex flex-col p-5 transition hover:border-slate-300 hover:shadow-md">
+              <Card key={course.id} className="flex flex-col p-4 transition sm:p-5 hover:border-slate-300 hover:shadow-md">
                 <CardContent className="flex flex-1 flex-col px-0 py-0">
                   <div className="flex items-start gap-3">
                     <span className="icon-chip">
                       <BookOpen className="h-5 w-5" aria-hidden />
                     </span>
-                    <div>
-                      <Link to={`/courses/${course.id}`} className="font-bold text-navy hover:text-royal">
+                    <div className="min-w-0">
+                      <Link to={`/courses/${course.id}`} className="break-words font-bold text-navy hover:text-royal">
                         {course.name}
                       </Link>
                       <p className="mt-0.5 text-sm text-muted">{course.degree ?? course.category}</p>
@@ -91,7 +91,7 @@ export function CoursesPage() {
                   )}
                   <Link
                     to={`/courses/${course.id}`}
-                    className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-royal hover:underline"
+                    className="mt-4 inline-flex min-h-10 items-center gap-1 text-sm font-medium text-royal hover:underline"
                   >
                     <GraduationCap className="h-4 w-4" aria-hidden /> View course details
                   </Link>

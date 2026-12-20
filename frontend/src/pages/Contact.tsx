@@ -23,7 +23,7 @@ export function ContactPage() {
   }
 
   return (
-    <div className="container-x max-w-2xl py-12">
+    <div className="container-x max-w-2xl py-8 sm:py-12">
       <h1 className="page-title">Contact us</h1>
       <p className="page-subtitle">
         Questions about College360, a correction to a listing, or feedback? Send us a message.
@@ -35,7 +35,7 @@ export function ContactPage() {
         from this site.
       </div>
 
-      <form onSubmit={onSubmit} className="card mt-6 space-y-4 p-6">
+      <form onSubmit={onSubmit} className="card mt-6 space-y-4 p-4 sm:p-6">
         <div>
           <label htmlFor="contact-name" className="label">Your name</label>
           <Input id="contact-name" value={name} onChange={(e) => setName(e.target.value)} required placeholder="Full name" />
@@ -48,7 +48,7 @@ export function ContactPage() {
           <label htmlFor="contact-message" className="label">Message</label>
           <Textarea id="contact-message" value={message} onChange={(e) => setMessage(e.target.value)} required placeholder="How can we help?" />
         </div>
-        <Button type="submit" size="lg">
+        <Button type="submit" size="lg" className="w-full sm:w-auto">
           <Send className="h-4 w-4" aria-hidden /> Open email app to send
         </Button>
         {notice && (
@@ -56,10 +56,10 @@ export function ContactPage() {
         )}
       </form>
 
-      <p className="mt-6 flex items-center gap-2 text-sm text-slate-600">
-        <Mail className="h-4 w-4 text-royal" aria-hidden />
+      <p className="mt-6 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+        <Mail className="h-4 w-4 shrink-0 text-royal" aria-hidden />
         Prefer email directly? Write to{' '}
-        <a href="mailto:hello@college360.in" className="font-semibold text-royal hover:underline">hello@college360.in</a>
+        <a href="mailto:hello@college360.in" className="break-all font-semibold text-royal hover:underline">hello@college360.in</a>
       </p>
     </div>
   )

@@ -131,28 +131,28 @@ export function ConnectButton({
 
   if (!user) {
     return (
-      <Button size={size} className={className} onClick={() => navigate('/login', { state: { from: window.location.pathname } })}>
+      <Button size={size} className={`min-h-10 sm:min-h-8 ${className}`} onClick={() => navigate('/login', { state: { from: window.location.pathname } })}>
         <UserPlus className="h-4 w-4" aria-hidden /> Connect
       </Button>
     )
   }
   if (loading) {
     return (
-      <Button size={size} className={className} disabled>
+      <Button size={size} className={`min-h-10 sm:min-h-8 ${className}`} disabled>
         Loading…
       </Button>
     )
   }
 
   return (
-    <span className={`inline-flex flex-wrap items-center gap-2 ${className}`}>
+    <span className={`inline-flex max-w-full flex-wrap items-center gap-2 ${className}`}>
       {state === 'none' && (
-        <Button size={size} disabled={busy} onClick={() => run((t) => api.sendConnectionRequest(t, userId))}>
+        <Button size={size} className="min-h-10 flex-1 sm:min-h-8 sm:flex-none" disabled={busy} onClick={() => run((t) => api.sendConnectionRequest(t, userId))}>
           <UserPlus className="h-4 w-4" aria-hidden /> {busy ? 'Sending…' : 'Connect'}
         </Button>
       )}
       {state === 'outgoing' && (
-        <Button size={size} variant="outline" disabled>
+        <Button size={size} variant="outline" className="min-h-10 flex-1 sm:min-h-8 sm:flex-none" disabled>
           <Check className="h-4 w-4" aria-hidden /> Request sent
         </Button>
       )}
@@ -160,6 +160,7 @@ export function ConnectButton({
         <>
           <Button
             size={size}
+            className="min-h-10 flex-1 sm:min-h-8 sm:flex-none"
             disabled={busy}
             onClick={() => run((t) => api.acceptConnection(t, connection.id))}
           >
@@ -168,6 +169,7 @@ export function ConnectButton({
           <Button
             size={size}
             variant="outline"
+            className="min-h-10 flex-1 sm:min-h-8 sm:flex-none"
             disabled={busy}
             onClick={() => run((t) => api.rejectConnection(t, connection.id))}
           >
@@ -176,16 +178,16 @@ export function ConnectButton({
         </>
       )}
       {state === 'accepted' && (
-        <Button size={size} variant="secondary" disabled={busy} onClick={goToMessage}>
+        <Button size={size} variant="secondary" className="min-h-10 flex-1 sm:min-h-8 sm:flex-none" disabled={busy} onClick={goToMessage}>
           <MessageSquare className="h-4 w-4" aria-hidden /> {busy ? 'Opening…' : 'Message'}
         </Button>
       )}
       {state === 'blocked' && (
-        <Button size={size} variant="outline" disabled>
+        <Button size={size} variant="outline" className="min-h-10 flex-1 sm:min-h-8 sm:flex-none" disabled>
           Blocked
         </Button>
       )}
-      {error && <span className="text-xs text-danger" role="alert">{error}</span>}
+      {error && <span className="w-full break-words text-xs text-danger" role="alert">{error}</span>}
     </span>
   )
 }

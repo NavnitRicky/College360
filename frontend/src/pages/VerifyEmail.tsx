@@ -80,7 +80,7 @@ export function VerifyEmailPage() {
   }
 
   return (
-    <div className="container-x flex max-w-md flex-col py-12">
+    <div className="container-x flex max-w-md flex-col py-8 sm:py-12">
       <h1 className="text-2xl font-bold tracking-tight text-slate-900">Verify your email</h1>
 
       {state === 'checking' && (
@@ -90,37 +90,37 @@ export function VerifyEmailPage() {
       )}
 
       {state === 'verified' && (
-        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" role="status">
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" role="status">
           <CheckCircle2 className="h-8 w-8 text-green-600" aria-hidden />
           <h2 className="mt-3 text-lg font-semibold tracking-tight text-slate-900">Your email is verified</h2>
           <p className="mt-2 text-sm text-slate-600">
             {user?.email ? (
               <>
-                <span className="font-semibold text-slate-900">{user.email}</span> is confirmed. You are
+                <span className="break-all font-semibold text-slate-900">{user.email}</span> is confirmed. You are
                 signed in and ready to use College360.
               </>
             ) : (
               'Your email is confirmed. You can now log in and use College360.'
             )}
           </p>
-          <Link to="/dashboard" className="mt-4 inline-block">
-            <Button>Go to Dashboard</Button>
+          <Link to="/dashboard" className="mt-4 block sm:inline-block">
+            <Button className="w-full sm:w-auto">Go to Dashboard</Button>
           </Link>
         </div>
       )}
 
       {state === 'failed' && (
         <div className="mt-6 space-y-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
             <XCircle className="h-8 w-8 text-danger" aria-hidden />
             <h2 className="mt-3 text-lg font-semibold tracking-tight text-slate-900">Verification did not work</h2>
             <p className="mt-2 text-sm text-slate-600">
               {message ?? 'This verification link is expired or has already been used.'}
             </p>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900">
-              <MailCheck className="h-5 w-5 text-royal" aria-hidden /> Send a new verification email
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+            <h2 className="flex items-start gap-2 text-lg font-semibold tracking-tight text-slate-900">
+              <MailCheck className="mt-0.5 h-5 w-5 shrink-0 text-royal" aria-hidden /> Send a new verification email
             </h2>
             <div className="mt-3 space-y-3">
               <div>
@@ -140,13 +140,13 @@ export function VerifyEmailPage() {
               {resendError && (
                 <p className="text-sm text-danger" role="alert">{resendError}</p>
               )}
-              <Button onClick={resend} disabled={resending}>
+              <Button className="w-full sm:w-auto" onClick={resend} disabled={resending}>
                 {resending ? 'Sending…' : 'Resend verification email'}
               </Button>
             </div>
           </div>
           <p className="text-center text-sm text-slate-600">
-            <Link to="/login" className="font-semibold text-royal hover:underline">Back to log in</Link>
+            <Link to="/login" className="inline-flex min-h-10 items-center font-semibold text-royal hover:underline sm:min-h-0">Back to log in</Link>
           </p>
         </div>
       )}

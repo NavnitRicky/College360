@@ -29,8 +29,8 @@ export class ErrorBoundary extends Component<Props, State> {
   render(): ReactNode {
     if (this.state.error) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-6">
+          <div className="w-full min-w-0 max-w-md rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm sm:p-8">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-600">
               <AlertTriangle className="h-6 w-6" aria-hidden />
             </span>
@@ -39,9 +39,9 @@ export class ErrorBoundary extends Component<Props, State> {
               This page hit an unexpected error. Your data is safe — try reloading, or go back to the
               home page.
             </p>
-            <div className="mt-6 flex justify-center gap-2">
-              <Button onClick={() => window.location.reload()}>Reload the page</Button>
-              <Button variant="outline" onClick={() => (window.location.href = '/')}>
+            <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
+              <Button className="w-full sm:w-auto" onClick={() => window.location.reload()}>Reload the page</Button>
+              <Button variant="outline" className="w-full sm:w-auto" onClick={() => (window.location.href = '/')}>
                 Go home
               </Button>
             </div>

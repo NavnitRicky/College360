@@ -64,41 +64,41 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <div className="container-x flex max-w-md flex-col py-12">
+    <div className="container-x flex max-w-md flex-col py-8 sm:py-12">
       <h1 className="text-2xl font-bold tracking-tight text-slate-900">Set a new password</h1>
       <p className="mt-2 text-slate-600">Choose a new password for your College360 account.</p>
 
       {checking ? (
         <p className="mt-6 text-sm text-slate-600" aria-busy="true">Checking your reset link…</p>
       ) : !supabase ? (
-        <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+        <div className="mt-6 break-words rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
           <strong>Password reset is not configured yet.</strong> Supabase credentials
           (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY) are missing.
         </div>
       ) : done ? (
-        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" role="status">
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" role="status">
           <CheckCircle2 className="h-8 w-8 text-green-600" aria-hidden />
           <h2 className="mt-3 text-lg font-semibold tracking-tight text-slate-900">Password updated</h2>
           <p className="mt-2 text-sm text-slate-600">
             Your password has been changed. Redirecting to your dashboard…
           </p>
-          <Link to="/dashboard" className="mt-4 inline-block font-semibold text-royal hover:underline">
+          <Link to="/dashboard" className="mt-4 inline-flex min-h-10 items-center font-semibold text-royal hover:underline sm:min-h-0">
             Go to Dashboard →
           </Link>
         </div>
       ) : !hasSession ? (
-        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
           <h2 className="text-lg font-semibold tracking-tight text-slate-900">This reset link is not valid</h2>
           <p className="mt-2 text-sm text-slate-600">
             The link may have expired or already been used. Request a fresh reset link and open it
             from the same browser.
           </p>
-          <Link to="/forgot-password" className="mt-4 inline-block">
-            <Button>Request a new reset link</Button>
+          <Link to="/forgot-password" className="mt-4 block sm:inline-block">
+            <Button className="w-full sm:w-auto">Request a new reset link</Button>
           </Link>
         </div>
       ) : (
-        <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" noValidate>
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" noValidate>
           <div>
             <label htmlFor="rp-password" className="label">New password</label>
             <Input id="rp-password" type="password" autoComplete="new-password" placeholder="At least 8 characters" {...register('password')} />

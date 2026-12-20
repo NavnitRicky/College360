@@ -130,7 +130,7 @@ export function ReviewQueueTab({ tokenOrThrow }: { tokenOrThrow: () => Promise<s
             resetSelection()
           }}
         >
-          <div>
+          <div className="min-w-0 flex-1 basis-36 sm:flex-none sm:basis-auto">
             <label htmlFor="rq-status" className="label">Status</label>
             <Select
               id="rq-status"
@@ -146,7 +146,7 @@ export function ReviewQueueTab({ tokenOrThrow }: { tokenOrThrow: () => Promise<s
               ))}
             </Select>
           </div>
-          <div>
+          <div className="min-w-0 flex-1 basis-36 sm:flex-none sm:basis-auto">
             <label htmlFor="rq-channel" className="label">Intake channel</label>
             <Select
               id="rq-channel"
@@ -163,7 +163,7 @@ export function ReviewQueueTab({ tokenOrThrow }: { tokenOrThrow: () => Promise<s
               ))}
             </Select>
           </div>
-          <div className="relative">
+          <div className="relative w-full min-w-0 sm:w-auto">
             <label htmlFor="rq-search" className="label">Search</label>
             <Search className="pointer-events-none absolute bottom-3 left-3 h-4 w-4 text-muted" aria-hidden />
             <Input
@@ -171,16 +171,17 @@ export function ReviewQueueTab({ tokenOrThrow }: { tokenOrThrow: () => Promise<s
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               placeholder="College name, city or state…"
-              className="w-64 pl-9"
+              className="w-full min-w-0 pl-9 sm:w-64"
             />
           </div>
-          <Button type="submit" size="sm">Search</Button>
-          <div className="ml-auto flex items-center gap-2">
-            <span className="text-sm text-muted" aria-live="polite">
+          <Button type="submit" size="sm" className="w-full sm:w-auto">Search</Button>
+          <div className="flex w-full flex-col items-stretch gap-2 sm:ml-auto sm:w-auto sm:flex-row sm:items-center">
+            <span className="min-w-0 text-sm text-muted" aria-live="polite">
               {selected.size > 0 ? `${selected.size} selected` : 'Select unflagged pending colleges to bulk-approve'}
             </span>
             <Button
               size="sm"
+              className="w-full sm:w-auto"
               disabled={selected.size === 0 || bulkApprove.isPending}
               onClick={() => {
                 setBulkNames(Object.fromEntries(rows.map((r) => [r.id, r.name])))
@@ -209,7 +210,7 @@ export function ReviewQueueTab({ tokenOrThrow }: { tokenOrThrow: () => Promise<s
                 {bulkResult.results
                   .filter((r) => r.outcome !== 'approved')
                   .map((r) => (
-                    <li key={r.id}>
+                    <li key={r.id} className="break-words">
                       {bulkNames[r.id] ?? r.id}:{' '}
                       {r.outcome === 'skipped_flagged'
                         ? `skipped — flagged${r.flags?.length ? ` (${r.flags.map(flagLabel).join(', ')})` : ''}; review it individually`
@@ -251,6 +252,7 @@ export function ReviewQueueTab({ tokenOrThrow }: { tokenOrThrow: () => Promise<s
                     <th className="px-4 py-3 font-medium">
                       <input
                         type="checkbox"
+                        className="h-5 w-5 accent-[#1E2A78]"
                         aria-label="Select all bulk-approvable colleges on this page"
                         checked={allEligibleSelected}
                         disabled={eligibleRows.length === 0}
@@ -275,6 +277,7 @@ export function ReviewQueueTab({ tokenOrThrow }: { tokenOrThrow: () => Promise<s
                         <td className="px-4 py-3">
                           <input
                             type="checkbox"
+                            className="h-5 w-5 accent-[#1E2A78]"
                             aria-label={`Select ${row.name} for bulk approve`}
                             checked={selected.has(row.id)}
                             disabled={blockReason !== null}
@@ -438,7 +441,7 @@ export function ClaimsTab({ tokenOrThrow }: { tokenOrThrow: () => Promise<string
       />
       <CardContent>
         <div className="mb-4 flex flex-wrap items-end gap-2">
-          <div>
+          <div className="w-full min-w-0 sm:w-auto">
             <label htmlFor="claims-status" className="label">Status</label>
             <Select id="claims-status" value={status} onChange={(e) => setStatus(e.target.value)}>
               {CLAIM_FILTERS.map((s) => (
@@ -467,10 +470,10 @@ export function ClaimsTab({ tokenOrThrow }: { tokenOrThrow: () => Promise<string
             {rows.map((c) => (
               <div key={c.id} className="rounded-2xl border border-slate-200 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <Link
                       to={`/admin/review/${c.college_id}`}
-                      className="font-semibold text-ink hover:text-royal hover:underline"
+                      className="break-words font-semibold text-ink hover:text-royal hover:underline"
                     >
                       {c.college_name}
                     </Link>
@@ -482,7 +485,7 @@ export function ClaimsTab({ tokenOrThrow }: { tokenOrThrow: () => Promise<string
                   <ClaimStatusPill status={c.status} />
                 </div>
                 {c.message && (
-                  <p className="mt-2 whitespace-pre-wrap rounded-xl bg-slate-50 px-4 py-3 text-sm text-ink">
+                  <p className="mt-2 whitespace-pre-wrap break-words rounded-xl bg-slate-50 px-4 py-3 text-sm text-ink">
                     {c.message}
                   </p>
                 )}
@@ -493,7 +496,7 @@ export function ClaimsTab({ tokenOrThrow }: { tokenOrThrow: () => Promise<string
                   <DocumentList documents={c.documents} />
                 </div>
                 {actionable(c) ? (
-                  <div className="mt-3 flex flex-wrap gap-2">
+                  <div className="mt-3 flex flex-wrap gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
                     <Button
                       size="sm"
                       disabled={act.isPending}

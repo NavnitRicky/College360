@@ -267,7 +267,7 @@ export function StudentConnectMentorPage() {
   const d = dashboard.data
 
   const consultationActions = (c: Consultation) => (
-    <div className="mt-4 flex flex-wrap gap-2">
+    <div className="mt-4 flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
       {['mentor_notified', 'confirmed'].includes(c.status) && (
         <>
           <Button size="sm" onClick={() => { setMeetingAction({ kind: 'accept', consultation: c }); setMeetingUrl(c.meeting_url ?? '') }}>
@@ -294,11 +294,11 @@ export function StudentConnectMentorPage() {
 
   return (
     <div className="container-x py-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+        <div className="min-w-0">
           <p className="eyebrow">Verified Student Connect</p>
           <h1 className="page-title mt-1">Mentor dashboard</h1>
-          <p className="page-subtitle">
+          <p className="page-subtitle break-words">
             {mentor.full_name ?? 'Mentor'}
             {mentor.college_name ? ` · ${mentor.college_name}` : ''}
             {[mentor.course, mentor.branch].filter(Boolean).length > 0
@@ -306,10 +306,10 @@ export function StudentConnectMentorPage() {
               : ''}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <VerificationStatusPill status={mentor.verification_status} />
           {approved && <AvailabilityPill status={mentor.availability_status} />}
-          <Link to="/notifications" className="btn-secondary">
+          <Link to="/notifications" className="btn-secondary flex-1 sm:flex-none">
             <Bell className="h-4 w-4" aria-hidden /> Notifications
           </Link>
         </div>
@@ -359,7 +359,7 @@ export function StudentConnectMentorPage() {
           ].map((stat) => (
             <div key={stat.label} className="card p-4">
               <p className="text-sm text-muted">{stat.label}</p>
-              <p className="mt-1 text-2xl font-extrabold text-ink">{stat.value}</p>
+              <p className="mt-1 break-words text-2xl font-extrabold text-ink">{stat.value}</p>
             </div>
           ))}
           {d.sla_breached > 0 && (
@@ -371,7 +371,7 @@ export function StudentConnectMentorPage() {
         </div>
       ) : null}
 
-      <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Mentor dashboard sections">
+      <div className="-mx-1 mt-6 flex gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="tablist" aria-label="Mentor dashboard sections">
         {SECTIONS.map((s) => (
           <Button
             key={s.id}
@@ -380,6 +380,7 @@ export function StudentConnectMentorPage() {
             role="tab"
             aria-selected={section === s.id}
             onClick={() => setSection(s.id)}
+            className="shrink-0"
           >
             {s.label}
             {s.id === 'requests' && newRequests.length > 0 ? ` (${newRequests.length})` : ''}
@@ -450,10 +451,10 @@ export function StudentConnectMentorPage() {
           ) : (
             <ul className="space-y-4">
               {inbox.data.data.map((r) => (
-                <li key={r.id} className="card p-5">
+                <li key={r.id} className="card p-4 sm:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h3 className="text-base font-semibold text-slate-900">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="break-words text-base font-semibold text-slate-900">
                         {r.requester?.full_name ?? 'Student'}
                         {r.mentor_id ? (
                           <Badge tone="blue" className="ml-2">Sent to you</Badge>
@@ -467,10 +468,10 @@ export function StudentConnectMentorPage() {
                         {r.college_name ? ` · ${r.college_name}` : ''}
                       </p>
                     </div>
-                    <span className="text-xs text-muted">{formatDateTime(r.created_at)}</span>
+                    <span className="shrink-0 text-xs text-muted">{formatDateTime(r.created_at)}</span>
                   </div>
-                  <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{r.message}</p>
-                  <div className="mt-4 flex flex-wrap gap-2">
+                  <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700">{r.message}</p>
+                  <div className="mt-4 flex flex-wrap gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
                     <Button size="sm" disabled={freeMutation.isPending} onClick={() => freeMutation.mutate({ id: r.id, action: 'accept' })}>
                       {freeMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
                       Accept &amp; open chat
@@ -520,7 +521,7 @@ export function StudentConnectMentorPage() {
                     ].map((x) => (
                       <div key={x.label} className="card p-4">
                         <p className="text-sm text-muted">{x.label}</p>
-                        <p className="mt-1 text-xl font-extrabold text-ink">{formatMoneyPaise(x.value)}</p>
+                        <p className="mt-1 break-words text-xl font-extrabold text-ink">{formatMoneyPaise(x.value)}</p>
                       </div>
                     ))}
                   </div>
@@ -580,14 +581,14 @@ export function StudentConnectMentorPage() {
                 <ul className="mt-4 space-y-3">
                   {payouts.data.data.map((p) => (
                     <li key={p.id} className="card flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
-                      <span>
+                      <span className="min-w-0 flex-1 break-words">
                         <strong className="font-semibold text-ink">{formatMoneyPaise(p.amount_paise)}</strong>
                         {p.method_note ? <span className="text-slate-600"> · {p.method_note}</span> : null}
                         <span className="block text-xs text-muted">
                           {p.processed_at ? `Processed ${formatDateTime(p.processed_at)}` : `Created ${formatDateTime(p.created_at)}`}
                         </span>
                       </span>
-                      <Badge tone={p.status === 'processed' ? 'green' : p.status === 'failed' ? 'red' : 'amber'}>{p.status}</Badge>
+                      <Badge tone={p.status === 'processed' ? 'green' : p.status === 'failed' ? 'red' : 'amber'} className="shrink-0">{p.status}</Badge>
                     </li>
                   ))}
                 </ul>
@@ -619,7 +620,7 @@ export function StudentConnectMentorPage() {
                         ))}
                         <span className="ml-2 text-xs font-normal text-muted">{formatDate(r.created_at)}</span>
                       </p>
-                      {r.body && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{r.body}</p>}
+                      {r.body && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-700">{r.body}</p>}
                     </li>
                   ))}
                 </ul>
@@ -629,12 +630,12 @@ export function StudentConnectMentorPage() {
         )}
 
         {section === 'availability' && (
-          <div className="card p-5">
+          <div className="card p-4 sm:p-5">
             <h2 className="section-title">Availability &amp; profile</h2>
             <p className="section-subtitle">
               Profile details (name, branch, expertise, documents) are edited on your application page.
             </p>
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-4 flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
               <Link to="/student-connect/apply" className="btn-secondary">Edit mentor profile</Link>
               <Link to="/notifications" className="btn-secondary">
                 <Bell className="h-4 w-4" aria-hidden /> Notifications
@@ -642,7 +643,7 @@ export function StudentConnectMentorPage() {
             </div>
             {(mentor.verification_status === 'approved' || mentor.verification_status === 'pending') ? (
               <>
-                <div className="mt-5 max-w-xs">
+                <div className="mt-5 w-full sm:max-w-xs">
                   <label htmlFor="mentor-availability-status" className="label">Availability status</label>
                   <Select
                     id="mentor-availability-status"
@@ -695,7 +696,7 @@ export function StudentConnectMentorPage() {
         {actionError && (
           <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{actionError}</p>
         )}
-        <div className="mt-4 flex flex-wrap justify-end gap-2">
+        <div className="mt-4 flex flex-wrap justify-end gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
           <Button variant="outline" size="sm" onClick={() => setMeetingAction(null)} disabled={meetingMutation.isPending}>
             Cancel
           </Button>

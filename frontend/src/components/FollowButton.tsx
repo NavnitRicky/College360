@@ -76,7 +76,7 @@ export function FollowButton({
       <Button
         size={size}
         variant="outline"
-        className={className}
+        className={`min-h-10 sm:min-h-8 ${className}`}
         onClick={() => navigate('/login', { state: { from: window.location.pathname } })}
       >
         <UserPlus className="h-4 w-4" aria-hidden /> Follow
@@ -87,9 +87,10 @@ export function FollowButton({
   const following = status.data?.following ?? false
 
   return (
-    <span className={`inline-flex flex-wrap items-center gap-2 ${className}`}>
+    <span className={`inline-flex max-w-full flex-wrap items-center gap-2 ${className}`}>
       <Button
         size={size}
+        className="min-h-10 flex-1 sm:min-h-8 sm:flex-none"
         variant={following ? 'outline' : 'secondary'}
         disabled={busy || status.isPending}
         onClick={toggle}
@@ -107,14 +108,14 @@ export function FollowButton({
         )}
       </Button>
       {showCounts && status.data && (
-        <span className="text-xs text-muted">
+        <span className="min-w-0 break-words text-xs text-muted">
           {status.data.followers_count} follower{status.data.followers_count === 1 ? '' : 's'}
           {' · '}
           following {status.data.following_count}
         </span>
       )}
       {error && (
-        <span className="text-xs text-danger" role="alert">
+        <span className="w-full break-words text-xs text-danger" role="alert">
           {error}
         </span>
       )}

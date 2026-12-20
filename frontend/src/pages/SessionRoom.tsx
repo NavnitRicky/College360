@@ -68,7 +68,7 @@ export function SessionRoomPage() {
       </Link>
 
       <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">Session room</h1>
-      <p className="mt-1 text-slate-600">
+      <p className="mt-1 break-words text-slate-600">
         {session.role === 'mentor' ? 'You are mentoring ' : 'Your mentor is '}
         {otherName} · {when} · {session.duration_min} min · {formatPrice(session.price_paise)}
       </p>
@@ -83,8 +83,8 @@ export function SessionRoomPage() {
                   The mentor has shared a meeting link for this session. It opens in a new tab — the call
                   itself runs on the meeting provider, not inside College360.
                 </p>
-                <a href={session.meeting_url} target="_blank" rel="noreferrer">
-                  <Button>
+                <a href={session.meeting_url} target="_blank" rel="noreferrer" className="block w-full sm:inline-block sm:w-auto">
+                  <Button className="w-full sm:w-auto">
                     <Video className="h-4 w-4" aria-hidden /> Join the meeting
                     <ExternalLink className="h-4 w-4" aria-hidden />
                   </Button>
@@ -115,15 +115,15 @@ export function SessionRoomPage() {
         <Card>
           <CardHeader title="Session details" />
           <CardContent className="space-y-3 text-sm">
-            <p className="flex items-center gap-2">
-              <CalendarClock className="h-4 w-4 text-muted" aria-hidden />
-              <span>
+            <p className="flex items-start gap-2">
+              <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
+              <span className="min-w-0 break-words">
                 {when} · {session.duration_min} minutes
               </span>
             </p>
-            <p className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-muted" aria-hidden />
-              <span>
+            <p className="flex items-start gap-2">
+              <Clock className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
+              <span className="min-w-0">
                 Status: <Badge tone={session.status === 'accepted' ? 'blue' : session.status === 'completed' ? 'green' : 'amber'}>{session.status}</Badge>
               </span>
             </p>

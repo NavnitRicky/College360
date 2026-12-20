@@ -220,7 +220,7 @@ export function ExplorePage() {
   return (
     <div className="container-x py-6 sm:py-8">
       {/* Hero search */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-navy via-indigo to-violet px-5 py-8 text-white shadow-lift sm:px-8 sm:py-10">
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-navy via-indigo to-violet px-4 py-8 text-white shadow-lift sm:px-8 sm:py-10">
         <div aria-hidden className="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10" />
         <div aria-hidden className="absolute -bottom-24 right-40 h-56 w-56 rounded-full bg-cyan/20" />
         <div className="relative">
@@ -238,7 +238,7 @@ export function ExplorePage() {
             role="search"
             className="mt-6 flex flex-col gap-2 rounded-2xl bg-white p-2 shadow-lift sm:flex-row"
           >
-            <div className="relative flex-1">
+            <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" aria-hidden />
               <Input
                 value={draftQ}
@@ -248,7 +248,7 @@ export function ExplorePage() {
                 className="h-12 border-0 pl-10 text-base shadow-none focus:ring-0"
               />
             </div>
-            <div className="relative sm:w-52">
+            <div className="relative min-w-0 sm:w-52 sm:shrink-0">
               <MapPin className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" aria-hidden />
               <Input
                 value={draftCity}
@@ -258,7 +258,7 @@ export function ExplorePage() {
                 className="h-12 border-0 pl-10 text-base shadow-none focus:ring-0"
               />
             </div>
-            <Button type="submit" size="lg" className="shrink-0">
+            <Button type="submit" size="lg" className="w-full shrink-0 sm:w-auto">
               <Search className="h-4 w-4" aria-hidden /> Search
             </Button>
           </form>
@@ -270,7 +270,7 @@ export function ExplorePage() {
                 type="button"
                 aria-pressed={filters.stream === s.value}
                 onClick={() => update({ stream: filters.stream === s.value ? null : s.value })}
-                className={`rounded-full border px-3 py-1 text-xs font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+                className={`inline-flex min-h-9 items-center rounded-full border px-3 py-1 text-xs font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${
                   filters.stream === s.value
                     ? 'border-white bg-white text-navy'
                     : 'border-white/40 text-white hover:bg-white/10'
@@ -285,7 +285,7 @@ export function ExplorePage() {
 
       {/* Toolbar */}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
           <Button
             variant="outline"
             size="sm"
@@ -299,15 +299,15 @@ export function ExplorePage() {
               <span className="rounded-full bg-navy px-1.5 py-0.5 text-[11px] font-bold text-white">{activeCount}</span>
             )}
           </Button>
-          <p className="text-sm font-medium text-ink" aria-live="polite">{resultText}</p>
+          <p className="min-w-0 break-words text-sm font-medium text-ink" aria-live="polite">{resultText}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <label htmlFor="sort" className="text-sm font-medium text-ink">Sort by</label>
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <label htmlFor="sort" className="shrink-0 text-sm font-medium text-ink">Sort by</label>
           <Select
             id="sort"
             value={sort}
             onChange={(e) => update({ sort: e.target.value || null })}
-            className="w-44"
+            className="min-w-0 flex-1 sm:w-44 sm:flex-none"
           >
             <option value="">Relevance</option>
             <option value="name">Name (A–Z)</option>
@@ -325,14 +325,14 @@ export function ExplorePage() {
           {chips.map((chip) => (
             <span
               key={chip.key}
-              className="inline-flex items-center gap-1 rounded-full bg-navy-50 py-1 pl-3 pr-1.5 text-xs font-medium text-navy"
+              className="inline-flex max-w-full items-center gap-1 break-words rounded-full bg-navy-50 py-1 pl-3 pr-1.5 text-xs font-medium text-navy"
             >
               {chip.label}
               <button
                 type="button"
                 onClick={chip.clear}
                 aria-label={`Remove filter ${chip.label}`}
-                className="rounded-full p-0.5 transition hover:bg-navy-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition hover:bg-navy-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
               >
                 <X className="h-3.5 w-3.5" aria-hidden />
               </button>
@@ -341,7 +341,7 @@ export function ExplorePage() {
           <button
             type="button"
             onClick={clearAll}
-            className="rounded text-xs font-semibold text-royal hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            className="inline-flex min-h-9 items-center rounded px-1 text-xs font-semibold text-royal hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
             Clear all
           </button>
@@ -374,13 +374,13 @@ export function ExplorePage() {
         {/* Results */}
         <div ref={resultsRef}>
           {note && (
-            <p className="mb-4 flex items-start justify-between gap-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-800" role="status">
+            <p className="mb-4 flex items-start justify-between gap-3 break-words rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-800" role="status">
               {note}
               <button
                 type="button"
                 onClick={() => setNote(null)}
                 aria-label="Dismiss message"
-                className="rounded p-0.5 hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                className="shrink-0 rounded p-1.5 hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
               >
                 <X className="h-4 w-4" aria-hidden />
               </button>
@@ -452,7 +452,7 @@ export function ExplorePage() {
                   <span className="rounded-full bg-navy px-2 py-0.5 text-xs font-bold text-white">{activeCount}</span>
                 )}
               </h2>
-              <Button variant="ghost" size="sm" onClick={() => setShowFilters(false)} aria-label="Close filters">
+              <Button variant="ghost" size="sm" className="min-h-10 min-w-10" onClick={() => setShowFilters(false)} aria-label="Close filters">
                 <X className="h-5 w-5" aria-hidden />
               </Button>
             </div>
@@ -473,34 +473,34 @@ export function ExplorePage() {
 
       {/* Sticky compare bar */}
       {compareIds.length > 0 && (
-        <div className="sticky bottom-4 z-40 mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-navy px-4 py-3 text-white shadow-lift">
-          <p className="flex items-center gap-2 text-sm font-medium">
+        <div className="sticky bottom-4 z-40 mt-8 flex flex-col gap-3 rounded-2xl bg-navy px-4 py-3 text-white shadow-lift sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
             <Scale className="h-4 w-4 text-cyan" aria-hidden />
             {compareIds.length} of {COMPARE_MAX} selected to compare
             {compareIds.length < COMPARE_MIN && (
               <span className="text-white/70">— pick {COMPARE_MIN - compareIds.length} more to compare</span>
             )}
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-2 sm:justify-start">
             <button
               type="button"
               onClick={() => {
                 setCompareIds(clearCompareIds())
                 setNote(null)
               }}
-              className="rounded-lg px-3 py-1.5 text-sm font-medium text-white/80 transition hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="inline-flex min-h-10 items-center rounded-lg px-3 py-1.5 text-sm font-medium text-white/80 transition hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               Clear
             </button>
             {compareIds.length >= COMPARE_MIN ? (
               <Link
                 to="/compare"
-                className="rounded-lg bg-white px-4 py-1.5 text-sm font-bold text-navy transition hover:bg-navy-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="inline-flex min-h-10 items-center rounded-lg bg-white px-4 py-1.5 text-sm font-bold text-navy transition hover:bg-navy-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 Compare now
               </Link>
             ) : (
-              <span className="rounded-lg bg-white/20 px-4 py-1.5 text-sm font-bold text-white/60" aria-disabled="true">
+              <span className="inline-flex min-h-10 items-center rounded-lg bg-white/20 px-4 py-1.5 text-sm font-bold text-white/60" aria-disabled="true">
                 Compare now
               </span>
             )}
@@ -512,13 +512,13 @@ export function ExplorePage() {
         <p className="text-sm text-muted">
           Saving colleges needs a free account so your list is stored against your profile.
         </p>
-        <div className="mt-4 flex gap-2">
-          <Link to="/login" className="flex-1">
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link to="/login" className="min-w-[140px] flex-1">
             <Button className="w-full">
               <BookmarkCheck className="h-4 w-4" aria-hidden /> Log in
             </Button>
           </Link>
-          <Link to="/register" className="flex-1">
+          <Link to="/register" className="min-w-[140px] flex-1">
             <Button variant="outline" className="w-full">Create account</Button>
           </Link>
         </div>

@@ -936,10 +936,10 @@ export function AdminCollegeFormPage() {
 
   return (
     <div className="container-x py-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+        <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wider text-royal">Discovery admin</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
+          <h1 className="mt-1 break-words text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-600">
             Twelve short steps. Only name, city and state are required to publish — everything else
             can be added later. Never enter figures you cannot source; leave them blank instead.
@@ -954,7 +954,7 @@ export function AdminCollegeFormPage() {
             )}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none">
           <Button variant="outline" onClick={saveDraft} disabled={busy !== null}>
             {busy === 'draft' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Save className="h-4 w-4" aria-hidden />}
             Save draft
@@ -1004,7 +1004,7 @@ export function AdminCollegeFormPage() {
       {errors.length > 0 && (
         <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900" role="alert">
           <p className="font-semibold">Please fix the following:</p>
-          <ul className="mt-1 list-inside list-disc space-y-0.5">
+          <ul className="mt-1 list-inside list-disc space-y-0.5 break-words">
             {errors.map((e, i) => (
               <li key={i}>{e}</li>
             ))}
@@ -1019,17 +1019,17 @@ export function AdminCollegeFormPage() {
             <ul className="divide-y divide-slate-100">
               {drafts.map((d) => (
                 <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <div>
-                    <p className="text-sm font-semibold text-ink">{d.title || 'Untitled college'}</p>
+                  <div className="min-w-0 flex-1 basis-full sm:basis-auto">
+                    <p className="break-words text-sm font-semibold text-ink">{d.title || 'Untitled college'}</p>
                     <p className="text-xs text-muted">
                       {d.updated_at ? `Last saved ${new Date(d.updated_at).toLocaleString()}` : 'Saved draft'}
                     </p>
                   </div>
-                  <div className="flex gap-2">
-                    <Link to={`/admin/colleges/new?draft=${d.id}`} className="btn-secondary">
+                  <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+                    <Link to={`/admin/colleges/new?draft=${d.id}`} className="btn-secondary flex-1 sm:flex-none">
                       Continue editing
                     </Link>
-                    <Button variant="ghost" size="sm" className="text-danger hover:bg-red-50" disabled={busy !== null} onClick={() => deleteDraftById(d.id)}>
+                    <Button variant="ghost" size="sm" className="flex-1 text-danger hover:bg-red-50 sm:flex-none" disabled={busy !== null} onClick={() => deleteDraftById(d.id)}>
                       <Trash2 className="h-4 w-4" aria-hidden /> Delete
                     </Button>
                   </div>
@@ -1042,9 +1042,9 @@ export function AdminCollegeFormPage() {
 
       {/* Progress */}
       <div className="mt-6" aria-label={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`}>
-        <div className="flex items-center justify-between text-xs font-medium text-muted">
-          <span>Step {step + 1} of {STEPS.length} — {STEPS[step]}</span>
-          <span>{Math.round(((step + 1) / STEPS.length) * 100)}%</span>
+        <div className="flex items-center justify-between gap-3 text-xs font-medium text-muted">
+          <span className="min-w-0 break-words">Step {step + 1} of {STEPS.length} — {STEPS[step]}</span>
+          <span className="shrink-0">{Math.round(((step + 1) / STEPS.length) * 100)}%</span>
         </div>
         <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-200">
           <div
@@ -1061,7 +1061,7 @@ export function AdminCollegeFormPage() {
                   type="button"
                   onClick={() => { setErrors([]); setStep(i) }}
                   aria-current={i === step ? 'step' : undefined}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                  className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition sm:min-h-0 ${
                     i === step
                       ? 'bg-[#1E2A78] text-white'
                       : 'border border-slate-300 bg-white text-slate-700 hover:border-navy hover:text-navy'
@@ -1082,7 +1082,7 @@ export function AdminCollegeFormPage() {
       </div>
 
       <Card className="mt-4">
-        <CardContent className="py-6">
+        <CardContent className="py-4 sm:py-6">
           {step === 0 && (
             <div className="space-y-6">
               <div className="grid gap-4 sm:grid-cols-6">
@@ -1134,10 +1134,11 @@ export function AdminCollegeFormPage() {
                           No image yet
                         </div>
                       )}
-                      <div className="mt-3 flex gap-2">
-                        <Input value={fields[key]} onChange={set(key)} placeholder="Paste image URL…" aria-label={`${key === 'logo_url' ? 'Logo' : 'Cover'} URL`} />
+                      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                        <Input className="min-w-0" value={fields[key]} onChange={set(key)} placeholder="Paste image URL…" aria-label={`${key === 'logo_url' ? 'Logo' : 'Cover'} URL`} />
                         <Button
                           variant="outline"
+                          className="w-full shrink-0 sm:w-auto"
                           disabled={busy !== null}
                           onClick={() => { brandTargetRef.current = key; brandInputRef.current?.click() }}
                         >
@@ -1574,10 +1575,10 @@ export function AdminCollegeFormPage() {
             <div className="space-y-6">
               <div className="overflow-hidden rounded-2xl border border-slate-200">
                 {fields.cover_url && <img src={fields.cover_url} alt="" className="h-40 w-full object-cover" />}
-                <div className="flex items-start gap-4 p-5">
-                  {fields.logo_url && <img src={fields.logo_url} alt="" className="h-16 w-16 rounded-xl object-cover" />}
-                  <div>
-                    <h3 className="text-xl font-bold tracking-tight text-slate-900">{fields.name || 'Unnamed college'}</h3>
+                <div className="flex items-start gap-3 p-4 sm:gap-4 sm:p-5">
+                  {fields.logo_url && <img src={fields.logo_url} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover sm:h-16 sm:w-16" />}
+                  <div className="min-w-0">
+                    <h3 className="break-words text-xl font-bold tracking-tight text-slate-900">{fields.name || 'Unnamed college'}</h3>
                     <p className="text-sm text-slate-600">
                       {[fields.city, fields.state].filter(Boolean).join(', ') || 'City, state not entered'}
                       {fields.type ? ` · ${fields.type}` : ''}
@@ -1628,7 +1629,7 @@ export function AdminCollegeFormPage() {
                 </p>
               )}
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
                 <Button variant="outline" onClick={() => publish()} disabled={busy !== null || publishErrors.length > 0}>
                   {busy === 'publish' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />}
                   {desiredStatus === 'published' ? 'Save & publish' : desiredStatus === 'archived' ? 'Save & archive' : 'Save as draft profile'}
@@ -1659,7 +1660,7 @@ export function AdminCollegeFormPage() {
                   <p className="mt-0.5 text-sm text-slate-600">
                     These act immediately on the saved profile, without saving unsaved edits.
                   </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
+                  <div className="mt-3 flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
                     {isSuper &&
                       ['pending_review', 'info_requested', 'draft'].includes(currentStatus ?? '') && (
                         <Link to={`/admin/review/${collegeId}`} className="btn-primary">
@@ -1698,15 +1699,16 @@ export function AdminCollegeFormPage() {
         </CardContent>
       </Card>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <Button
           variant="outline"
+          className="w-full sm:w-auto"
           disabled={step === 0 || busy !== null}
           onClick={() => { setErrors([]); setStep((s) => Math.max(0, s - 1)); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
         >
           <ArrowLeft className="h-4 w-4" aria-hidden /> Previous
         </Button>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none">
           <Button variant="ghost" onClick={saveDraft} disabled={busy !== null}>
             <Save className="h-4 w-4" aria-hidden /> Save draft
           </Button>

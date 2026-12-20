@@ -365,9 +365,9 @@ export function ComparePage() {
                     href={l.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-medium text-royal hover:underline"
+                    className="inline-flex items-center gap-1 break-words font-medium text-royal hover:underline"
                   >
-                    {l.label} <ExternalLink className="h-3 w-3" aria-hidden />
+                    {l.label} <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
                   </a>
                 </li>
               ))}
@@ -390,9 +390,9 @@ export function ComparePage() {
   return (
     <div className="container-x py-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0 flex-1 basis-full sm:basis-auto">
           <h1 className="page-title flex items-center gap-2">
-            <Scale className="h-7 w-7 text-royal" aria-hidden /> Compare colleges
+            <Scale className="h-7 w-7 shrink-0 text-royal" aria-hidden /> Compare colleges
           </h1>
           <p className="page-subtitle">
             Compare {COMPARE_MIN}–{COMPARE_MAX} colleges side by side — fees, rankings, placements,
@@ -400,7 +400,7 @@ export function ComparePage() {
           </p>
         </div>
         {ids.length > 0 && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {ids.length < COMPARE_MAX && (
               <Link to="/explore">
                 <Button variant="outline" size="sm">
@@ -436,7 +436,7 @@ export function ComparePage() {
                     type="button"
                     onClick={() => remove(id)}
                     aria-label="Remove from compare"
-                    className="ml-1 rounded-full p-0.5 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                    className="ml-1 inline-flex h-6 w-6 items-center justify-center rounded-full hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                   >
                     <X className="h-3 w-3" aria-hidden />
                   </button>
@@ -476,7 +476,6 @@ export function ComparePage() {
               <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <table
                   className="w-full border-collapse text-sm"
-                  style={{ minWidth: 180 + colleges.length * 240 }}
                 >
                   <caption className="sr-only">
                     Side-by-side comparison of the selected colleges. Rows where the colleges differ
@@ -484,14 +483,14 @@ export function ComparePage() {
                   </caption>
                   <thead>
                     <tr className="bg-gradient-to-r from-navy to-indigo text-white">
-                      <th className="sticky left-0 z-20 w-[180px] min-w-[180px] bg-navy p-4 text-left align-top font-semibold shadow-[2px_0_6px_rgba(11,31,75,0.25)]">
+                      <th className="sticky left-0 z-20 w-[120px] min-w-[120px] break-words bg-navy p-3 text-left align-top font-semibold shadow-[2px_0_6px_rgba(11,31,75,0.25)] sm:w-[180px] sm:min-w-[180px] sm:p-4">
                         Criteria
                         <span className="mt-1 block text-xs font-normal text-white/70">
                           {colleges.length} of {COMPARE_MAX} colleges
                         </span>
                       </th>
                       {colleges.map((c) => (
-                        <th key={c.id} className="min-w-[240px] p-4 text-left align-top">
+                        <th key={c.id} className="min-w-[200px] p-3 text-left align-top sm:min-w-[240px] sm:p-4">
                           <div className="flex items-start gap-3">
                             {c.logo_url ? (
                               <img
@@ -504,8 +503,8 @@ export function ComparePage() {
                                 }}
                               />
                             ) : null}
-                            <div>
-                              <Link to={`/colleges/${c.slug}`} className="font-bold leading-snug text-white hover:underline">
+                            <div className="min-w-0">
+                              <Link to={`/colleges/${c.slug}`} className="break-words font-bold leading-snug text-white hover:underline">
                                 {c.name}
                               </Link>
                               <p className="mt-0.5 text-xs font-normal text-white/70">{locationOf(c)}</p>
@@ -517,7 +516,7 @@ export function ComparePage() {
                           <div className="mt-3 flex flex-wrap gap-2">
                             <Link
                               to={`/colleges/${c.slug}`}
-                              className="rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-navy transition hover:bg-navy-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                              className="inline-flex min-h-9 items-center rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-navy transition hover:bg-navy-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                             >
                               View details
                             </Link>
@@ -525,7 +524,7 @@ export function ComparePage() {
                               type="button"
                               onClick={() => remove(c.id)}
                               aria-label={`Remove ${c.name} from compare`}
-                              className="inline-flex items-center gap-1 rounded-lg border border-white/40 px-2.5 py-1 text-xs font-medium text-white transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/40 px-2.5 py-1 text-xs font-medium text-white transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                             >
                               <Trash2 className="h-3 w-3" aria-hidden /> Remove
                             </button>
@@ -533,7 +532,7 @@ export function ComparePage() {
                         </th>
                       ))}
                       {colleges.length < COMPARE_MAX && (
-                        <th className="min-w-[180px] p-4 text-left align-top">
+                        <th className="min-w-[140px] p-3 text-left align-top sm:min-w-[180px] sm:p-4">
                           <Link
                             to="/explore"
                             className="flex h-full min-h-[96px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/40 px-3 py-4 text-center text-sm font-medium text-white transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
@@ -554,13 +553,13 @@ export function ComparePage() {
                         <tr key={row.label} className={`border-t border-slate-100 ${differs ? 'bg-amber-50/50' : ''}`}>
                           <th
                             scope="row"
-                            className={`sticky left-0 z-10 w-[180px] min-w-[180px] p-4 text-left align-top font-semibold text-ink shadow-[2px_0_6px_rgba(11,31,75,0.08)] ${
+                            className={`sticky left-0 z-10 w-[120px] min-w-[120px] break-words p-3 text-left align-top font-semibold text-ink shadow-[2px_0_6px_rgba(11,31,75,0.08)] sm:w-[180px] sm:min-w-[180px] sm:p-4 ${
                               differs ? 'bg-amber-50' : 'bg-white'
                             }`}
                           >
                             {row.label}
                             {differs && (
-                              <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                              <span className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 sm:ml-2 sm:mt-0">
                                 differs
                               </span>
                             )}
@@ -570,13 +569,13 @@ export function ComparePage() {
                             return (
                               <td
                                 key={c.id}
-                                className={`min-w-[240px] p-4 align-top ${isBest ? 'bg-green-50' : ''}`}
+                                className={`min-w-[200px] p-3 align-top sm:min-w-[240px] sm:p-4 ${isBest ? 'bg-green-50' : ''}`}
                               >
                                 {row.render ? (
                                   row.render(c)
                                 ) : (
                                   <span
-                                    className={`whitespace-pre-line ${
+                                    className={`whitespace-pre-line break-words ${
                                       row.get(c) === NOT_LISTED
                                         ? 'text-muted'
                                         : differs || isBest
@@ -588,7 +587,7 @@ export function ComparePage() {
                                   </span>
                                 )}
                                 {isBest && (
-                                  <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 align-middle text-[11px] font-bold text-green-800">
+                                  <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 align-middle text-[11px] font-bold text-green-800 sm:ml-2 sm:mt-0">
                                     <Trophy className="h-3 w-3" aria-hidden /> {row.bestLabel ?? 'Best'}
                                   </span>
                                 )}
@@ -600,7 +599,7 @@ export function ComparePage() {
                               </td>
                             )
                           })}
-                          {colleges.length < COMPARE_MAX && <td className="min-w-[180px] p-4" aria-hidden />}
+                          {colleges.length < COMPARE_MAX && <td className="min-w-[140px] p-3 sm:min-w-[180px] sm:p-4" aria-hidden />}
                         </tr>
                       )
                     })}
@@ -608,8 +607,8 @@ export function ComparePage() {
                 </table>
               </div>
 
-              <div className="card mt-6 flex flex-col gap-3 p-5 sm:flex-row sm:items-end">
-                <div className="flex-1">
+              <div className="card mt-6 flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:p-5">
+                <div className="min-w-0 flex-1">
                   <label htmlFor="compare-name" className="label">Save this comparison (optional)</label>
                   <Input
                     id="compare-name"
@@ -618,7 +617,7 @@ export function ComparePage() {
                     placeholder="e.g. My top 3 engineering colleges"
                   />
                 </div>
-                <Button onClick={saveComparison} disabled={saving}>
+                <Button onClick={saveComparison} disabled={saving} className="w-full sm:w-auto">
                   <BookmarkCheck className="h-4 w-4" aria-hidden /> {saving ? 'Saving…' : 'Save comparison'}
                 </Button>
               </div>

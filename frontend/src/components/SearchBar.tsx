@@ -30,7 +30,7 @@ export function SearchBar({
 
   return (
     <form onSubmit={onSubmit} role="search" className={`flex flex-col gap-2 sm:flex-row ${className}`}>
-      <div className="relative flex-1">
+      <div className="relative min-w-0 flex-1">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
         <Input
           value={q}
@@ -45,9 +45,9 @@ export function SearchBar({
         onChange={(e) => setCity(e.target.value)}
         placeholder="City (optional)"
         aria-label="City"
-        className={size === 'lg' ? 'h-12 sm:w-44' : 'sm:w-44'}
+        className={size === 'lg' ? 'h-12 w-full min-w-0 sm:w-44' : 'w-full min-w-0 sm:w-44'}
       />
-      <Button type="submit" size={size === 'lg' ? 'lg' : 'md'} className="shrink-0">
+      <Button type="submit" size={size === 'lg' ? 'lg' : 'md'} className="w-full shrink-0 sm:w-auto">
         <Search className="h-4 w-4" aria-hidden /> Search
       </Button>
     </form>

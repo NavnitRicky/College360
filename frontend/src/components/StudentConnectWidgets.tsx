@@ -181,14 +181,14 @@ export function MentorCard({
   const canFree = freeEnabled !== false && mentor.free_connect_enabled
   const canPremium = premiumAvailable === true && mentor.premium_enabled
   return (
-    <article className="card flex flex-col p-5">
+    <article className="card flex flex-col p-4 sm:p-5">
       <div className="flex items-start gap-3">
         <ProfileAvatar
           profile={{ avatar_url: mentor.photo_url, full_name: mentor.full_name }}
           size="lg"
         />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-base font-semibold text-slate-900">
+          <h3 className="break-words text-base font-semibold text-slate-900">
             {mentor.full_name ?? 'Verified student'}
           </h3>
           <div className="mt-1 flex flex-wrap gap-1.5">
@@ -207,11 +207,11 @@ export function MentorCard({
         </div>
       </div>
 
-      <dl className="mt-4 space-y-1.5 text-sm text-slate-700">
+      <dl className="mt-4 space-y-1.5 break-words text-sm text-slate-700">
         {showCollege && mentor.college_name && (
           <div className="flex gap-2">
             <dt className="sr-only">College</dt>
-            <dd className="flex items-center gap-1.5">
+            <dd className="flex min-w-0 items-center gap-1.5 break-words">
               <GraduationCap className="h-4 w-4 shrink-0 text-muted" aria-hidden />
               {mentor.college_name}
             </dd>
@@ -234,7 +234,7 @@ export function MentorCard({
         {mentor.languages.length > 0 && (
           <div className="flex gap-2">
             <dt className="sr-only">Languages</dt>
-            <dd className="flex items-center gap-1.5">
+            <dd className="flex min-w-0 items-center gap-1.5 break-words">
               <Languages className="h-4 w-4 shrink-0 text-muted" aria-hidden />
               {mentor.languages.join(', ')}
             </dd>
@@ -242,7 +242,7 @@ export function MentorCard({
         )}
       </dl>
 
-      {mentor.intro && <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-slate-600">{mentor.intro}</p>}
+      {mentor.intro && <p className="mt-3 line-clamp-3 break-words text-sm leading-relaxed text-slate-600">{mentor.intro}</p>}
 
       {mentor.expertise.length > 0 && (
         <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Expertise">
@@ -310,10 +310,10 @@ export function ConsultationSummary({
   const c = consultation
   const awaiting = ['mentor_notified', 'confirmed', 'accepted', 'contact_pending'].includes(c.status)
   return (
-    <article className="card p-5">
+    <article className="card p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-base font-semibold text-slate-900">
+        <div className="min-w-0 flex-1">
+          <h3 className="break-words text-base font-semibold text-slate-900">
             {c.category_label}{' '}
             <span className="font-normal text-muted">· {c.booking_code}</span>
           </h3>
@@ -334,8 +334,8 @@ export function ConsultationSummary({
         </div>
         <BookingStatusPill status={c.status} />
       </div>
-      <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{c.query}</p>
-      <div className="mt-3 space-y-1 text-sm text-slate-600">
+      <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700">{c.query}</p>
+      <div className="mt-3 space-y-1 break-words text-sm text-slate-600">
         <p>
           Booked {formatDateTime(c.created_at)}
           {c.subscription_id
@@ -422,7 +422,7 @@ export function AvailabilityEditor({
       <ul className="space-y-2">
         {slots.map((s, i) => (
           <li key={i} className="flex flex-wrap items-end gap-2">
-            <div className="min-w-36 flex-1">
+            <div className="min-w-0 flex-1 basis-full sm:min-w-36 sm:basis-auto">
               <label htmlFor={`slot-day-${i}`} className="label">
                 Day
               </label>
@@ -438,7 +438,7 @@ export function AvailabilityEditor({
                 ))}
               </Select>
             </div>
-            <div>
+            <div className="min-w-0 flex-1 sm:flex-none">
               <label htmlFor={`slot-start-${i}`} className="label">
                 From
               </label>
@@ -449,7 +449,7 @@ export function AvailabilityEditor({
                 onChange={(e) => update(i, { start_time: e.target.value })}
               />
             </div>
-            <div>
+            <div className="min-w-0 flex-1 sm:flex-none">
               <label htmlFor={`slot-end-${i}`} className="label">
                 To
               </label>
@@ -463,7 +463,7 @@ export function AvailabilityEditor({
             <Button
               variant="ghost"
               size="sm"
-              className="text-danger hover:bg-red-50"
+              className="w-full text-danger hover:bg-red-50 sm:w-auto"
               aria-label={`Remove slot ${i + 1}`}
               onClick={() => setSlots((prev) => prev.filter((_, j) => j !== i))}
             >
@@ -477,7 +477,7 @@ export function AvailabilityEditor({
           {error}
         </p>
       )}
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
         <Button
           variant="outline"
           size="sm"
@@ -540,16 +540,16 @@ export function CollegePicker({
       </label>
       {value ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
-          <span className="flex items-center gap-2 text-ink">
-            <GraduationCap className="h-4 w-4 text-muted" aria-hidden />
-            <span>
+          <span className="flex min-w-0 flex-1 items-center gap-2 text-ink">
+            <GraduationCap className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+            <span className="min-w-0 break-words">
               <strong className="font-medium">{value.name}</strong>
               {value.city || value.state ? (
                 <span className="text-muted"> · {[value.city, value.state].filter(Boolean).join(', ')}</span>
               ) : null}
             </span>
           </span>
-          <span className="flex gap-1">
+          <span className="flex shrink-0 flex-wrap gap-1">
             <Button variant="outline" size="sm" onClick={() => { onChange(null); setOpen(true) }}>
               Change
             </Button>
@@ -606,14 +606,14 @@ export function CollegePicker({
                     type="button"
                     role="option"
                     aria-selected="false"
-                    className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50 focus:bg-slate-50 focus:outline-none"
+                    className="block min-h-11 w-full px-3 py-2.5 text-left text-sm hover:bg-slate-50 focus:bg-slate-50 focus:outline-none"
                     onClick={() => {
                       onChange({ id: c.id, name: c.name, slug: c.slug, city: c.city, state: c.state })
                       setOpen(false)
                       setQ('')
                     }}
                   >
-                    <span className="font-medium text-ink">{c.name}</span>
+                    <span className="break-words font-medium text-ink">{c.name}</span>
                     <span className="block text-xs text-muted">
                       {[c.city, c.state].filter(Boolean).join(', ')}
                     </span>
@@ -622,7 +622,7 @@ export function CollegePicker({
               )}
               <button
                 type="button"
-                className="block w-full border-t border-slate-100 px-3 py-2 text-left text-xs font-medium text-muted hover:bg-slate-50"
+                className="block min-h-10 w-full border-t border-slate-100 px-3 py-2 text-left text-xs font-medium text-muted hover:bg-slate-50"
                 onClick={() => setOpen(false)}
               >
                 Close results
@@ -660,7 +660,7 @@ export function MessageThreadLink({
 }) {
   if (!conversationId) return null
   return (
-    <Link to={`/messages/${conversationId}`} className="btn-secondary">
+    <Link to={`/messages/${conversationId}`} className="btn-secondary w-full sm:w-auto">
       <MessageSquare className="h-4 w-4" aria-hidden /> {label}
     </Link>
   )

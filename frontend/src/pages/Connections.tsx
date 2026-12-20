@@ -32,11 +32,11 @@ function ConnectionRow({
   const p = conn.other_profile
   const busy = busyId === conn.id
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-all hover:border-slate-300 hover:shadow-md">
-      <div className="flex min-w-0 items-center gap-3">
+    <li className="flex flex-col items-stretch justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:flex-wrap sm:items-center transition-all hover:border-slate-300 hover:shadow-md">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
         <ProfileAvatar profile={p} size="md" />
-        <div className="min-w-0">
-          <Link to={`/network/${conn.other_user_id}`} className="font-semibold text-ink hover:underline">
+        <div className="min-w-0 flex-1">
+          <Link to={`/network/${conn.other_user_id}`} className="block truncate font-semibold text-ink hover:underline">
             {profileDisplayName(p)}
           </Link>
           <p className="truncate text-sm text-muted">{profileSummary(p) || 'Profile details not listed'}</p>
@@ -45,36 +45,36 @@ function ConnectionRow({
           )}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
         {kind === 'incoming' && (
           <>
-            <Button size="sm" disabled={busy} onClick={() => onAction('accept', conn)}>
+            <Button size="sm" className="min-h-10 flex-1 sm:min-h-8 sm:flex-none" disabled={busy} onClick={() => onAction('accept', conn)}>
               <Check className="h-4 w-4" aria-hidden /> {busy ? 'Working…' : 'Accept'}
             </Button>
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => onAction('reject', conn)}>
+            <Button size="sm" variant="outline" className="min-h-10 flex-1 sm:min-h-8 sm:flex-none" disabled={busy} onClick={() => onAction('reject', conn)}>
               <X className="h-4 w-4" aria-hidden /> Decline
             </Button>
           </>
         )}
         {kind === 'outgoing' && (
-          <Badge tone="amber">Request sent — waiting for a reply</Badge>
+          <Badge tone="amber" className="max-w-full text-left leading-relaxed">Request sent — waiting for a reply</Badge>
         )}
         {kind === 'accepted' && (
           <>
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => onAction('message', conn)}>
+            <Button size="sm" variant="secondary" className="min-h-10 flex-1 sm:min-h-8 sm:flex-none" disabled={busy} onClick={() => onAction('message', conn)}>
               <MessageSquare className="h-4 w-4" aria-hidden /> Message
             </Button>
-            <FollowButton userId={conn.other_user_id} />
-            <Link to={`/network/${conn.other_user_id}`}>
-              <Button size="sm" variant="outline">View profile</Button>
+            <FollowButton userId={conn.other_user_id} className="flex-1 sm:flex-none" />
+            <Link to={`/network/${conn.other_user_id}`} className="flex-1 sm:flex-none">
+              <Button size="sm" variant="outline" className="min-h-10 w-full sm:min-h-8 sm:w-auto">View profile</Button>
             </Link>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => onAction('block', conn)} aria-label={`Block ${profileDisplayName(p)}`}>
+            <Button size="sm" variant="ghost" className="min-h-10 flex-1 sm:min-h-8 sm:flex-none" disabled={busy} onClick={() => onAction('block', conn)} aria-label={`Block ${profileDisplayName(p)}`}>
               <Ban className="h-4 w-4 text-danger" aria-hidden /> Block
             </Button>
           </>
         )}
         {kind === 'blocked' && (
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => onAction('unblock', conn)}>
+          <Button size="sm" variant="outline" className="min-h-10 flex-1 sm:min-h-8 sm:flex-none" disabled={busy} onClick={() => onAction('unblock', conn)}>
             Unblock
           </Button>
         )}

@@ -105,7 +105,7 @@ export function AiAssistantPage() {
     <div className="container-x py-8">
       <div className="mx-auto max-w-3xl">
         <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-slate-900">
-          <Sparkles className="h-7 w-7 text-violet" aria-hidden /> AI Assistant
+          <Sparkles className="h-7 w-7 shrink-0 text-violet" aria-hidden /> AI Assistant
         </h1>
         <p className="mt-1 text-slate-600">
           Ask about colleges, courses, fees, placements, exams and scholarships.
@@ -113,7 +113,7 @@ export function AiAssistantPage() {
 
         <div className="mt-6">
           {status.isPending ? (
-            <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
+            <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-4 sm:p-5">
               <LoadingSkeleton lines={4} />
             </div>
           ) : status.isError ? (
@@ -123,7 +123,7 @@ export function AiAssistantPage() {
               title="Could not reach the AI assistant"
             />
           ) : !status.data.configured ? (
-            <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
+            <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-4 sm:p-5">
               <EmptyState
                 title="AI is not configured yet"
                 description="Set GROQ_API_KEY in the backend .env to enable the assistant. Until then, no AI answers are available — nothing here is faked."
@@ -131,7 +131,7 @@ export function AiAssistantPage() {
               />
             </div>
           ) : !user ? (
-            <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
+            <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-4 sm:p-5">
               <EmptyState
                 title="Log in to use the AI assistant"
                 description="The assistant answers from your College360 account — log in to start asking about colleges and admissions."
@@ -144,8 +144,8 @@ export function AiAssistantPage() {
               />
             </div>
           ) : (
-            <section className="rounded-2xl border border-slate-200 bg-white shadow-sm flex min-h-[480px] flex-col overflow-hidden" aria-label="AI chat">
-              <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-5 py-4" style={{ maxHeight: '56vh' }}>
+            <section className="rounded-2xl border border-slate-200 bg-white shadow-sm flex min-h-[70dvh] flex-col overflow-hidden sm:min-h-[480px]" aria-label="AI chat">
+              <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-3 py-4 sm:px-5" style={{ maxHeight: '56dvh' }}>
                 {messages.length === 0 && !sending ? (
                   <EmptyState
                     title="Ask anything about admissions"
@@ -156,16 +156,16 @@ export function AiAssistantPage() {
                   messages.map((m, i) => (
                     <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                       <div
-                        className={`max-w-[85%] rounded-xl px-4 py-2 text-sm leading-relaxed ${
+                        className={`min-w-0 max-w-[92%] rounded-xl px-3 py-2 text-sm leading-relaxed sm:max-w-[85%] sm:px-4 ${
                           m.role === 'user' ? 'bg-navy text-white' : 'bg-slate-100 text-ink'
                         }`}
                       >
-                        <p className="whitespace-pre-wrap break-words">{m.content}</p>
+                        <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{m.content}</p>
                         {m.role === 'assistant' && m.sources && m.sources.length > 0 && (
                           <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-200 pt-2">
                             <span className="text-xs font-semibold text-muted">Sources:</span>
                             {m.sources.map((s) => (
-                              <Badge key={`${s.type}-${s.id}`} tone={SOURCE_TONES[s.type]}>
+                              <Badge key={`${s.type}-${s.id}`} tone={SOURCE_TONES[s.type]} className="max-w-full break-words text-left leading-relaxed">
                                 {s.type}: {s.name}
                               </Badge>
                             ))}
@@ -177,14 +177,14 @@ export function AiAssistantPage() {
                 )}
                 {sending && (
                   <div className="flex justify-start">
-                    <div className="max-w-[85%] rounded-xl bg-slate-100 px-4 py-2 text-sm text-muted" aria-busy="true">
+                    <div className="max-w-[92%] rounded-xl bg-slate-100 px-3 py-2 text-sm text-muted sm:max-w-[85%] sm:px-4" aria-busy="true">
                       Thinking…
                     </div>
                   </div>
                 )}
               </div>
 
-              <div className="border-t border-slate-100 p-4">
+              <div className="border-t border-slate-100 p-3 sm:p-4">
                 <div className="mb-3 flex flex-wrap gap-2">
                   {SUGGESTIONS.map((s) => (
                     <button
@@ -192,7 +192,7 @@ export function AiAssistantPage() {
                       type="button"
                       onClick={() => void send(s)}
                       disabled={sending}
-                      className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-ink transition hover:border-navy hover:text-navy disabled:cursor-not-allowed disabled:opacity-50"
+                      className="min-h-10 max-w-full break-words rounded-full border border-slate-300 bg-white px-3 py-2 text-left text-xs font-medium text-ink transition hover:border-navy hover:text-navy disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:py-1.5"
                     >
                       {s}
                     </button>
@@ -205,7 +205,7 @@ export function AiAssistantPage() {
                     placeholder="Ask about a college, course, fee or exam…"
                     aria-label="Ask the AI assistant"
                     maxLength={2000}
-                    className="flex-1"
+                    className="min-w-0 flex-1"
                     disabled={sending}
                   />
                   <Button type="submit" disabled={sending || draft.trim().length === 0} className="shrink-0">

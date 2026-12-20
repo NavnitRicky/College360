@@ -115,7 +115,7 @@ export function StudentConnectApplyPage() {
       )}
 
       {mentor && (
-        <section className="card mt-6 p-5" aria-labelledby="mentor-status-title">
+        <section className="card mt-6 p-4 sm:p-5" aria-labelledby="mentor-status-title">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="mentor-status-title" className="section-title flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-royal" aria-hidden /> Verification status
@@ -216,12 +216,12 @@ export function StudentConnectApplyPage() {
       )}
 
       {mentor && (status === 'approved' || status === 'pending') && (
-        <section className="card mt-6 p-5" aria-labelledby="mentor-availability-title">
+        <section className="card mt-6 p-4 sm:p-5" aria-labelledby="mentor-availability-title">
           <h2 id="mentor-availability-title" className="section-title">Availability</h2>
           <p className="section-subtitle">
             Your status shows on your mentor card. Weekly slots help students know when you usually reply.
           </p>
-          <div className="mt-4 max-w-xs">
+          <div className="mt-4 w-full sm:max-w-xs">
             <label htmlFor="availability-status" className="label">Availability status</label>
             <Select
               id="availability-status"
@@ -352,7 +352,7 @@ function MentorApplicationForm({
 
   return (
     <form
-      className="card mt-6 p-5"
+      className="card mt-6 p-4 sm:p-5"
       onSubmit={(e) => {
         e.preventDefault()
         const problem = validate()
@@ -495,7 +495,7 @@ function MentorApplicationForm({
         </p>
       )}
 
-      <div className="mt-5 flex flex-wrap gap-2">
+      <div className="mt-5 flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
         <Button type="submit" disabled={mutation.isPending || unresolved > 0}>
           {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
           {mentor

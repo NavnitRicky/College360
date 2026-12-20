@@ -368,15 +368,15 @@ export function ProfileEditPage() {
         This is the public profile other students see in the Network directory.
       </p>
 
-      <form onSubmit={handleSubmit(onSave)} className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" noValidate>
+      <form onSubmit={handleSubmit(onSave)} className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" noValidate>
         <div>
           <span className="label">Profile photo</span>
-          <div className="mt-1 flex flex-wrap items-center gap-4">
+          <div className="mt-1 flex flex-wrap items-center gap-3 sm:gap-4">
             <ProfileAvatar
               profile={{ avatar_url: watch('avatar_url')?.trim() || null, full_name: watch('full_name') }}
               size="lg"
             />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-48">
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -386,11 +386,11 @@ export function ProfileEditPage() {
                   setPhotoError(null)
                 }}
                 aria-label="Choose a profile photo"
-                className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border file:border-slate-300 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-900 hover:file:bg-slate-50"
+                className="block w-full min-w-0 text-sm text-slate-600 file:mr-3 file:min-h-10 file:rounded-lg file:border file:border-slate-300 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-900 hover:file:bg-slate-50"
               />
               <p className="mt-1 text-xs text-slate-600">JPEG, PNG or WebP, up to 5 MB.</p>
             </div>
-            <Button onClick={uploadPhoto} disabled={!photoFile || photoUploading} size="sm">
+            <Button className="min-h-10 w-full sm:min-h-8 sm:w-auto" onClick={uploadPhoto} disabled={!photoFile || photoUploading} size="sm">
               {photoUploading ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
               ) : (
@@ -556,13 +556,13 @@ export function ProfileEditPage() {
           {errors.avatar_url && <p className="mt-1 text-sm text-danger">{errors.avatar_url.message}</p>}
         </div>
 
-        <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-ink">
-          <input type="checkbox" {...register('is_public')} className="h-4 w-4 accent-royal" />
+        <label className="flex min-h-11 cursor-pointer items-start gap-2 py-2 text-sm font-medium text-ink sm:min-h-0 sm:items-center sm:py-0">
+          <input type="checkbox" {...register('is_public')} className="mt-0.5 h-5 w-5 shrink-0 accent-royal sm:mt-0 sm:h-4 sm:w-4" />
           Show my profile in the public student directory
         </label>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={isSubmitting}>
+          <Button type="submit" className="w-full sm:w-auto" disabled={isSubmitting}>
             {isSubmitting ? 'Saving…' : 'Save profile'}
           </Button>
           {saveMsg && <p className="text-sm font-medium text-green-700" role="status">{saveMsg}</p>}
@@ -571,9 +571,9 @@ export function ProfileEditPage() {
       </form>
 
       {/* Verification */}
-      <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-label="Enrolment verification">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
-          <ShieldCheck className="h-5 w-5 text-royal" aria-hidden /> Enrolment verification
+      <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Enrolment verification">
+        <h2 className="flex items-start gap-2 text-lg font-bold text-ink">
+          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-royal" aria-hidden /> Enrolment verification
         </h2>
         <p className="mt-1 text-sm text-muted">
           Verified students get a badge on their profile. Verification is a manual step: a moderator
@@ -583,23 +583,23 @@ export function ProfileEditPage() {
         {verification.isError ? (
           <p className="mt-3 text-sm text-danger" role="alert">
             Could not load your verification status.{' '}
-            <button type="button" className="font-semibold text-royal hover:underline" onClick={() => verification.refetch()}>
+            <button type="button" className="inline-flex min-h-9 items-center font-semibold text-royal hover:underline sm:min-h-0" onClick={() => verification.refetch()}>
               Try again
             </button>
           </p>
         ) : vStatus === 'approved' ? (
-          <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-green-700">
-            <BadgeCheck className="h-5 w-5" aria-hidden /> Your enrolment is verified.
+          <p className="mt-3 flex items-start gap-2 text-sm font-semibold text-green-700">
+            <BadgeCheck className="mt-0.5 h-5 w-5 shrink-0" aria-hidden /> Your enrolment is verified.
           </p>
         ) : vStatus === 'pending' ? (
-          <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-amber-700">
-            <ShieldQuestion className="h-5 w-5" aria-hidden /> Your verification request is pending review.
+          <p className="mt-3 flex items-start gap-2 text-sm font-semibold text-amber-700">
+            <ShieldQuestion className="mt-0.5 h-5 w-5 shrink-0" aria-hidden /> Your verification request is pending review.
           </p>
         ) : (
           <div className="mt-4 space-y-3">
             {vStatus === 'rejected' && (
-              <p className="flex items-center gap-2 text-sm font-semibold text-danger">
-                <ShieldAlert className="h-5 w-5" aria-hidden /> Your last verification request was rejected. You can request again.
+              <p className="flex items-start gap-2 text-sm font-semibold text-danger">
+                <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden /> Your last verification request was rejected. You can request again.
               </p>
             )}
             {vStatus === 'none' && (
@@ -622,7 +622,7 @@ export function ProfileEditPage() {
                 Uses the college selected in your profile above. Save your profile first if you changed it.
               </p>
             </div>
-            <Button onClick={requestVerification} disabled={requesting}>
+            <Button className="w-full sm:w-auto" onClick={requestVerification} disabled={requesting}>
               {requesting ? 'Requesting…' : 'Request verification'}
             </Button>
             {verifyMsg && <p className="text-sm font-medium text-green-700" role="status">{verifyMsg}</p>}
@@ -635,7 +635,7 @@ export function ProfileEditPage() {
       </section>
 
       <p className="mt-4 text-sm text-muted">
-        <Badge tone="outline">Your email address is never shown on your public profile.</Badge>
+        <Badge tone="outline" className="max-w-full text-left leading-relaxed">Your email address is never shown on your public profile.</Badge>
       </p>
     </div>
   )

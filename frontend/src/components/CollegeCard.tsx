@@ -135,7 +135,7 @@ export function CollegeCard({
       : college.verification_label || VERIFICATION_LABELS[college.verification_status] || null
 
   const saveButtonClass =
-    'flex h-9 w-9 items-center justify-center rounded-full bg-white/95 shadow-sm transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-not-allowed disabled:opacity-60'
+    'flex h-10 w-10 items-center justify-center rounded-full bg-white/95 shadow-sm transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-not-allowed disabled:opacity-60'
 
   return (
     <motion.article
@@ -171,7 +171,7 @@ export function CollegeCard({
             onError={() => setCoverOk(false)}
           />
         )}
-        <div className="absolute left-3 top-3">
+        <div className="absolute left-3 top-3 max-w-[calc(100%-4.5rem)]">
           <DemoBadgeIf status={college.verification_status} className="shadow-sm" />
         </div>
         <div className="absolute right-3 top-3">
@@ -204,7 +204,7 @@ export function CollegeCard({
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col p-5 pt-0">
+      <div className="flex flex-1 flex-col p-4 pt-0 sm:p-5 sm:pt-0">
         <div className="-mt-6 flex items-end gap-3">
           {college.logo_url && logoOk ? (
             <img
@@ -220,8 +220,8 @@ export function CollegeCard({
             </div>
           )}
           {verificationLabel && (
-            <span className="mb-1 inline-flex items-center gap-1 text-xs font-medium text-muted">
-              <BadgeCheck className="h-3.5 w-3.5 text-success" aria-hidden />
+            <span className="mb-1 inline-flex min-w-0 flex-wrap items-center gap-1 break-words text-xs font-medium text-muted">
+              <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden />
               {verificationLabel}
               {college.source_name ? ` · ${college.source_name}` : ''}
             </span>
@@ -230,16 +230,16 @@ export function CollegeCard({
 
         <Link
           to={`/colleges/${college.slug}`}
-          className="mt-3 text-base font-bold leading-snug text-navy hover:text-royal"
+          className="mt-3 break-words text-base font-bold leading-snug text-navy hover:text-royal"
         >
           {college.name}
         </Link>
-        <p className="mt-1 flex items-center gap-1 text-sm text-muted">
-          <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        <p className="mt-1 flex items-start gap-1 break-words text-sm text-muted">
+          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
           {location}
         </p>
         {(college.university_name || college.university || college.affiliation) && (
-          <p className="mt-0.5 text-xs text-muted">
+          <p className="mt-0.5 break-words text-xs text-muted">
             {college.university_name || college.university || college.affiliation}
           </p>
         )}
@@ -277,7 +277,7 @@ export function CollegeCard({
               {courses.slice(0, 3).map((c) => (
                 <span
                   key={c}
-                  className="rounded-full bg-navy-50 px-2.5 py-1 text-xs font-medium text-navy"
+                  className="max-w-full break-words rounded-full bg-navy-50 px-2.5 py-1 text-xs font-medium text-navy"
                 >
                   {c}
                 </span>
@@ -318,10 +318,10 @@ export function CollegeCard({
           </p>
         )}
 
-        <div className="mt-auto flex gap-2 pt-4">
+        <div className="mt-auto flex flex-wrap gap-2 pt-4">
           <Link
             to={`/colleges/${college.slug}`}
-            className="btn-primary flex-1"
+            className="btn-primary min-w-0 flex-1 justify-center text-center"
             aria-label={`View details of ${college.name}`}
           >
             View details
@@ -331,7 +331,7 @@ export function CollegeCard({
             onClick={handleCompare}
             aria-pressed={compared}
             aria-label={compared ? `Remove ${college.name} from compare` : `Add ${college.name} to compare`}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${
+            className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${
               compared
                 ? 'border-navy bg-navy-50 text-navy'
                 : 'border-slate-300 bg-white text-ink hover:border-navy hover:text-navy'

@@ -15,12 +15,12 @@ export function Pagination({
   const start = Math.max(1, Math.min(page - 2, totalPages - 4))
   for (let p = start; p <= Math.min(totalPages, start + 4); p++) pages.push(p)
   return (
-    <nav aria-label="Pagination" className="mt-8 flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
+    <nav aria-label="Pagination" className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
       <p className="text-sm text-muted" aria-live="polite">
         Page {page} of {totalPages}
       </p>
-      <div className="flex items-center gap-1">
-      <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Previous page">
+      <div className="flex flex-wrap items-center justify-center gap-1">
+      <Button variant="outline" size="sm" className="min-h-10 min-w-10" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Previous page">
         <ChevronLeft className="h-4 w-4" />
       </Button>
       {pages.map((p) => (
@@ -30,6 +30,7 @@ export function Pagination({
           size="sm"
           onClick={() => onPage(p)}
           aria-current={p === page ? 'page' : undefined}
+          className="min-h-10 min-w-10"
         >
           {p}
         </Button>
@@ -40,6 +41,7 @@ export function Pagination({
         disabled={page >= totalPages}
         onClick={() => onPage(page + 1)}
         aria-label="Next page"
+        className="min-h-10 min-w-10"
       >
         <ChevronRight className="h-4 w-4" />
       </Button>

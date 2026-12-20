@@ -160,9 +160,9 @@ function ListingForm({
       {error && (
         <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-danger" role="alert">{error}</p>
       )}
-      <div className="flex gap-2">
-        <Button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Saving…' : initial ? 'Save changes' : 'Post listing'}</Button>
-        <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" className="flex-1 sm:flex-none" disabled={isSubmitting}>{isSubmitting ? 'Saving…' : initial ? 'Save changes' : 'Post listing'}</Button>
+        <Button type="button" variant="outline" className="flex-1 sm:flex-none" onClick={onCancel}>Cancel</Button>
       </div>
     </form>
   )
@@ -209,20 +209,20 @@ function ListingDetail({
         <span className="text-sm font-semibold text-slate-900">{formatBudget(listing)}</span>
       </div>
       {listing.description && (
-        <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600">{listing.description}</p>
+        <p className="whitespace-pre-line break-words text-sm leading-relaxed text-slate-600">{listing.description}</p>
       )}
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
         <div>
           <dt className="font-medium text-slate-600">College</dt>
-          <dd className="font-semibold text-slate-900">{listing.college_name ?? 'Not stated'}</dd>
+          <dd className="break-words font-semibold text-slate-900">{listing.college_name ?? 'Not stated'}</dd>
         </div>
         <div>
           <dt className="font-medium text-slate-600">Location</dt>
-          <dd className="font-semibold text-slate-900">{listing.location ?? 'Not stated'}</dd>
+          <dd className="break-words font-semibold text-slate-900">{listing.location ?? 'Not stated'}</dd>
         </div>
         <div>
           <dt className="font-medium text-slate-600">Move-in date</dt>
-          <dd className="font-semibold text-slate-900">
+          <dd className="break-words font-semibold text-slate-900">
             {listing.move_in_date
               ? new Date(listing.move_in_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
               : 'Not stated'}
@@ -231,37 +231,37 @@ function ListingDetail({
         {listing.looking_for && (
           <div>
             <dt className="font-medium text-slate-600">Looking for</dt>
-            <dd className="font-semibold text-slate-900">{listing.looking_for}</dd>
+            <dd className="break-words font-semibold text-slate-900">{listing.looking_for}</dd>
           </div>
         )}
         <div>
           <dt className="font-medium text-slate-600">Posted</dt>
-          <dd className="font-semibold text-slate-900">
+          <dd className="break-words font-semibold text-slate-900">
             {listing.created_at ? new Date(listing.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
           </dd>
         </div>
       </dl>
 
       <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-        <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+        <p className="flex min-w-0 items-center gap-2 break-words text-sm font-semibold text-slate-900">
           <ProfileAvatar profile={lister} size="sm" />
           {lister ? profileDisplayName(lister) : 'Listing owner'}
         </p>
-        {lister?.college_name && <p className="mt-1 text-xs text-slate-600">{lister.college_name}</p>}
+        {lister?.college_name && <p className="mt-1 break-words text-xs text-slate-600">{lister.college_name}</p>}
         {!isOwn && (
           <div className="mt-3 flex flex-wrap gap-2">
             {user ? (
               <>
-                <Button size="sm" disabled={contactBusy} onClick={messageLister}>
+                <Button size="sm" className="min-h-10 flex-1 sm:min-h-8 sm:flex-none" disabled={contactBusy} onClick={messageLister}>
                   <MessageSquare className="h-4 w-4" aria-hidden /> {contactBusy ? 'Opening…' : 'Message'}
                 </Button>
-                <Link to={`/network/${listing.user_id}`}>
-                  <Button size="sm" variant="outline">View public profile</Button>
+                <Link to={`/network/${listing.user_id}`} className="flex-1 sm:flex-none">
+                  <Button size="sm" variant="outline" className="min-h-10 w-full px-2 sm:min-h-8 sm:w-auto sm:px-3">View public profile</Button>
                 </Link>
               </>
             ) : (
-              <Link to="/login">
-                <Button size="sm">Log in to contact the lister</Button>
+              <Link to="/login" className="w-full sm:w-auto">
+                <Button size="sm" className="min-h-10 w-full sm:min-h-8 sm:w-auto">Log in to contact the lister</Button>
               </Link>
             )}
           </div>
@@ -277,7 +277,7 @@ function ListingDetail({
       </div>
 
       <div className="flex justify-end">
-        <Button variant="outline" size="sm" onClick={onClose}>
+        <Button variant="outline" size="sm" className="min-h-10 w-full sm:min-h-8 sm:w-auto" onClick={onClose}>
           <X className="h-4 w-4" aria-hidden /> Close
         </Button>
       </div>
@@ -355,7 +355,7 @@ export function RoommatesPage() {
   return (
     <div className="container-x py-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0 flex-1 basis-64">
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Find a roommate</h1>
           <p className="mt-1 text-slate-600">
             Students looking for flatmates near their college. Listings are posted by students — check
@@ -363,7 +363,7 @@ export function RoommatesPage() {
           </p>
         </div>
         {user && (
-          <Button onClick={() => openForm(null)}>
+          <Button className="w-full sm:w-auto" onClick={() => openForm(null)}>
             <Plus className="h-4 w-4" aria-hidden /> Post a listing
           </Button>
         )}
@@ -396,18 +396,18 @@ export function RoommatesPage() {
           aria-label="Maximum monthly budget in rupees"
         />
         {user && (
-          <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 sm:min-h-0">
             <input
               type="checkbox"
               checked={showMineOnly}
               onChange={(e) => setShowMineOnly(e.target.checked)}
-              className="h-4 w-4 accent-royal"
+              className="h-5 w-5 shrink-0 accent-royal sm:h-4 sm:w-4"
             />
             My listings
           </label>
         )}
         {(collegeId !== '' || maxBudget !== '') && (
-          <Button variant="ghost" size="sm" onClick={resetFilters}>Clear filters</Button>
+          <Button variant="ghost" size="sm" className="min-h-10 sm:min-h-8" onClick={resetFilters}>Clear filters</Button>
         )}
       </div>
 
@@ -446,46 +446,46 @@ export function RoommatesPage() {
                 return (
                   <article
                     key={l.id}
-                    className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:border-slate-300 hover:shadow-md"
+                    className="flex min-w-0 flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 transition-all hover:border-slate-300 hover:shadow-md"
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone={l.status === 'open' ? 'green' : 'default'}>
                         {l.status === 'open' ? 'Open' : 'Closed'}
                       </Badge>
-                      <span className="ml-auto flex items-center gap-1 text-sm font-semibold text-slate-900">
-                        <IndianRupee className="h-4 w-4" aria-hidden />
+                      <span className="ml-auto flex min-w-0 items-center gap-1 break-words text-right text-sm font-semibold text-slate-900">
+                        <IndianRupee className="h-4 w-4 shrink-0" aria-hidden />
                         {formatBudgetRange(l)}
                       </span>
                     </div>
                     <h2 className="text-lg font-semibold tracking-tight text-slate-900">
-                      <button type="button" className="text-left hover:underline" onClick={() => setDetail(l)}>
+                      <button type="button" className="min-h-10 w-full break-words py-1 text-left hover:underline sm:min-h-0 sm:py-0" onClick={() => setDetail(l)}>
                         {l.title}
                       </button>
                     </h2>
                     {l.description && <p className="line-clamp-2 text-sm text-slate-600">{l.description}</p>}
                     <div className="mt-auto space-y-1 text-sm text-slate-600">
-                      {l.college_name && <p className="font-medium text-slate-900">{l.college_name}</p>}
+                      {l.college_name && <p className="break-words font-medium text-slate-900">{l.college_name}</p>}
                       {l.location && (
-                        <p className="flex items-center gap-1">
-                          <MapPin className="h-4 w-4" aria-hidden /> {l.location}
+                        <p className="flex items-start gap-1">
+                          <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> <span className="min-w-0 break-words">{l.location}</span>
                         </p>
                       )}
-                      <p className="flex items-center gap-2">
+                      <p className="flex min-w-0 items-center gap-2 break-words">
                         <ProfileAvatar profile={l.lister} size="xs" />
                         {l.lister ? profileDisplayName(l.lister) : 'Listing owner'}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2 pt-1">
-                      <Button size="sm" variant="outline" onClick={() => setDetail(l)}>View details</Button>
+                      <Button size="sm" variant="outline" className="min-h-10 flex-1 px-2 sm:min-h-8 sm:flex-none sm:px-3" onClick={() => setDetail(l)}>View details</Button>
                       {isOwn && (
                         <>
-                          <Button size="sm" variant="ghost" disabled={busy} onClick={() => openForm(l)}>Edit</Button>
+                          <Button size="sm" variant="ghost" className="min-h-10 flex-1 px-2 sm:min-h-8 sm:flex-none sm:px-3" disabled={busy} onClick={() => openForm(l)}>Edit</Button>
                           {l.status === 'open' && (
-                            <Button size="sm" variant="ghost" disabled={busy} onClick={() => runAction('close', l)}>
+                            <Button size="sm" variant="ghost" className="min-h-10 flex-1 px-2 sm:min-h-8 sm:flex-none sm:px-3" disabled={busy} onClick={() => runAction('close', l)}>
                               {busy ? 'Working…' : 'Close'}
                             </Button>
                           )}
-                          <Button size="sm" variant="ghost" disabled={busy} onClick={() => runAction('delete', l)} aria-label={`Delete listing ${l.title}`}>
+                          <Button size="sm" variant="ghost" className="min-h-10 flex-1 px-2 sm:min-h-8 sm:flex-none sm:px-3" disabled={busy} onClick={() => runAction('delete', l)} aria-label={`Delete listing ${l.title}`}>
                             Delete
                           </Button>
                         </>

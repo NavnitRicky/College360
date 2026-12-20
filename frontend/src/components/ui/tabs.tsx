@@ -15,7 +15,7 @@ export function Tabs({ tabs, defaultTab }: { tabs: TabItem[]; defaultTab?: strin
       <div
         role="tablist"
         aria-label="College details"
-        className="flex gap-1 overflow-x-auto border-b border-slate-200 pb-px"
+        className="flex max-w-full gap-1 overflow-x-auto border-b border-slate-200 pb-px"
       >
         {tabs.map((t) => (
           <button
@@ -23,7 +23,7 @@ export function Tabs({ tabs, defaultTab }: { tabs: TabItem[]; defaultTab?: strin
             role="tab"
             aria-selected={active === t.id}
             onClick={() => setActive(t.id)}
-            className={`whitespace-nowrap rounded-t-lg px-3 py-2.5 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+            className={`min-h-11 shrink-0 whitespace-nowrap rounded-t-lg px-3 py-2.5 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
               active === t.id
                 ? 'border-b-2 border-royal text-royal'
                 : 'text-muted hover:text-ink'

@@ -170,7 +170,7 @@ function BecomeMentorForm({ onDone }: { onDone: () => void }) {
           </div>
           <div>
             <span className="label">Session prices (₹, leave blank for free)</span>
-            <div className="mt-1 grid grid-cols-3 gap-3">
+            <div className="mt-1 grid grid-cols-3 gap-2 sm:gap-3">
               <Input type="number" min="0" step="1" placeholder="15 min" {...register('price_15')} aria-label="Price for 15 minutes in rupees" />
               <Input type="number" min="0" step="1" placeholder="30 min" {...register('price_30')} aria-label="Price for 30 minutes in rupees" />
               <Input type="number" min="0" step="1" placeholder="60 min" {...register('price_60')} aria-label="Price for 60 minutes in rupees" />
@@ -181,7 +181,7 @@ function BecomeMentorForm({ onDone }: { onDone: () => void }) {
               {error}
             </p>
           )}
-          <Button type="submit" disabled={submitting}>
+          <Button type="submit" className="w-full sm:w-auto" disabled={submitting}>
             <GraduationCap className="h-4 w-4" aria-hidden /> {submitting ? 'Creating…' : 'Become a mentor'}
           </Button>
         </form>
@@ -350,7 +350,7 @@ export function AvailabilityManagerPage() {
   return (
     <div className="container-x py-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
+        <div className="min-w-0 flex-1 basis-64">
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Mentor settings</h1>
           <p className="mt-1 text-slate-600">
             Your weekly slots and prices, as students see them on{' '}
@@ -360,16 +360,16 @@ export function AvailabilityManagerPage() {
             .
           </p>
         </div>
-        <Link to="/sessions">
-          <Button variant="outline">My sessions</Button>
+        <Link to="/sessions" className="w-full sm:w-auto">
+          <Button variant="outline" className="w-full sm:w-auto">My sessions</Button>
         </Link>
       </div>
 
       {earnings.data && (
         <Card className="mt-6">
-          <CardContent className="flex flex-wrap items-center gap-6">
-            <span className="flex items-center gap-2 text-sm text-muted">
-              <Wallet className="h-4 w-4" aria-hidden />
+          <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <span className="flex min-w-0 flex-1 basis-52 items-center gap-2 text-sm text-muted">
+              <Wallet className="h-4 w-4 shrink-0" aria-hidden />
               Earnings from completed sessions
             </span>
             <span className="text-xl font-extrabold text-ink">₹{earnings.data.total_rupees.toLocaleString('en-IN')}</span>
@@ -380,8 +380,8 @@ export function AvailabilityManagerPage() {
         </Card>
       )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px]">
-        <Card>
+      <div className="mt-6 grid min-w-0 gap-6 lg:grid-cols-[1fr_360px]">
+        <Card className="min-w-0">
           <CardHeader title="Weekly availability" subtitle="Recurring slots. Saving replaces your whole week." />
           <CardContent>
             {availability.isPending && <LoadingSkeleton lines={4} />}
@@ -424,6 +424,7 @@ export function AvailabilityManagerPage() {
                     <Button
                       variant="ghost"
                       size="sm"
+                      className="min-h-11 min-w-11 justify-self-end sm:min-h-8 sm:min-w-0"
                       onClick={() => {
                         setSlots((prev) => prev.filter((_, idx) => idx !== i))
                         setSlotsDirty(true)
@@ -438,6 +439,7 @@ export function AvailabilityManagerPage() {
                   <Button
                     variant="outline"
                     size="sm"
+                    className="min-h-10 sm:min-h-8 flex-1 sm:flex-none"
                     onClick={() => {
                       setSlots((prev) => [...prev, { day_of_week: 1, start_time: '10:00', end_time: '11:00' }])
                       setSlotsDirty(true)
@@ -445,7 +447,7 @@ export function AvailabilityManagerPage() {
                   >
                     <Plus className="h-4 w-4" aria-hidden /> Add slot
                   </Button>
-                  <Button size="sm" disabled={!slotsDirty || savingSlots} onClick={saveSlots}>
+                  <Button size="sm" className="min-h-10 sm:min-h-8 flex-1 sm:flex-none" disabled={!slotsDirty || savingSlots} onClick={saveSlots}>
                     {savingSlots ? 'Saving…' : 'Save availability'}
                   </Button>
                 </div>
@@ -459,7 +461,7 @@ export function AvailabilityManagerPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="min-w-0">
           <CardHeader title="Session prices" subtitle="In rupees. Leave a price blank to offer that duration for free." />
           <CardContent>
             <div className="space-y-3">
@@ -508,7 +510,7 @@ export function AvailabilityManagerPage() {
                 </p>
               )}
               {pricesSaved && <p className="text-sm text-green-700">Prices saved.</p>}
-              <Button size="sm" disabled={savingPrices} onClick={savePrices}>
+              <Button size="sm" className="min-h-10 sm:min-h-8 w-full sm:w-auto" disabled={savingPrices} onClick={savePrices}>
                 {savingPrices ? 'Saving…' : 'Save prices'}
               </Button>
             </div>

@@ -59,8 +59,8 @@ export function Footer() {
 
   return (
     <footer className="mt-16 bg-navy text-white">
-      <div className="container-x grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-6">
-        <div className="lg:col-span-2">
+      <div className="container-x grid grid-cols-2 gap-x-6 gap-y-10 py-10 sm:py-12 lg:grid-cols-6">
+        <div className="col-span-2 lg:col-span-2">
           <div className="flex items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-white">
               <GraduationCap className="h-5 w-5" aria-hidden />
@@ -82,10 +82,10 @@ export function Footer() {
         {COLUMNS.map((col) => (
           <div key={col.title}>
             <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">{col.title}</h3>
-            <ul className="mt-3 space-y-2">
+            <ul className="mt-2 space-y-1">
               {col.links.map((l) => (
                 <li key={l.to}>
-                  <Link to={l.to} className="text-sm text-slate-200 hover:text-white hover:underline">
+                  <Link to={l.to} className="inline-block break-words py-1 text-sm text-slate-200 hover:text-white hover:underline">
                     {l.label}
                   </Link>
                 </li>
@@ -95,10 +95,10 @@ export function Footer() {
         ))}
         <div>
           <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">Your account</h3>
-          <ul className="mt-3 space-y-2">
+          <ul className="mt-2 space-y-1">
             {accountLinks.map((l) => (
               <li key={l.to}>
-                <Link to={l.to} className="text-sm text-slate-200 hover:text-white hover:underline">
+                <Link to={l.to} className="inline-block break-words py-1 text-sm text-slate-200 hover:text-white hover:underline">
                   {l.label}
                 </Link>
               </li>

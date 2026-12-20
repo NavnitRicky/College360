@@ -203,7 +203,7 @@ export function ScholarshipToolsPage() {
                   ['out', `Ruled out (${counts.out})`],
                 ] as Array<[VerdictFilter, string]>
               ).map(([v, label]) => (
-                <Button key={v} variant={verdictFilter === v ? 'primary' : 'outline'} size="sm" onClick={() => setVerdictFilter(v)}>
+                <Button key={v} variant={verdictFilter === v ? 'primary' : 'outline'} size="sm" className="min-h-10 min-w-0 flex-1 basis-[calc(50%-0.25rem)] px-2 sm:min-h-8 sm:flex-none sm:basis-auto sm:px-3" onClick={() => setVerdictFilter(v)}>
                   {label}
                 </Button>
               ))}
@@ -222,31 +222,31 @@ export function ScholarshipToolsPage() {
               ) : (
                 <ul className="space-y-3">
                   {filtered.map(({ scholarship: s, match }) => (
-                    <li key={s.id} className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
+                    <li key={s.id} className="rounded-2xl border border-slate-200 bg-white px-3 py-3 sm:px-4">
                       <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <p className="flex items-center gap-2 font-semibold text-ink">
-                            <Award className="h-4 w-4 shrink-0 text-violet" aria-hidden />
+                        <div className="min-w-0 flex-1 basis-52">
+                          <p className="flex items-start gap-2 break-words font-semibold text-ink">
+                            <Award className="mt-0.5 h-4 w-4 shrink-0 text-violet" aria-hidden />
                             {s.name}
                           </p>
-                          <p className="mt-0.5 text-sm text-muted">
+                          <p className="mt-0.5 break-words text-sm text-muted">
                             {s.provider ?? 'Provider not listed'}
                             {s.category ? ` · ${s.category}` : ''}
                             {s.deadline ? ` · Deadline ${new Date(s.deadline).toLocaleDateString('en-IN')}` : ''}
                           </p>
                         </div>
                         {match.matched === true ? (
-                          <Badge tone="green"><BadgeCheck className="h-3 w-3" aria-hidden /> Likely match</Badge>
+                          <Badge tone="green" className="shrink-0"><BadgeCheck className="h-3 w-3" aria-hidden /> Likely match</Badge>
                         ) : match.matched === false ? (
-                          <Badge tone="red"><XCircle className="h-3 w-3" aria-hidden /> Ruled out</Badge>
+                          <Badge tone="red" className="shrink-0"><XCircle className="h-3 w-3" aria-hidden /> Ruled out</Badge>
                         ) : (
-                          <Badge tone="amber"><CircleHelp className="h-3 w-3" aria-hidden /> Check manually</Badge>
+                          <Badge tone="amber" className="shrink-0"><CircleHelp className="h-3 w-3" aria-hidden /> Check manually</Badge>
                         )}
                       </div>
                       {match.reasons.length > 0 && (
                         <ul className="mt-2 space-y-0.5 text-sm text-muted">
                           {match.reasons.map((r) => (
-                            <li key={r}>• {r}</li>
+                            <li key={r} className="break-words">• {r}</li>
                           ))}
                         </ul>
                       )}
@@ -258,7 +258,7 @@ export function ScholarshipToolsPage() {
                       <div className="mt-2 flex flex-wrap items-center gap-2">
                         <DemoBadgeIf status={s.verification_status} />
                         {s.official_link && (
-                          <a href={s.official_link} target="_blank" rel="noreferrer" className="text-sm font-semibold text-royal hover:underline">
+                          <a href={s.official_link} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center text-sm font-semibold text-royal hover:underline sm:min-h-0">
                             Official page →
                           </a>
                         )}
@@ -329,7 +329,7 @@ export function ScholarshipToolsPage() {
                 </p>
               ) : (
                 <div>
-                  <dl className="grid gap-2 text-sm sm:grid-cols-3">
+                  <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
                     {(
                       [
                         ['Tuition / year', fees.tuition_annual],
@@ -342,12 +342,12 @@ export function ScholarshipToolsPage() {
                     ).map(([label, v]) => (
                       <div key={label} className="rounded-lg bg-slate-50 px-3 py-2">
                         <dt className="text-muted">{label}</dt>
-                        <dd className="font-semibold text-ink">{typeof v === 'number' && v > 0 ? formatINR(v) : 'Not listed'}</dd>
+                        <dd className="break-words font-semibold text-ink">{typeof v === 'number' && v > 0 ? formatINR(v) : 'Not listed'}</dd>
                       </div>
                     ))}
                   </dl>
-                  <p className="mt-4 flex items-center gap-2 text-lg font-bold text-ink">
-                    <IndianRupee className="h-5 w-5 text-royal" aria-hidden />
+                  <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold text-ink sm:text-lg">
+                    <IndianRupee className="h-5 w-5 shrink-0 text-royal" aria-hidden />
                     Total for {years} {years === 1 ? 'year' : 'years'}: {formatINR(cost)}
                   </p>
                   {feeRow && <p className="mt-1 text-xs text-muted">Fee year: {feeRow.academic_year ?? 'not stated'} <DemoBadgeIf status={feeRow.verification_status} /></p>}
@@ -359,8 +359,8 @@ export function ScholarshipToolsPage() {
       </section>
 
       {/* EMI + ROI */}
-      <section aria-label="EMI and ROI calculators" className="mt-8 grid gap-6 lg:grid-cols-2">
-        <Card>
+      <section aria-label="EMI and ROI calculators" className="mt-8 grid min-w-0 gap-6 lg:grid-cols-2">
+        <Card className="min-w-0">
           <CardHeader title="EMI calculator" subtitle="Monthly instalment for an education loan." />
           <CardContent>
             <div className="grid gap-3 sm:grid-cols-3">
@@ -379,8 +379,8 @@ export function ScholarshipToolsPage() {
             </div>
             {principal > 0 && (Number(loanMonths) || 0) > 0 ? (
               <div className="mt-5 space-y-1 text-sm">
-                <p className="flex items-center gap-2 text-lg font-bold text-ink">
-                  <Calculator className="h-5 w-5 text-royal" aria-hidden />
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold text-ink sm:text-lg">
+                  <Calculator className="h-5 w-5 shrink-0 text-royal" aria-hidden />
                   EMI: {formatINR(Math.round(monthlyEmi))} / month
                 </p>
                 <p className="text-muted">Total payable: {formatINR(Math.round(totalPayable))}</p>
@@ -398,7 +398,7 @@ export function ScholarshipToolsPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="min-w-0">
           <CardHeader
             title="ROI calculator"
             subtitle="How the course cost compares with the college's published average package."
@@ -441,8 +441,8 @@ export function ScholarshipToolsPage() {
                 <p className="text-sm text-muted">ROI cannot be calculated from the current inputs.</p>
               ) : (
                 <div className="space-y-1 text-sm">
-                  <p className="flex items-center gap-2 text-lg font-bold text-ink">
-                    <TrendingUp className="h-5 w-5 text-royal" aria-hidden />
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold text-ink sm:text-lg">
+                    <TrendingUp className="h-5 w-5 shrink-0 text-royal" aria-hidden />
                     {roiResult.roiPercent >= 0 ? '+' : ''}
                     {roiResult.roiPercent.toFixed(0)}% return over {roiYears} {Number(roiYears) === 1 ? 'year' : 'years'}
                   </p>
@@ -458,7 +458,7 @@ export function ScholarshipToolsPage() {
                 </div>
               )}
             </div>
-            <p className="mt-4 flex items-center gap-2 text-xs text-muted">
+            <p className="mt-4 flex items-start gap-2 text-xs text-muted">
               <PiggyBank className="h-4 w-4 shrink-0 text-royal" aria-hidden />
               Figures use the college&apos;s published fees and average package — where either is missing,
               the tool says so instead of estimating.

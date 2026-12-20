@@ -36,14 +36,14 @@ export function CourseDetailPage() {
   return (
     <div className="container-x py-8">
       <Link to="/courses" className="text-sm font-semibold text-royal hover:underline">← Back to Courses</Link>
-      <div className="card mt-4 p-6">
+      <div className="card mt-4 p-4 sm:p-6">
         <div className="flex flex-wrap items-start gap-3">
           <span className="icon-chip-lg">
             <BookOpen className="h-6 w-6" aria-hidden />
           </span>
-          <div>
+          <div className="min-w-0 flex-1">
             <h1 className="page-title">{c.name}</h1>
-            <p className="mt-1 text-slate-600">{c.degree ?? c.category}</p>
+            <p className="mt-1 break-words text-slate-600">{c.degree ?? c.category}</p>
           </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -71,7 +71,7 @@ export function CourseDetailPage() {
                 {c.specializations.map((s) => (
                   <li key={s.id} className="flex items-start gap-2 text-sm">
                     <ListChecks className="mt-0.5 h-4 w-4 shrink-0 text-royal" aria-hidden />
-                    <span><span className="font-semibold text-ink">{s.name}</span>{s.description ? ` — ${s.description}` : ''}</span>
+                    <span className="min-w-0 break-words"><span className="font-semibold text-ink">{s.name}</span>{s.description ? ` — ${s.description}` : ''}</span>
                   </li>
                 ))}
               </ul>
@@ -92,7 +92,7 @@ export function CourseDetailPage() {
             ) : (
               <EmptyState title="No entrance exams listed" description="Accepted entrance exams for this course have not been listed yet." />
             )}
-            <Link to="/exams" className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-royal hover:underline">
+            <Link to="/exams" className="mt-4 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-royal hover:underline">
               <GraduationCap className="h-4 w-4" aria-hidden /> Browse all entrance exams
             </Link>
           </CardContent>

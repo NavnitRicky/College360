@@ -52,12 +52,12 @@ export function MyApplicationsPage() {
   return (
     <div className="container-x py-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0 flex-1 basis-64">
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">My applications</h1>
           <p className="mt-1 text-slate-600">Track every college application, its status and its documents.</p>
         </div>
-        <Link to="/admissions">
-          <Button>
+        <Link to="/admissions" className="w-full sm:w-auto">
+          <Button className="w-full sm:w-auto">
             <FilePlus2 className="h-4 w-4" aria-hidden /> New application
           </Button>
         </Link>
@@ -108,9 +108,9 @@ export function MyApplicationsPage() {
             <div className="grid gap-4">
               {applications.data.data.map((a) => (
                 <Card key={a.id}>
-                  <CardContent className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                      <p className="font-semibold text-ink">
+                  <CardContent className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                    <div className="min-w-0 flex-1 basis-52">
+                      <p className="break-words font-semibold text-ink">
                         {a.college_slug ? (
                           <Link to={`/colleges/${a.college_slug}`} className="text-navy hover:text-royal">
                             {a.college_name ?? 'College'}
@@ -120,15 +120,15 @@ export function MyApplicationsPage() {
                         )}
                         {a.course_name ? ` — ${a.course_name}` : ''}
                       </p>
-                      <p className="mt-0.5 text-sm text-muted">
+                      <p className="mt-0.5 break-all text-sm text-muted">
                         {a.application_number}
                         {a.created_at ? ` · Applied ${formatDate(a.created_at)}` : ''}
                       </p>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <Badge tone={STATUS_TONES[a.status]}>{APPLICATION_STATUS_LABELS[a.status]}</Badge>
-                      <Link to={`/applications/${a.id}`}>
-                        <Button variant="outline" size="sm">View details</Button>
+                    <div className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto sm:justify-start">
+                      <Badge tone={STATUS_TONES[a.status]} className="shrink-0">{APPLICATION_STATUS_LABELS[a.status]}</Badge>
+                      <Link to={`/applications/${a.id}`} className="flex-1 sm:flex-none">
+                        <Button variant="outline" size="sm" className="min-h-10 w-full sm:min-h-8 sm:w-auto">View details</Button>
                       </Link>
                     </div>
                   </CardContent>

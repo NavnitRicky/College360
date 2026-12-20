@@ -95,14 +95,14 @@ export function ClaimCollegePage() {
             <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-green-700">
               <CheckCircle2 className="h-7 w-7" aria-hidden />
             </span>
-            <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="mt-4 break-words text-2xl font-bold tracking-tight text-slate-900">
               Claim submitted for “{claimedName}”
             </h1>
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600">
               A super admin will verify your documents before granting college-admin access. If
               more information is needed, you will see the request under My submissions.
             </p>
-            <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <div className="mt-6 flex flex-wrap justify-center gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
               <Link to="/my-submissions" className="btn-primary">View my submissions</Link>
               <Link to="/explore" className="btn-secondary">Browse colleges</Link>
             </div>
@@ -140,8 +140,8 @@ export function ClaimCollegePage() {
           <CardContent>
             {selected ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3">
-                <div>
-                  <p className="font-semibold text-ink">{selected.name}</p>
+                <div className="min-w-0 flex-1 basis-full sm:basis-auto">
+                  <p className="break-words font-semibold text-ink">{selected.name}</p>
                   <p className="text-sm text-muted">
                     {[selected.city, selected.state].filter(Boolean).join(', ') ||
                       'Preselected from the college profile page'}
@@ -150,6 +150,7 @@ export function ClaimCollegePage() {
                 <Button
                   variant="outline"
                   size="sm"
+                  className="w-full sm:w-auto"
                   onClick={() => {
                     setSelected(null)
                     setFormError(null)
@@ -190,13 +191,14 @@ export function ClaimCollegePage() {
                   <ul className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200">
                     {(results.data?.data ?? []).map((c) => (
                       <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                        <div>
-                          <p className="font-semibold text-ink">{c.name}</p>
+                        <div className="min-w-0 flex-1 basis-full sm:basis-auto">
+                          <p className="break-words font-semibold text-ink">{c.name}</p>
                           <p className="text-sm text-muted">{c.city}, {c.state}</p>
                         </div>
                         <Button
                           variant="outline"
                           size="sm"
+                          className="w-full sm:w-auto"
                           onClick={() => {
                             setSelected({ id: c.id, name: c.name, city: c.city, state: c.state })
                             setFormError(null)
@@ -249,8 +251,9 @@ export function ClaimCollegePage() {
                   {formError}
                 </p>
               )}
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                 <Button
+                  className="w-full sm:w-auto"
                   disabled={!selected || submit.isPending || unresolvedUploads > 0}
                   onClick={() => {
                     setFormError(null)

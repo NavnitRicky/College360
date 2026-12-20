@@ -72,11 +72,11 @@ export function SectionRowsEditor({
   return (
     <section aria-label={title}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="text-base font-semibold tracking-tight text-slate-900">{title}</h3>
+        <div className="min-w-0 flex-1 basis-full sm:basis-auto">
+          <h3 className="break-words text-base font-semibold tracking-tight text-slate-900">{title}</h3>
           {description && <p className="mt-0.5 max-w-2xl text-sm text-slate-600">{description}</p>}
         </div>
-        <Button variant="outline" size="sm" onClick={add}>
+        <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={add}>
           <Plus className="h-4 w-4" aria-hidden /> {addLabel ?? 'Add row'}
         </Button>
       </div>
@@ -93,9 +93,9 @@ export function SectionRowsEditor({
                 ? (row[titleKey] as string)
                 : `${title.replace(/s$/, '')} ${i + 1}`
             return (
-              <div key={rowKey(row, i)} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div key={rowKey(row, i)} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
                 <div className="mb-3 flex items-center justify-between gap-3">
-                  <p className="truncate text-sm font-semibold text-ink">
+                  <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
                     {heading}
                     {typeof row.id === 'string' && row.id ? (
                       <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
@@ -110,7 +110,7 @@ export function SectionRowsEditor({
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-danger hover:bg-red-50"
+                    className="shrink-0 text-danger hover:bg-red-50"
                     onClick={() => remove(i)}
                     aria-label={`Remove ${heading}`}
                   >
@@ -123,7 +123,7 @@ export function SectionRowsEditor({
                     const id = `${title}-${i}-${f.key}`.replace(/\s+/g, '-')
                     if (f.type === 'checkbox') {
                       return (
-                        <label key={f.key} className={`flex items-center gap-2 pt-6 text-sm text-ink ${spanClass[f.span ?? 3]}`}>
+                        <label key={f.key} className={`flex min-h-11 items-center gap-2 pt-2 text-sm text-ink sm:pt-6 ${spanClass[f.span ?? 3]}`}>
                           <input
                             id={id}
                             type="checkbox"

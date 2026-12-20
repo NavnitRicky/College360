@@ -39,14 +39,14 @@ export function ExamDetailPage() {
   return (
     <div className="container-x py-8">
       <Link to="/exams" className="text-sm font-semibold text-royal hover:underline">← Back to Exams</Link>
-      <div className="card mt-4 p-6">
+      <div className="card mt-4 p-4 sm:p-6">
         <div className="flex flex-wrap items-start gap-3">
           <span className="icon-chip-lg">
             <ClipboardList className="h-6 w-6" aria-hidden />
           </span>
-          <div>
+          <div className="min-w-0 flex-1">
             <h1 className="page-title">{e.name}</h1>
-            <p className="mt-1 text-slate-600">{e.conducting_body ?? 'Conducting body not listed'}</p>
+            <p className="mt-1 break-words text-slate-600">{e.conducting_body ?? 'Conducting body not listed'}</p>
           </div>
         </div>
         <div className="mt-3"><DemoBadgeIf status={e.verification_status} /></div>
@@ -58,7 +58,7 @@ export function ExamDetailPage() {
           <p className="mt-2 text-sm"><span className="font-semibold text-ink">Exam pattern: </span><span className="text-muted">{e.exam_pattern}</span></p>
         )}
         {e.website && (
-          <a href={e.website.startsWith('http') ? e.website : `https://${e.website}`} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-royal hover:underline">
+          <a href={e.website.startsWith('http') ? e.website : `https://${e.website}`} target="_blank" rel="noreferrer" className="mt-4 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-royal hover:underline">
             Official website <ExternalLink className="h-3.5 w-3.5" aria-hidden />
           </a>
         )}
@@ -79,8 +79,8 @@ export function ExamDetailPage() {
                   {upcoming.map((d) => (
                     <li key={d.id} className="flex items-start gap-3 border-b border-slate-100 pb-3">
                       <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-royal" aria-hidden />
-                      <div>
-                        <p className="font-semibold text-ink">{d.event_name}</p>
+                      <div className="min-w-0">
+                        <p className="break-words font-semibold text-ink">{d.event_name}</p>
                         <p className="text-sm text-muted">
                           {new Date(d.event_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
                           {d.description ? ` — ${d.description}` : ''}

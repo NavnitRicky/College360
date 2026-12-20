@@ -547,7 +547,7 @@ export function AdminBulkImportPage() {
   return (
     <div className="container-x py-8">
       <p className="text-xs font-semibold uppercase tracking-wider text-royal">Discovery admin</p>
-      <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Bulk import colleges</h1>
+      <h1 className="mt-1 break-words text-2xl font-bold tracking-tight text-slate-900">Bulk import colleges</h1>
       <p className="mt-1 max-w-3xl text-sm text-slate-600">
         Import an export you legitimately downloaded from an official source. Every row is previewed
         by the server first; committed rows enter the review queue as Pending review and stay
@@ -576,7 +576,7 @@ export function AdminBulkImportPage() {
       )}
       {errors.length > 0 && (
         <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900" role="alert">
-          <ul className="list-inside list-disc space-y-0.5">
+          <ul className="list-inside list-disc space-y-0.5 break-words">
             {errors.map((e, i) => (
               <li key={i}>{e}</li>
             ))}
@@ -589,7 +589,7 @@ export function AdminBulkImportPage() {
           title="1 · Source and file"
           subtitle="AISHE, UGC, AICTE, NAAC, NIRF and Data.gov.in publish datasets/exports — most have no public API, so download the authorised export yourself and upload it here."
           action={
-            <Button variant="outline" size="sm" onClick={downloadTemplate}>
+            <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={downloadTemplate}>
               <Download className="h-4 w-4" aria-hidden /> Template CSV
             </Button>
           }
@@ -618,8 +618,8 @@ export function AdminBulkImportPage() {
                 onChange={(e) => { void onFile(e.target.files?.[0] ?? null); e.target.value = '' }}
               />
               {fileName && (
-                <p className="mt-1 flex items-center gap-1 text-xs text-muted">
-                  <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden /> {fileName} — {records.length} data rows
+                <p className="mt-1 flex min-w-0 items-center gap-1 break-all text-xs text-muted">
+                  <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" aria-hidden /> {fileName} — {records.length} data rows
                 </p>
               )}
               {busy === 'parse' && (
@@ -723,17 +723,18 @@ export function AdminBulkImportPage() {
             )}
 
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              <Button onClick={runPreview} disabled={busy !== null || !mappingReady || !academicYear.trim()}>
+              <Button className="w-full sm:w-auto" onClick={runPreview} disabled={busy !== null || !mappingReady || !academicYear.trim()}>
                 {busy === 'preview' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" aria-hidden />}
                 Preview on server
               </Button>
               {preview && (
                 <>
-                  <span className="text-sm text-slate-600">
+                  <span className="basis-full text-sm text-slate-600 sm:basis-auto">
                     {preview.valid} valid · {preview.invalid} invalid · {preview.duplicates} duplicate(s)
                   </span>
                   <Button
                     variant="secondary"
+                    className="w-full sm:w-auto"
                     onClick={runCommit}
                     disabled={busy !== null || validRows.length === 0 || commitResult !== null}
                   >
@@ -804,8 +805,8 @@ export function AdminBulkImportPage() {
                   const active = s.is_active !== false
                   return (
                     <li key={s.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
-                      <div>
-                        <p className="text-sm font-semibold text-ink">
+                      <div className="min-w-0 flex-1 basis-full sm:basis-auto">
+                        <p className="break-words text-sm font-semibold text-ink">
                           {s.name}
                           {s.source_type && <span className="ml-2 text-xs font-medium text-muted">{s.source_type}</span>}
                           {!active && <Badge tone="amber" className="ml-2">inactive</Badge>}
@@ -823,11 +824,11 @@ export function AdminBulkImportPage() {
                           )}
                         </p>
                       </div>
-                      <div className="flex gap-2">
-                        <Button variant="outline" size="sm" onClick={() => setSourceName(s.name)}>
+                      <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+                        <Button variant="outline" size="sm" className="flex-1 sm:flex-none" onClick={() => setSourceName(s.name)}>
                           Use for import
                         </Button>
-                        <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => toggleDataSource(s)}>
+                        <Button variant="ghost" size="sm" className="flex-1 sm:flex-none" disabled={busy !== null} onClick={() => toggleDataSource(s)}>
                           {active ? 'Deactivate' : 'Activate'}
                         </Button>
                       </div>
@@ -861,7 +862,7 @@ export function AdminBulkImportPage() {
                   <Textarea rows={2} id="src-desc" value={newSource.description} onChange={(e) => setNewSource((n) => ({ ...n, description: e.target.value }))} placeholder="How the export is obtained, licence/terms, refresh cadence…" />
                 </div>
               </div>
-              <Button variant="secondary" size="sm" disabled={busy !== null} onClick={addDataSource}>
+              <Button variant="secondary" size="sm" className="w-full sm:w-auto" disabled={busy !== null} onClick={addDataSource}>
                 {busy === 'source' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
                 Register source
               </Button>

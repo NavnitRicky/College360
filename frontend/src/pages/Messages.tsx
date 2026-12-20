@@ -318,9 +318,9 @@ export function MessagesPage() {
 
       <div className="mt-6 grid gap-5 lg:grid-cols-[340px_1fr]">
         {/* Conversation list */}
-        <aside className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-label="Conversations">
+        <aside className={`${conversationId ? 'hidden lg:block' : ''} overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm`} aria-label="Conversations">
           {conversations.isPending ? (
-            <div className="p-5"><LoadingSkeleton lines={4} /></div>
+            <div className="p-4 sm:p-5"><LoadingSkeleton lines={4} /></div>
           ) : conversations.isError ? (
             <div className="p-5">
               <ErrorState error={conversations.error} onRetry={() => conversations.refetch()} title="Could not load conversations" />
@@ -341,7 +341,7 @@ export function MessagesPage() {
                   <button
                     type="button"
                     onClick={() => navigate(`/messages/${c.id}`)}
-                    className={`flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-slate-50 ${
+                    className={`flex min-h-14 w-full items-center gap-3 px-3 py-3 text-left transition hover:bg-slate-50 sm:px-4 ${
                       c.id === conversationId ? 'bg-navy-50' : ''
                     }`}
                     aria-current={c.id === conversationId ? 'true' : undefined}
@@ -349,9 +349,9 @@ export function MessagesPage() {
                     <ProfileAvatar profile={c.other_participant} size="sm" />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
-                        <span className="truncate font-semibold text-ink">{profileDisplayName(c.other_participant)}</span>
+                        <span className="min-w-0 truncate font-semibold text-ink">{profileDisplayName(c.other_participant)}</span>
                         {c.unread_count > 0 && c.id !== conversationId && (
-                          <Badge tone="blue">{c.unread_count} new</Badge>
+                          <Badge tone="blue" className="shrink-0">{c.unread_count} new</Badge>
                         )}
                         {c.last_message?.created_at && (
                           <span className="ml-auto shrink-0 text-xs text-muted">
@@ -376,9 +376,9 @@ export function MessagesPage() {
         </aside>
 
         {/* Chat view */}
-        <section className="flex min-h-[480px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-label="Chat">
+        <section className={`${conversationId ? 'flex' : 'hidden lg:flex'} min-h-[70dvh] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:min-h-[480px]`} aria-label="Chat">
           {!conversationId ? (
-            <div className="flex flex-1 items-center justify-center p-6">
+            <div className="flex flex-1 items-center justify-center p-4 sm:p-6">
               <EmptyState
                 title="Select a conversation"
                 description="Pick a conversation on the left to read and reply to messages."
@@ -393,8 +393,11 @@ export function MessagesPage() {
             </div>
           ) : (
             <>
-              <header className="border-b border-slate-100 px-5 py-3">
-                <h2 className="font-bold text-ink">
+              <header className="border-b border-slate-100 px-3 py-3 sm:px-5">
+                <Link to="/messages" className="mb-1 inline-flex min-h-10 items-center text-sm font-semibold text-royal hover:underline lg:hidden">
+                  ← All conversations
+                </Link>
+                <h2 className="truncate font-bold text-ink">
                   {active ? (
                     <Link to={`/network/${active.other_participant?.user_id}`} className="hover:underline">
                       {activeName}
@@ -407,7 +410,7 @@ export function MessagesPage() {
                   <p className="text-sm text-royal" aria-live="polite">{typingLabel}</p>
                 ) : (
                   active?.other_participant?.college_name && (
-                    <p className="text-sm text-muted">{active.other_participant.college_name}</p>
+                    <p className="truncate text-sm text-muted">{active.other_participant.college_name}</p>
                   )
                 )}
               </header>
@@ -415,8 +418,8 @@ export function MessagesPage() {
               <div
                 ref={scrollRef}
                 onScroll={onScroll}
-                className="flex-1 space-y-3 overflow-y-auto px-5 py-4"
-                style={{ maxHeight: '52vh' }}
+                className="flex-1 space-y-3 overflow-y-auto px-3 py-4 sm:px-5"
+                style={{ maxHeight: '52dvh' }}
               >
                 {messages.data.data.length === 0 ? (
                   <EmptyState
@@ -430,11 +433,11 @@ export function MessagesPage() {
                     return (
                       <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                         <div
-                          className={`max-w-[80%] rounded-xl px-4 py-2 text-sm leading-relaxed ${
+                          className={`min-w-0 max-w-[88%] rounded-xl px-3 py-2 text-sm leading-relaxed sm:max-w-[80%] sm:px-4 ${
                             mine ? 'bg-navy text-white' : 'bg-slate-100 text-ink'
                           }`}
                         >
-                          <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                          <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{m.body}</p>
                           <p className={`mt-1 flex items-center justify-end gap-1 text-xs ${mine ? 'text-slate-300' : 'text-muted'}`}>
                             {m.created_at && (
                               <span>
@@ -463,7 +466,7 @@ export function MessagesPage() {
                 )}
               </div>
 
-              <form onSubmit={send} className="border-t border-slate-100 p-4">
+              <form onSubmit={send} className="border-t border-slate-100 p-3 sm:p-4">
                 <div className="flex gap-2">
                   <Textarea
                     value={draft}
@@ -472,7 +475,7 @@ export function MessagesPage() {
                     aria-label="Write a message"
                     rows={2}
                     maxLength={5000}
-                    className="flex-1"
+                    className="min-w-0 flex-1"
                   />
                   <Button type="submit" disabled={sending || draft.trim().length === 0} className="shrink-0 self-end">
                     <Send className="h-4 w-4" aria-hidden /> {sending ? 'Sending…' : 'Send'}

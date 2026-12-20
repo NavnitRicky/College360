@@ -54,19 +54,19 @@ export function LoginPage() {
   }
 
   return (
-    <div className="container-x flex max-w-md flex-col py-12">
+    <div className="container-x flex max-w-md flex-col py-8 sm:py-12">
       <h1 className="text-2xl font-bold tracking-tight text-slate-900">Log in</h1>
       <p className="mt-2 text-slate-600">Welcome back to College360.</p>
 
       {!configured && (
-        <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+        <div className="mt-6 break-words rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
           <strong>Sign-in is not configured yet.</strong> Supabase credentials
           (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY) are missing, so accounts
           cannot be created or signed into right now.
         </div>
       )}
 
-      <form onSubmit={onSubmit} className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <form onSubmit={onSubmit} className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
         <div>
           <label htmlFor="login-email" className="label">Email</label>
           <Input id="login-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@example.com" />
@@ -75,7 +75,7 @@ export function LoginPage() {
           <label htmlFor="login-password" className="label">Password</label>
           <Input id="login-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="Your password" />
           <p className="mt-2 text-right text-sm">
-            <Link to="/forgot-password" className="font-semibold text-royal hover:underline">Forgot password?</Link>
+            <Link to="/forgot-password" className="inline-flex min-h-10 items-center font-semibold text-royal hover:underline sm:min-h-0">Forgot password?</Link>
           </p>
         </div>
         {error && (
@@ -90,7 +90,7 @@ export function LoginPage() {
             {resendError && (
               <p className="mt-1 text-danger" role="alert">{resendError}</p>
             )}
-            <Button type="button" variant="outline" size="sm" className="mt-2" disabled={resending || !email.trim()} onClick={resendVerification}>
+            <Button type="button" variant="outline" size="sm" className="mt-2 min-h-10 w-full sm:min-h-8 sm:w-auto" disabled={resending || !email.trim()} onClick={resendVerification}>
               {resending ? 'Sending…' : 'Resend verification email'}
             </Button>
           </div>

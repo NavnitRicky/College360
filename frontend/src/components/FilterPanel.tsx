@@ -128,8 +128,8 @@ export function FilterPanel({
         onChange={(e) => set(key, e.target.checked)}
         className="mt-0.5 h-4 w-4 shrink-0 accent-royal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
       />
-      <span>
-        <span className="block text-sm font-medium text-ink">{label}</span>
+      <span className="min-w-0">
+        <span className="block break-words text-sm font-medium text-ink">{label}</span>
         {hint && <span className="block text-xs text-muted">{hint}</span>}
       </span>
     </label>
@@ -138,9 +138,9 @@ export function FilterPanel({
   const active = countActiveFilters(values)
 
   return (
-    <div className="card space-y-5 p-5">
-      <div className="flex items-center justify-between">
-        <h2 className="section-title">
+    <div className="card space-y-5 p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="section-title min-w-0">
           Filters
           {active > 0 && (
             <span className="ml-2 rounded-full bg-navy px-2 py-0.5 align-middle text-xs font-bold text-white">
@@ -151,7 +151,7 @@ export function FilterPanel({
         <button
           type="button"
           onClick={onReset}
-          className="inline-flex items-center gap-1 rounded text-sm font-medium text-royal hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+          className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded px-1 text-sm font-medium text-royal hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Reset all
         </button>
@@ -218,6 +218,7 @@ export function FilterPanel({
           <Input
             type="number" min={0} inputMode="numeric" placeholder="Min"
             aria-label="Minimum annual fee"
+            className="min-w-0 flex-1"
             value={draft.min_fee}
             onChange={(e) => setDraft({ ...draft, min_fee: e.target.value })}
             onBlur={() => commit('min_fee')}
@@ -226,6 +227,7 @@ export function FilterPanel({
           <Input
             type="number" min={0} inputMode="numeric" placeholder="Max"
             aria-label="Maximum annual fee"
+            className="min-w-0 flex-1"
             value={draft.max_fee}
             onChange={(e) => setDraft({ ...draft, max_fee: e.target.value })}
             onBlur={() => commit('max_fee')}
@@ -239,7 +241,7 @@ export function FilterPanel({
               type="button"
               aria-pressed={values.max_fee === p.max && !values.min_fee}
               onClick={() => onChange({ ...values, min_fee: '', max_fee: values.max_fee === p.max ? '' : p.max })}
-              className={`rounded-full border px-2.5 py-1 text-xs font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+              className={`inline-flex min-h-9 items-center rounded-full border px-2.5 py-1 text-xs font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                 values.max_fee === p.max && !values.min_fee
                   ? 'border-navy bg-navy text-white'
                   : 'border-slate-300 bg-white text-ink hover:border-navy'

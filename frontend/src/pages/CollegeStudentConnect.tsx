@@ -149,28 +149,28 @@ export function CollegeStudentConnectPage() {
 
   return (
     <div className="container-x py-8">
-      <Link to={`/colleges/${encodeURIComponent(slug)}`} className="inline-flex items-center gap-1 text-sm font-semibold text-royal hover:underline">
-        <ArrowLeft className="h-4 w-4" aria-hidden /> Back to {c.name}
+      <Link to={`/colleges/${encodeURIComponent(slug)}`} className="inline-flex max-w-full items-center gap-1 break-words text-sm font-semibold text-royal hover:underline">
+        <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden /> Back to {c.name}
       </Link>
 
-      <header className="mt-4 flex flex-wrap items-start gap-4">
+      <header className="mt-4 flex flex-wrap items-start gap-3 sm:gap-4">
         {c.logo_url ? (
           <img
             src={c.logo_url}
             alt={`${c.name} logo`}
-            className="h-16 w-16 rounded-2xl border border-slate-200 bg-white object-contain p-1"
+            className="h-14 w-14 shrink-0 rounded-2xl border border-slate-200 bg-white object-contain p-1 sm:h-16 sm:w-16"
             onError={(e) => {
               ;(e.currentTarget as HTMLImageElement).style.display = 'none'
             }}
           />
         ) : (
-          <span className="icon-chip-lg">
+          <span className="icon-chip-lg shrink-0">
             <GraduationCap className="h-7 w-7" aria-hidden />
           </span>
         )}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-[calc(100%-4.25rem)] sm:basis-auto">
           <p className="eyebrow">Verified Student Connect</p>
-          <h1 className="page-title mt-0.5">{c.name}</h1>
+          <h1 className="page-title mt-0.5 break-words">{c.name}</h1>
           <p className="page-subtitle flex flex-wrap items-center gap-x-4 gap-y-1">
             {[c.city, c.state].filter(Boolean).length > 0 && (
               <span className="inline-flex items-center gap-1">
@@ -187,9 +187,9 @@ export function CollegeStudentConnectPage() {
         </div>
         <Link
           to={`/student-connect/apply?collegeId=${encodeURIComponent(c.id)}&name=${encodeURIComponent(c.name)}&slug=${encodeURIComponent(c.slug)}&city=${encodeURIComponent(c.city ?? '')}&state=${encodeURIComponent(c.state ?? '')}`}
-          className="btn-secondary"
+          className="btn-secondary w-full md:w-auto"
         >
-          <BadgeCheck className="h-4 w-4" aria-hidden /> I study here — become a mentor
+          <BadgeCheck className="h-4 w-4 shrink-0" aria-hidden /> I study here — become a mentor
         </Link>
       </header>
 
@@ -204,7 +204,7 @@ export function CollegeStudentConnectPage() {
       ) : s ? (
         <>
           <div className="mt-6 grid gap-5 md:grid-cols-2">
-            <section className="card p-5" aria-labelledby="college-sc-free">
+            <section className="card p-4 sm:p-5" aria-labelledby="college-sc-free">
               <h2 id="college-sc-free" className="section-title flex items-center gap-2">
                 <MessageSquare className="h-5 w-5 text-royal" aria-hidden /> Free connect
               </h2>
@@ -217,7 +217,7 @@ export function CollegeStudentConnectPage() {
                   </p>
                   <Button
                     variant="outline"
-                    className="mt-4"
+                    className="mt-4 w-full sm:w-auto"
                     onClick={() => {
                       if (!requireLogin()) setFreeTarget('open')
                     }}
@@ -232,7 +232,7 @@ export function CollegeStudentConnectPage() {
               )}
             </section>
 
-            <section className="card border-royal/40 p-5" aria-labelledby="college-sc-premium">
+            <section className="card border-royal/40 p-4 sm:p-5" aria-labelledby="college-sc-premium">
               <h2 id="college-sc-premium" className="section-title flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-royal" aria-hidden /> Premium consultation
               </h2>
@@ -288,7 +288,7 @@ export function CollegeStudentConnectPage() {
           )}
 
           <section className="mt-10" aria-labelledby="college-sc-mentors">
-            <h2 id="college-sc-mentors" className="section-title">
+            <h2 id="college-sc-mentors" className="section-title break-words">
               Verified students at {c.name}
             </h2>
             <p className="section-subtitle">
@@ -344,7 +344,7 @@ export function CollegeStudentConnectPage() {
                   <option value="offline">Offline</option>
                 </Select>
               </div>
-              <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-3">
+              <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-3 [&>button]:flex-1 sm:[&>button]:flex-none">
                 <Button type="submit" size="sm">
                   <Search className="h-4 w-4" aria-hidden /> Apply filters
                 </Button>
@@ -426,14 +426,14 @@ export function CollegeStudentConnectPage() {
               <ul className="mt-4 space-y-3">
                 {myRequestsHere.map((r) => (
                   <li key={r.id} className="card flex flex-wrap items-start justify-between gap-3 p-4">
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1 basis-full sm:basis-auto">
                       <p className="text-sm font-medium text-slate-900">
                         {r.mentor ? `To ${r.mentor.full_name ?? 'verified student'}` : 'Open request to this college'}
                       </p>
-                      <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{r.message}</p>
+                      <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-600">{r.message}</p>
                       <p className="mt-1 text-xs text-muted">Sent {formatDateTime(r.created_at)}</p>
                     </div>
-                    <div className="flex flex-col items-end gap-2">
+                    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-col sm:items-end">
                       <FreeRequestStatusPill status={r.status} />
                       {r.status === 'accepted' && <MessageThreadLink conversationId={r.conversation_id} />}
                     </div>
@@ -465,11 +465,11 @@ export function CollegeStudentConnectPage() {
           Connecting with a verified student needs a free College360 account, so mentors know who they
           are talking to and your conversations are saved.
         </p>
-        <div className="mt-4 flex gap-2">
-          <Link to="/login" state={{ from: location.pathname }} className="flex-1">
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <Link to="/login" state={{ from: location.pathname }} className="min-w-0 flex-1">
             <Button className="w-full">Log in</Button>
           </Link>
-          <Link to="/register" state={{ from: location.pathname }} className="flex-1">
+          <Link to="/register" state={{ from: location.pathname }} className="min-w-0 flex-1">
             <Button variant="outline" className="w-full">Create account</Button>
           </Link>
         </div>
@@ -526,7 +526,7 @@ function FreeConnectDialog({
             Your request was sent. Free connect has no guaranteed response — if a mentor accepts, you
             will get a notification and can chat in Messages.
           </p>
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
             <Link to="/student-connect/my" className="btn-primary">View my requests</Link>
             <Button variant="outline" onClick={onClose}>Close</Button>
           </div>
@@ -562,7 +562,7 @@ function FreeConnectDialog({
               {mutation.error instanceof Error ? mutation.error.message : 'Could not send your request. Please try again.'}
             </p>
           )}
-          <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <div className="mt-4 flex flex-wrap justify-end gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
             <Button variant="outline" size="sm" onClick={onClose} disabled={mutation.isPending}>
               Cancel
             </Button>
@@ -719,20 +719,20 @@ function PremiumBookingWizard({
   const stepLabel = step === 1 ? 'Step 1 of 2 — consultation details' : step === 2 ? 'Step 2 of 2 — review and pay' : 'Booking confirmed'
 
   return (
-    <section className="card mt-6 border-royal/40 p-5" aria-labelledby="premium-booking-title">
+    <section className="card mt-6 border-royal/40 p-4 sm:p-5" aria-labelledby="premium-booking-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0 flex-1">
           <p className="eyebrow">{stepLabel}</p>
-          <h2 id="premium-booking-title" className="section-title mt-0.5">
+          <h2 id="premium-booking-title" className="section-title mt-0.5 break-words">
             Premium consultation with {mentor.full_name ?? 'verified student'}
           </h2>
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600">
-            <Clock className="h-4 w-4" aria-hidden />
+          <p className="mt-1 flex items-start gap-1.5 text-sm text-slate-600">
+            <Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             Mentor must start within {summary.sla_hours} hour{summary.sla_hours === 1 ? '' : 's'} of
             confirmed payment.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={onClose} disabled={busy}>
+        <Button variant="outline" size="sm" className="shrink-0" onClick={onClose} disabled={busy}>
           Close
         </Button>
       </div>
@@ -763,7 +763,7 @@ function PremiumBookingWizard({
               {SC_CATEGORIES.map((cat) => (
                 <label
                   key={cat.value}
-                  className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm ${
+                  className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2.5 text-sm sm:min-h-0 sm:py-2 ${
                     category === cat.value ? 'border-royal bg-navy-50 font-medium text-navy' : 'border-slate-300 bg-white text-slate-700'
                   }`}
                 >
@@ -773,7 +773,7 @@ function PremiumBookingWizard({
                     value={cat.value}
                     checked={category === cat.value}
                     onChange={() => setCategory(cat.value)}
-                    className="h-4 w-4 accent-[#1E2A78]"
+                    className="h-4 w-4 shrink-0 accent-[#1E2A78]"
                   />
                   {cat.label}
                 </label>
@@ -801,22 +801,22 @@ function PremiumBookingWizard({
               {enabledModels.map((p) => (
                 <label
                   key={p.duration_model}
-                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm ${
+                  className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-sm sm:min-h-0 sm:py-2 ${
                     model === p.duration_model ? 'border-royal bg-navy-50 font-medium text-navy' : 'border-slate-300 bg-white text-slate-700'
                   }`}
                 >
-                  <span className="flex items-center gap-2">
+                  <span className="flex min-w-0 items-center gap-2">
                     <input
                       type="radio"
                       name="sc-duration"
                       value={p.duration_model}
                       checked={model === p.duration_model}
                       onChange={() => setModel(p.duration_model)}
-                      className="h-4 w-4 accent-[#1E2A78]"
+                      className="h-4 w-4 shrink-0 accent-[#1E2A78]"
                     />
                     {DURATION_MODEL_LABELS[p.duration_model]}
                   </span>
-                  <span>
+                  <span className="shrink-0 text-right">
                     {p.duration_model === 'per_minute'
                       ? `${formatPrice(p.price_paise)}/min`
                       : formatPrice(p.price_paise)}
@@ -825,22 +825,22 @@ function PremiumBookingWizard({
               ))}
               {summary.subscription_enabled && (
                 <label
-                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm ${
+                  className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-sm sm:min-h-0 sm:py-2 ${
                     model === 'subscription' ? 'border-royal bg-navy-50 font-medium text-navy' : 'border-slate-300 bg-white text-slate-700'
                   }`}
                 >
-                  <span className="flex items-center gap-2">
+                  <span className="flex min-w-0 items-center gap-2">
                     <input
                       type="radio"
                       name="sc-duration"
                       value="subscription"
                       checked={model === 'subscription'}
                       onChange={() => setModel('subscription')}
-                      className="h-4 w-4 accent-[#1E2A78]"
+                      className="h-4 w-4 shrink-0 accent-[#1E2A78]"
                     />
                     Subscription minutes
                   </span>
-                  <span>
+                  <span className="shrink-0 text-right">
                     {eligibleSubs.length > 0
                       ? `${eligibleSubs.reduce((n, s2) => n + s2.minutes_remaining, 0)} min left`
                       : 'No active plan'}
@@ -870,19 +870,19 @@ function PremiumBookingWizard({
                   step={5}
                   value={minutes}
                   onChange={(e) => setMinutes(Number(e.target.value))}
-                  className="min-w-48 flex-1 accent-[#1E2A78]"
+                  className="min-w-0 flex-1 basis-full accent-[#1E2A78] sm:min-w-48 sm:basis-auto"
                   aria-describedby="premium-minutes-value"
                 />
                 <Input
                   type="number"
-                  className="w-24"
+                  className="w-24 shrink-0"
                   min={model === 'per_minute' ? PER_MINUTE_MIN : SUBSCRIPTION_MIN}
                   max={model === 'per_minute' ? PER_MINUTE_MAX : SUBSCRIPTION_MAX}
                   value={minutes}
                   onChange={(e) => setMinutes(Number(e.target.value))}
                   aria-label="Minutes"
                 />
-                <span id="premium-minutes-value" className="text-sm text-slate-700">
+                <span id="premium-minutes-value" className="min-w-0 flex-1 text-sm text-slate-700 sm:flex-none">
                   {minutes} minutes
                   {model === 'per_minute' && estimate !== null ? ` · ${formatMoneyPaise(estimate)}` : ''}
                 </span>
@@ -921,7 +921,7 @@ function PremiumBookingWizard({
             </div>
           )}
 
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
             <Button variant="outline" onClick={onClose}>Cancel</Button>
             <Button type="submit">Review booking</Button>
           </div>
@@ -930,7 +930,7 @@ function PremiumBookingWizard({
 
       {step === 2 && (
         <div className="mt-5">
-          <dl className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-2">
+          <dl className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-2 [&_dd]:break-words">
             <div><dt className="text-muted">Mentor</dt><dd className="font-medium text-ink">{mentor.full_name ?? 'Verified student'}</dd></div>
             <div><dt className="text-muted">College</dt><dd className="font-medium text-ink">{summary.college.name}</dd></div>
             <div><dt className="text-muted">Category</dt><dd className="font-medium text-ink">{categoryLabel(category)}</dd></div>
@@ -940,7 +940,7 @@ function PremiumBookingWizard({
             </div>
             <div className="sm:col-span-2">
               <dt className="text-muted">Your question</dt>
-              <dd className="whitespace-pre-wrap text-ink">{query.trim()}</dd>
+              <dd className="whitespace-pre-wrap break-words text-ink">{query.trim()}</dd>
             </div>
             <div>
               <dt className="text-muted">{booking?.order ? 'Amount to pay (server-confirmed)' : 'Estimated amount'}</dt>
@@ -978,7 +978,7 @@ function PremiumBookingWizard({
               This matches a booking you already started, so we reused it instead of creating a duplicate.
             </p>
           )}
-          <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <div className="mt-5 flex flex-wrap justify-end gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
             {!booking && (
               <Button variant="outline" onClick={() => setStep(1)} disabled={busy}>
                 Back
@@ -1004,7 +1004,7 @@ function PremiumBookingWizard({
             ) : null}
           </div>
           {booking?.payment_required && (
-            <p className="mt-2 text-right text-xs text-muted">
+            <p className="mt-2 break-words text-left text-xs text-muted sm:text-right">
               Booking {booking.consultation.booking_code} is saved as payment pending until Razorpay
               payment is verified by our server.
             </p>
@@ -1019,7 +1019,7 @@ function PremiumBookingWizard({
             Your premium consultation is confirmed. The mentor has been notified and must start by the
             deadline below.
           </p>
-          <dl className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-2">
+          <dl className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-2 [&_dd]:break-words">
             <div><dt className="text-muted">Booking ID</dt><dd className="font-semibold text-ink">{confirmed.booking_code}</dd></div>
             <div>
               <dt className="text-muted">Status</dt>
@@ -1051,12 +1051,12 @@ function PremiumBookingWizard({
               className="mt-3"
             />
           )}
-          <div className="mt-5 flex flex-wrap gap-2">
+          <div className="mt-5 flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
             <MessageThreadLink conversationId={confirmed.conversation_id} label="Message your mentor" />
             <Link to="/student-connect/my" className="btn-primary">View my bookings</Link>
             <Button variant="outline" onClick={onClose}>Done</Button>
           </div>
-          <Badge tone="outline" className="mt-4">Keep your booking ID {confirmed.booking_code} for support</Badge>
+          <Badge tone="outline" className="mt-4 max-w-full break-all">Keep your booking ID {confirmed.booking_code} for support</Badge>
         </div>
       )}
     </section>

@@ -41,8 +41,8 @@ export function MutualConnectionsLine({
           <ProfileAvatar key={p.user_id} profile={p} size="xs" className="ring-2 ring-white" />
         ))}
       </span>
-      <span>
-        <Users className="mr-1 inline h-3.5 w-3.5" aria-hidden />
+      <span className="min-w-0 break-words">
+        <Users className="mr-1 inline h-3.5 w-3.5 shrink-0" aria-hidden />
         {mutuals.count} mutual connection{mutuals.count === 1 ? '' : 's'}
         {names.length > 0 && (
           <>
@@ -116,11 +116,11 @@ export function FollowListDialog({
         />
       ) : (
         <>
-          <ul className="max-h-[55vh] divide-y divide-slate-100 overflow-y-auto">
+          <ul className="max-h-[55dvh] divide-y divide-slate-100 overflow-y-auto">
             {rows.map((p) => (
-              <li key={p.user_id} className="flex items-center gap-3 py-3">
+              <li key={p.user_id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
                 <ProfileAvatar profile={p} size="sm" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-40">
                   <Link
                     to={`/network/${p.user_id}`}
                     onClick={onClose}
@@ -131,13 +131,13 @@ export function FollowListDialog({
                   <p className="truncate text-xs text-muted">{profileSummary(p) || 'Profile details not listed'}</p>
                   <MutualConnectionsLine mutuals={p.mutual_connections} className="mt-1" />
                 </div>
-                <FollowButton userId={p.user_id} />
+                <FollowButton userId={p.user_id} className="shrink-0" />
               </li>
             ))}
           </ul>
           {(list.data?.totalPages ?? 1) > 1 && (
-            <div className="mt-3 flex items-center justify-between text-sm text-muted">
-              <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((v) => v - 1)}>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+              <Button variant="outline" size="sm" className="min-h-10 sm:min-h-8" disabled={page <= 1} onClick={() => setPage((v) => v - 1)}>
                 Previous
               </Button>
               <span>
@@ -146,6 +146,7 @@ export function FollowListDialog({
               <Button
                 variant="outline"
                 size="sm"
+                className="min-h-10 sm:min-h-8"
                 disabled={page >= (list.data?.totalPages ?? 1)}
                 onClick={() => setPage((v) => v + 1)}
               >

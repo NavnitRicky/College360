@@ -8,8 +8,8 @@ import { Badge } from './ui/badge'
  */
 export function DemoBadge({ className = '' }: { className?: string }) {
   return (
-    <Badge tone="amber" className={className} title="This value is sample data from the seed set and has not been verified.">
-      <FlaskConical className="h-3 w-3" aria-hidden />
+    <Badge tone="amber" className={`max-w-full break-words text-left leading-tight ${className}`} title="This value is sample data from the seed set and has not been verified.">
+      <FlaskConical className="h-3 w-3 shrink-0" aria-hidden />
       Demo data — not verified
     </Badge>
   )

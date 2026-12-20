@@ -43,7 +43,7 @@ export function StudentConnectPage() {
       </p>
 
       <div className="mt-6 grid gap-5 md:grid-cols-2">
-        <section className="card p-5" aria-labelledby="sc-free-title">
+        <section className="card p-4 sm:p-5" aria-labelledby="sc-free-title">
           <div className="flex items-center gap-2">
             <span className="icon-chip">
               <MessageSquare className="h-5 w-5" aria-hidden />
@@ -61,7 +61,7 @@ export function StudentConnectPage() {
             <li>If a mentor accepts, you chat here on College360 messages.</li>
           </ul>
         </section>
-        <section className="card border-royal/40 p-5" aria-labelledby="sc-premium-title">
+        <section className="card border-royal/40 p-4 sm:p-5" aria-labelledby="sc-premium-title">
           <div className="flex items-center gap-2">
             <span className="icon-chip">
               <Sparkles className="h-5 w-5" aria-hidden />
@@ -94,7 +94,7 @@ export function StudentConnectPage() {
             setSubmittedQ(q.trim())
           }}
         >
-          <div className="relative flex-1">
+          <div className="relative min-w-0 flex-1">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
               aria-hidden
@@ -147,8 +147,8 @@ export function StudentConnectPage() {
                           }}
                         />
                       ) : null}
-                      <span className="min-w-0">
-                        <span className="block font-semibold text-slate-900">{c.name}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words font-semibold text-slate-900">{c.name}</span>
                         <span className="mt-0.5 block text-sm text-muted">
                           {[c.city, c.state].filter(Boolean).join(', ')}
                         </span>
@@ -195,6 +195,7 @@ export function StudentConnectPage() {
                     <Button
                       variant="outline"
                       size="sm"
+                      className="w-full min-w-0 break-words"
                       onClick={() => {
                         setQ(m.college_name ?? '')
                         setSubmittedQ(m.college_name ?? '')
@@ -215,8 +216,8 @@ export function StudentConnectPage() {
         </p>
       </section>
 
-      <section className="card mt-10 flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between" aria-labelledby="sc-become-title">
-        <div>
+      <section className="card mt-10 flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5" aria-labelledby="sc-become-title">
+        <div className="min-w-0">
           <h2 id="sc-become-title" className="section-title flex items-center gap-2">
             <Clock className="h-5 w-5 text-royal" aria-hidden /> Are you a current student?
           </h2>
@@ -225,7 +226,7 @@ export function StudentConnectPage() {
             ID for verification; an admin reviews every application before you are listed.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none">
           <Link to="/student-connect/apply" className="btn-primary">
             Become a mentor
           </Link>

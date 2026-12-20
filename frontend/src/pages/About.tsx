@@ -31,7 +31,7 @@ const VERIFICATION_STATES = [
 
 export function AboutPage() {
   return (
-    <div className="container-x max-w-3xl py-12">
+    <div className="container-x max-w-3xl py-8 sm:py-12">
       <p className="eyebrow">About</p>
       <h1 className="page-title mt-1">About College360</h1>
       <p className="mt-4 leading-relaxed text-slate-600">
@@ -41,10 +41,10 @@ export function AboutPage() {
       </p>
 
       <div className="mt-8 space-y-5">
-        <Card className="p-5">
-          <CardContent className="flex gap-4 px-0 py-0">
+        <Card className="p-4 sm:p-5">
+          <CardContent className="flex gap-3 px-0 py-0 sm:gap-4">
             <ShieldCheck className="h-6 w-6 shrink-0 text-royal" aria-hidden />
-            <div>
+            <div className="min-w-0">
               <h2 className="font-semibold text-slate-900">Honest data, clearly labelled</h2>
               <p className="mt-1 text-sm leading-relaxed text-slate-600">
                 Every record carries a verification status. Sample values from the seed
@@ -55,10 +55,10 @@ export function AboutPage() {
             </div>
           </CardContent>
         </Card>
-        <Card className="p-5">
-          <CardContent className="flex gap-4 px-0 py-0">
+        <Card className="p-4 sm:p-5">
+          <CardContent className="flex gap-3 px-0 py-0 sm:gap-4">
             <Scale className="h-6 w-6 shrink-0 text-royal" aria-hidden />
-            <div>
+            <div className="min-w-0">
               <h2 className="font-semibold text-slate-900">Compare, don’t guess</h2>
               <p className="mt-1 text-sm leading-relaxed text-slate-600">
                 Side-by-side comparison of up to five colleges highlights where they
@@ -67,10 +67,10 @@ export function AboutPage() {
             </div>
           </CardContent>
         </Card>
-        <Card className="p-5">
-          <CardContent className="flex gap-4 px-0 py-0">
+        <Card className="p-4 sm:p-5">
+          <CardContent className="flex gap-3 px-0 py-0 sm:gap-4">
             <GraduationCap className="h-6 w-6 shrink-0 text-royal" aria-hidden />
-            <div>
+            <div className="min-w-0">
               <h2 className="font-semibold text-slate-900">Built for students, parents and alumni</h2>
               <p className="mt-1 text-sm leading-relaxed text-slate-600">
                 Accounts are free and optional for browsing. Logged-in users can save

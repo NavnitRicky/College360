@@ -79,7 +79,7 @@ function Stat({ label, value }: { label: string; value: string | number }) {
     <Card>
       <CardContent>
         <p className="text-sm text-muted">{label}</p>
-        <p className="mt-1 text-2xl font-extrabold text-ink">{value}</p>
+        <p className="mt-1 break-words text-2xl font-extrabold text-ink">{value}</p>
       </CardContent>
     </Card>
   )
@@ -405,22 +405,22 @@ export function SuperAdminPage() {
 
   return (
     <div className="container-x py-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Super admin</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="break-words text-2xl font-bold tracking-tight text-slate-900">Super admin</h1>
           <p className="mt-1 text-slate-600">
             College approval review queue, ownership claims, moderation, verifications, payments
             and audit log. No college is public until it is Approved in the review queue.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link to="/admin/colleges/new" className="btn-primary">Add college</Link>
-          <Link to="/admin/import" className="btn-secondary">Bulk import</Link>
+          <Link to="/admin/colleges/new" className="btn-primary flex-1 sm:flex-none">Add college</Link>
+          <Link to="/admin/import" className="btn-secondary flex-1 sm:flex-none">Bulk import</Link>
         </div>
       </div>
       {msg && <p className="mt-3 text-sm text-muted" role="status">{msg}</p>}
 
-      <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Super admin sections">
+      <div className="-mx-1 mt-6 flex gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="tablist" aria-label="Super admin sections">
         {TABS.map((t) => (
           <Button
             key={t.id}
@@ -429,6 +429,7 @@ export function SuperAdminPage() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
+            className="shrink-0"
           >
             <t.icon className="h-4 w-4" aria-hidden /> {t.label}
           </Button>
@@ -455,8 +456,8 @@ export function SuperAdminPage() {
                   <div className="space-y-2">
                     {Object.entries(ov.payments_by_status).map(([s, v]) => (
                       <div key={s} className="flex items-center justify-between gap-3 text-sm">
-                        <span className="text-ink">{s} <span className="text-muted">({v.count})</span></span>
-                        <span className="font-semibold text-ink">₹{(v.total_amount / 100).toLocaleString('en-IN')}</span>
+                        <span className="min-w-0 break-words text-ink">{s} <span className="text-muted">({v.count})</span></span>
+                        <span className="shrink-0 text-right font-semibold text-ink">₹{(v.total_amount / 100).toLocaleString('en-IN')}</span>
                       </div>
                     ))}
                   </div>
@@ -482,7 +483,7 @@ export function SuperAdminPage() {
                   setUserPage(1)
                 }}
               >
-                <Input value={userSearch} onChange={(e) => setUserSearch(e.target.value)} placeholder="Search by name or user id…" aria-label="Search users" className="w-64" />
+                <Input value={userSearch} onChange={(e) => setUserSearch(e.target.value)} placeholder="Search by name or user id…" aria-label="Search users" className="w-full min-w-0 sm:w-64" />
                 <Select
                   value={userRole}
                   onChange={(e) => {
@@ -490,12 +491,13 @@ export function SuperAdminPage() {
                     setUserPage(1)
                   }}
                   aria-label="Filter by role"
+                  className="w-full min-w-0 sm:w-auto"
                 >
                   <option value="">All roles</option>
                   <option value="student">Student</option>
                   <option value="alumni">Alumni</option>
                 </Select>
-                <Button type="submit" size="sm">Search</Button>
+                <Button type="submit" size="sm" className="w-full sm:w-auto">Search</Button>
               </form>
               {users.isPending ? (
                 <LoadingSkeleton lines={4} />
@@ -540,7 +542,7 @@ export function SuperAdminPage() {
           <Card>
             <CardHeader title="Colleges" />
             <CardContent>
-              <div className="mb-4 flex flex-wrap items-center gap-2">
+              <div className="mb-4 flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center [&>select]:w-full sm:[&>select]:w-auto">
                 <label htmlFor="sa-college-status" className="text-sm font-medium text-ink">Verification status</label>
                 <Controller
                   name="verification_status"
@@ -647,7 +649,7 @@ export function SuperAdminPage() {
             <Card>
               <CardHeader title="Verification queues" />
               <CardContent>
-                <div className="mb-4 flex flex-wrap items-center gap-2">
+                <div className="mb-4 flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center [&>select]:w-full sm:[&>select]:w-auto">
                   <label htmlFor="sa-ver-status" className="text-sm font-medium text-ink">Status</label>
                   <Controller
                     name="status"
@@ -755,7 +757,7 @@ export function SuperAdminPage() {
           <Card>
             <CardHeader title="Moderation reports" subtitle="General reports (posts, users, comments) and review reports, merged." />
             <CardContent>
-              <div className="mb-4 flex flex-wrap items-center gap-2">
+              <div className="mb-4 flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center [&>select]:w-full sm:[&>select]:w-auto">
                 <label htmlFor="sa-report-status" className="text-sm font-medium text-ink">Status</label>
                 <Controller
                   name="status"
@@ -810,7 +812,7 @@ export function SuperAdminPage() {
             <Card>
               <CardHeader title="Payments" subtitle="Amounts are in paise." />
               <CardContent>
-                <div className="mb-4 flex flex-wrap items-center gap-2">
+                <div className="mb-4 flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center [&>select]:w-full sm:[&>select]:w-auto">
                   <label htmlFor="sa-pay-status" className="text-sm font-medium text-ink">Status</label>
                   <Controller
                     name="status"
@@ -898,7 +900,7 @@ export function SuperAdminPage() {
                     <Input id="sa-refund-reason" {...refundForm.register('reason')} />
                   </div>
                   <div className="sm:col-span-3">
-                    <Button type="submit" disabled={createRefund.isPending}>{createRefund.isPending ? 'Creating…' : 'Create refund'}</Button>
+                    <Button type="submit" className="w-full sm:w-auto" disabled={createRefund.isPending}>{createRefund.isPending ? 'Creating…' : 'Create refund'}</Button>
                   </div>
                 </form>
               </CardContent>
@@ -931,7 +933,7 @@ export function SuperAdminPage() {
                     <Input id="sa-refund-review-reason" {...refundReviewForm.register('reason')} />
                   </div>
                   <div className="sm:col-span-3">
-                    <Button type="submit" disabled={reviewRefund.isPending}>{reviewRefund.isPending ? 'Saving…' : 'Review refund'}</Button>
+                    <Button type="submit" className="w-full sm:w-auto" disabled={reviewRefund.isPending}>{reviewRefund.isPending ? 'Saving…' : 'Review refund'}</Button>
                   </div>
                 </form>
               </CardContent>
@@ -957,9 +959,9 @@ export function SuperAdminPage() {
                   onChange={(e) => setAuditAction(e.target.value)}
                   placeholder="Filter by action, e.g. college.profile.updated"
                   aria-label="Filter audit log by action"
-                  className="w-72"
+                  className="w-full min-w-0 sm:w-72"
                 />
-                <Button type="submit" size="sm">Filter</Button>
+                <Button type="submit" size="sm" className="w-full sm:w-auto">Filter</Button>
               </form>
               {auditLogs.isPending ? (
                 <LoadingSkeleton lines={4} />
@@ -1025,9 +1027,9 @@ function ReportRow({
             : `${report.target_type ?? 'target'} ${report.target_id?.slice(0, 8)}…`}
         </span>
       </div>
-      <p className="mt-2 text-sm text-ink">{report.reason}</p>
+      <p className="mt-2 break-words text-sm text-ink">{report.reason}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-1 text-sm text-ink">
+        <label className="flex min-h-10 basis-full items-center gap-2 text-sm text-ink sm:basis-auto">
           <input
             type="checkbox"
             checked={deleteContent}

@@ -110,7 +110,7 @@ function RespondForm({
       )}
       <Button
         size="sm"
-        className="mt-3"
+        className="mt-3 w-full sm:w-auto"
         disabled={respond.isPending || unresolvedUploads > 0}
         onClick={() => respond.mutate()}
       >
@@ -130,8 +130,8 @@ function SubmissionCard({ s, onChanged }: { s: MySubmission; onChanged: () => Pr
   return (
     <div className="rounded-2xl border border-slate-200 p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="font-semibold text-ink">{s.name}</p>
+        <div className="min-w-0 flex-1">
+          <p className="break-words font-semibold text-ink">{s.name}</p>
           <p className="text-sm text-muted">
             {s.city}, {s.state}
             {s.submitted_at ? ` · Submitted ${formatDate(s.submitted_at)}` : ''}
@@ -160,7 +160,7 @@ function SubmissionCard({ s, onChanged }: { s: MySubmission; onChanged: () => Pr
           <p className="font-semibold">
             {needsResponse ? 'Information requested by the admin' : 'Admin’s reason'}
           </p>
-          <p className="mt-0.5 whitespace-pre-wrap">{s.review_reason}</p>
+          <p className="mt-0.5 whitespace-pre-wrap break-words">{s.review_reason}</p>
         </div>
       )}
       {s.documents && s.documents.length > 0 && (
@@ -181,8 +181,8 @@ function ClaimCard({ c, onChanged }: { c: MyClaim; onChanged: () => Promise<void
   return (
     <div className="rounded-2xl border border-slate-200 p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="font-semibold text-ink">{c.college_name}</p>
+        <div className="min-w-0 flex-1">
+          <p className="break-words font-semibold text-ink">{c.college_name}</p>
           <p className="text-sm text-muted">
             Ownership claim{c.created_at ? ` · Submitted ${formatDate(c.created_at)}` : ''}
           </p>
@@ -209,7 +209,7 @@ function ClaimCard({ c, onChanged }: { c: MyClaim; onChanged: () => Promise<void
           <p className="font-semibold">
             {needsResponse ? 'Information requested by the admin' : 'Admin’s reason'}
           </p>
-          <p className="mt-0.5 whitespace-pre-wrap">{c.reason}</p>
+          <p className="mt-0.5 whitespace-pre-wrap break-words">{c.reason}</p>
         </div>
       )}
       {needsResponse && <RespondForm kind="claim" id={c.id} onDone={onChanged} />}
@@ -247,15 +247,15 @@ export function MySubmissionsPage() {
 
   return (
     <div className="container-x py-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">My submissions</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="break-words text-2xl font-bold tracking-tight text-slate-900">My submissions</h1>
           <p className="mt-1 text-slate-600">
             Colleges you submitted and ownership claims you made, with their approval status.
             Only approved colleges are public.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none">
           <Link to="/submit-college" className="btn-primary">
             <Building2 className="h-4 w-4" aria-hidden /> Submit a college
           </Link>

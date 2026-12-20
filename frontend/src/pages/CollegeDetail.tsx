@@ -109,7 +109,7 @@ function SourceLine({
   return (
     <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
       {parts.map((p, i) => (
-        <span key={i} className="flex items-center gap-3">
+        <span key={i} className="flex min-w-0 items-center gap-3 break-words">
           {i > 0 && <span aria-hidden>·</span>}
           {p}
         </span>
@@ -135,7 +135,7 @@ function Paragraphs({ text, className = '' }: { text?: string | null; className?
   return (
     <div className={`space-y-3 ${className}`}>
       {paras.map((p, i) => (
-        <p key={i} className="leading-relaxed text-ink">{p}</p>
+        <p key={i} className="break-words leading-relaxed text-ink">{p}</p>
       ))}
     </div>
   )
@@ -145,7 +145,7 @@ function FactCard({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="card p-4">
       <dt className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</dt>
-      <dd className="mt-1 font-semibold text-ink">{children}</dd>
+      <dd className="mt-1 break-words font-semibold text-ink">{children}</dd>
     </div>
   )
 }
@@ -380,9 +380,9 @@ export function CollegeDetailPage() {
         ) : (
           <div className="h-20 rounded-t-2xl bg-gradient-to-r from-navy via-indigo to-royal sm:h-24" aria-hidden />
         )}
-        <div className="bg-gradient-to-br from-navy to-indigo px-5 py-6 text-white sm:px-7">
+        <div className="bg-gradient-to-br from-navy to-indigo px-4 py-6 text-white sm:px-7">
           <div className="flex flex-wrap items-start justify-between gap-5">
-            <div className="min-w-0 max-w-3xl">
+            <div className="min-w-0 max-w-3xl flex-1 basis-full lg:basis-auto">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="cyan" className="capitalize">{c.type}</Badge>
                 {(c.stream ?? []).map((st) => (
@@ -413,44 +413,44 @@ export function CollegeDetailPage() {
                     <GraduationCap className="h-6 w-6" aria-hidden />
                   </span>
                 )}
-                <span>{c.name}</span>
+                <span className="min-w-0 break-words">{c.name}</span>
               </h1>
               <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-300">
-                <span className="flex items-center gap-1">
-                  <MapPin className="h-4 w-4" aria-hidden />
+                <span className="flex min-w-0 items-start gap-1 break-words">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                   {[c.address, c.city, c.district, c.state].filter(Boolean).join(', ')}
                 </span>
                 {c.established_year && (
                   <span className="flex items-center gap-1">
-                    <CalendarDays className="h-4 w-4" aria-hidden /> Est. {c.established_year}
+                    <CalendarDays className="h-4 w-4 shrink-0" aria-hidden /> Est. {c.established_year}
                   </span>
                 )}
                 {(c.affiliation ?? c.university_name) && (
-                  <span className="flex items-center gap-1">
-                    <Users className="h-4 w-4" aria-hidden /> {c.affiliation ?? c.university_name}
+                  <span className="flex min-w-0 items-start gap-1 break-words">
+                    <Users className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> {c.affiliation ?? c.university_name}
                   </span>
                 )}
                 {avgRating && (
                   <span className="flex items-center gap-1">
-                    <Star className="h-4 w-4 fill-amber-400 text-amber-400" aria-hidden />
+                    <Star className="h-4 w-4 shrink-0 fill-amber-400 text-amber-400" aria-hidden />
                     {avgRating}/5 from {c.reviews.length} review{c.reviews.length === 1 ? '' : 's'}
                   </span>
                 )}
               </p>
               <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
                 {website && (
-                  <a href={website} target="_blank" rel="noreferrer" className="flex items-center gap-1 font-medium text-cyan-200 hover:underline">
-                    <Globe className="h-4 w-4" aria-hidden /> {c.website} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                  <a href={website} target="_blank" rel="noreferrer" className="flex min-w-0 items-start gap-1 break-all font-medium text-cyan-200 hover:underline">
+                    <Globe className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> {c.website} <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
                   </a>
                 )}
                 {c.phone && (
-                  <a href={`tel:${c.phone}`} className="flex items-center gap-1 font-medium text-cyan-200 hover:underline">
-                    <Phone className="h-4 w-4" aria-hidden /> {c.phone}
+                  <a href={`tel:${c.phone}`} className="flex min-w-0 items-center gap-1 break-all font-medium text-cyan-200 hover:underline">
+                    <Phone className="h-4 w-4 shrink-0" aria-hidden /> {c.phone}
                   </a>
                 )}
                 {c.email && (
-                  <a href={`mailto:${c.email}`} className="flex items-center gap-1 font-medium text-cyan-200 hover:underline">
-                    <Mail className="h-4 w-4" aria-hidden /> {c.email}
+                  <a href={`mailto:${c.email}`} className="flex min-w-0 items-center gap-1 break-all font-medium text-cyan-200 hover:underline">
+                    <Mail className="h-4 w-4 shrink-0" aria-hidden /> {c.email}
                   </a>
                 )}
               </p>
@@ -463,7 +463,7 @@ export function CollegeDetailPage() {
                 />
               </div>
               {c.nirf_rank != null && c.verification_status === 'demo' && (
-                <p className="mt-2 flex items-center gap-2 text-xs text-amber-300">
+                <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-amber-300">
                   <DemoBadge /> The NIRF rank shown is a sample value.
                 </p>
               )}
@@ -491,13 +491,13 @@ export function CollegeDetailPage() {
               </Link>
               <Link
                 to={`/claim-college?collegeId=${encodeURIComponent(c.id)}&name=${encodeURIComponent(c.name)}&city=${encodeURIComponent(c.city)}&state=${encodeURIComponent(c.state)}`}
-                className="text-center text-xs font-medium text-cyan-200 underline-offset-2 hover:underline"
+                className="inline-block py-1.5 text-center text-xs font-medium text-cyan-200 underline-offset-2 hover:underline"
               >
                 Is this your college? Claim this college
               </Link>
               {shareNote && (
-                <p className="flex items-center gap-1 text-xs text-emerald-300" role="status">
-                  <Check className="h-3.5 w-3.5" aria-hidden /> {shareNote}
+                <p className="flex flex-wrap items-center gap-1 break-all text-xs text-emerald-300" role="status">
+                  <Check className="h-3.5 w-3.5 shrink-0" aria-hidden /> {shareNote}
                 </p>
               )}
               {compareNote && <p className="text-xs text-amber-300" role="status">{compareNote}</p>}
@@ -510,14 +510,14 @@ export function CollegeDetailPage() {
           aria-label="College profile sections"
           className="sticky top-16 z-30 border-b border-slate-200 bg-white/95 backdrop-blur"
         >
-          <div role="tablist" className="flex gap-1 overflow-x-auto px-3 sm:px-5">
+          <div role="tablist" className="flex gap-1 overflow-x-auto px-2 sm:px-5">
             {TABS.map((t) => (
               <button
                 key={t.id}
                 role="tab"
                 aria-selected={tab === t.id}
                 onClick={() => selectTab(t.id)}
-                className={`whitespace-nowrap px-3 py-3 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                className={`min-h-11 shrink-0 whitespace-nowrap px-3 py-3 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                   tab === t.id
                     ? 'border-b-2 border-royal text-royal'
                     : 'border-b-2 border-transparent text-muted hover:text-ink'
@@ -534,7 +534,7 @@ export function CollegeDetailPage() {
           </div>
         </nav>
 
-        <div role="tabpanel" className="px-5 py-6 sm:px-7">
+        <div role="tabpanel" className="px-4 py-5 sm:px-7 sm:py-6">
           {tab === 'overview' && <OverviewTab c={c} onTab={selectTab} />}
           {tab === 'gallery' && (
             <>
@@ -573,13 +573,13 @@ export function CollegeDetailPage() {
       {/* ---------- Sticky mobile admission / enquiry bar ---------- */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-lift backdrop-blur md:hidden">
         <div className="flex items-stretch gap-2">
-          <ApplyCta c={c} slug={slug} className="flex-1" />
+          <ApplyCta c={c} slug={slug} className="min-w-0 flex-1" />
           {enquiry ? (
-            <a href={enquiry.href} className="flex-1">
+            <a href={enquiry.href} className="min-w-0 flex-1">
               <Button variant="outline" className="w-full">{enquiry.label}</Button>
             </a>
           ) : (
-            <span className="flex-1">
+            <span className="min-w-0 flex-1">
               <Button variant="outline" className="w-full" disabled title="No enquiry contact is listed for this college yet">
                 Enquire
               </Button>
@@ -591,9 +591,9 @@ export function CollegeDetailPage() {
 
       <Dialog open={loginPrompt} onClose={() => setLoginPrompt(false)} title="Log in to save colleges">
         <p className="text-sm text-muted">Saving colleges needs a free account so your list is stored against your profile.</p>
-        <div className="mt-4 flex gap-2">
-          <Link to="/login" className="flex-1"><Button className="w-full">Log in</Button></Link>
-          <Link to="/register" className="flex-1"><Button variant="outline" className="w-full">Create account</Button></Link>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link to="/login" className="min-w-[140px] flex-1"><Button className="w-full">Log in</Button></Link>
+          <Link to="/register" className="min-w-[140px] flex-1"><Button variant="outline" className="w-full">Create account</Button></Link>
         </div>
       </Dialog>
     </div>
@@ -643,7 +643,7 @@ function OverviewTab({ c, onTab }: { c: CollegeProfile; onTab: (t: TabId) => voi
       <SourceLine sourceName={c.source_name} sourceUrl={c.source_url} verifiedAt={c.verified_at} academicYear={c.academic_year} />
 
       {approvals.length > 0 && (
-        <div className="card p-5">
+        <div className="card p-4 sm:p-5">
           <h3 className="flex items-center gap-2 font-semibold text-ink">
             <ShieldCheck className="h-5 w-5 text-royal" aria-hidden /> Accreditations &amp; approvals
           </h3>
@@ -675,7 +675,7 @@ function OverviewTab({ c, onTab }: { c: CollegeProfile; onTab: (t: TabId) => voi
       )}
 
       {(c.rankings.length > 0 || c.nirf_rank != null) && (
-        <div className="card p-5">
+        <div className="card p-4 sm:p-5">
           <h3 className="flex items-center gap-2 font-semibold text-ink">
             <Trophy className="h-5 w-5 text-royal" aria-hidden /> Rankings
           </h3>
@@ -707,16 +707,16 @@ function OverviewTab({ c, onTab }: { c: CollegeProfile; onTab: (t: TabId) => voi
 
       {c.verification.length > 0 && (
         <div className="card overflow-hidden">
-          <h3 className="px-5 pt-5 font-semibold text-ink">Data verification by section</h3>
+          <h3 className="px-4 pt-4 sm:px-5 sm:pt-5 font-semibold text-ink">Data verification by section</h3>
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[560px] text-left text-sm">
+            <table className="w-full min-w-[520px] sm:min-w-[560px] text-left text-sm">
               <thead>
                 <tr className="border-y border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-muted">
-                  <th className="px-5 py-2 font-semibold">Section</th>
-                  <th className="px-5 py-2 font-semibold">Status</th>
-                  <th className="px-5 py-2 font-semibold">Source</th>
-                  <th className="px-5 py-2 font-semibold">Year</th>
-                  <th className="px-5 py-2 font-semibold">Verified</th>
+                  <th className="px-4 py-2 font-semibold sm:px-5">Section</th>
+                  <th className="px-4 py-2 font-semibold sm:px-5">Status</th>
+                  <th className="px-4 py-2 font-semibold sm:px-5">Source</th>
+                  <th className="px-4 py-2 font-semibold sm:px-5">Year</th>
+                  <th className="px-4 py-2 font-semibold sm:px-5">Verified</th>
                 </tr>
               </thead>
               <tbody>
@@ -724,9 +724,9 @@ function OverviewTab({ c, onTab }: { c: CollegeProfile; onTab: (t: TabId) => voi
                   const url = safeExternalUrl(v.source_url)
                   return (
                     <tr key={i} className="border-b border-slate-100 last:border-0">
-                      <td className="px-5 py-2.5 font-medium text-ink">{titleCase(v.section)}</td>
-                      <td className="px-5 py-2.5"><VerificationBadge status={v.status} /></td>
-                      <td className="px-5 py-2.5 text-muted">
+                      <td className="px-4 py-2.5 sm:px-5 font-medium text-ink">{titleCase(v.section)}</td>
+                      <td className="px-4 py-2.5 sm:px-5"><VerificationBadge status={v.status} /></td>
+                      <td className="px-4 py-2.5 sm:px-5 text-muted">
                         {url ? (
                           <a href={url} target="_blank" rel="noreferrer" className="font-medium text-royal hover:underline">
                             {v.source_name ?? 'Source'}
@@ -735,8 +735,8 @@ function OverviewTab({ c, onTab }: { c: CollegeProfile; onTab: (t: TabId) => voi
                           v.source_name ?? '—'
                         )}
                       </td>
-                      <td className="px-5 py-2.5 text-muted">{v.academic_year ?? '—'}</td>
-                      <td className="px-5 py-2.5 text-muted">{formatDate(v.verified_at) ?? '—'}</td>
+                      <td className="px-4 py-2.5 sm:px-5 text-muted">{v.academic_year ?? '—'}</td>
+                      <td className="px-4 py-2.5 sm:px-5 text-muted">{formatDate(v.verified_at) ?? '—'}</td>
                     </tr>
                   )
                 })}
@@ -787,13 +787,13 @@ function AboutTab({ c }: { c: CollegeProfile }) {
       ) : (
         <div className="space-y-5">
           {c.description && present.length > 0 && (
-            <div className="card p-5">
+            <div className="card p-4 sm:p-5">
               <h3 className="section-title">Overview</h3>
               <Paragraphs text={c.description} className="mt-2" />
             </div>
           )}
           {present.map((f) => (
-            <section key={f.key} className="card p-5">
+            <section key={f.key} className="card p-4 sm:p-5">
               <h3 className="section-title">{f.label}</h3>
               <Paragraphs text={c[f.key] as string} className="mt-2" />
             </section>
@@ -833,7 +833,7 @@ function CoursesTab({ c }: { c: CollegeProfile }) {
       ) : (
         <>
           <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-            <div className="relative flex-1">
+            <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
               <Input
                 value={query}
@@ -848,7 +848,7 @@ function CoursesTab({ c }: { c: CollegeProfile }) {
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 aria-label="Filter by category"
-                className="sm:w-56"
+                className="w-full min-w-0 sm:w-56"
               >
                 <option value="all">All categories</option>
                 {categories.map((cat) => (
@@ -872,9 +872,9 @@ function CoursesTab({ c }: { c: CollegeProfile }) {
                 const official = safeExternalUrl(course.official_url ?? course.course_url)
                 const seats = course.intake ?? course.seats
                 return (
-                  <li key={course.id} className="card flex flex-col p-5">
+                  <li key={course.id} className="card flex flex-col p-4 sm:p-5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <h3 className="font-semibold text-ink">
+                      <h3 className="min-w-0 flex-1 break-words font-semibold text-ink">
                         {course.course_name}
                         {course.specialization_name ? ` — ${course.specialization_name}` : ''}
                       </h3>
@@ -964,7 +964,7 @@ function AdmissionsTab({ c, slug }: { c: CollegeProfile; slug: string }) {
             : 'This college does not accept direct applications on College360 — apply through its official portal.'
         }
       />
-      <div className="card mb-5 flex flex-col gap-3 bg-navy-50 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="card mb-5 flex flex-col gap-3 bg-navy-50 p-4 sm:flex-row sm:p-5 sm:items-center sm:justify-between">
         <p className="text-sm text-ink">
           {c.participating
             ? 'Start your application here and track it from your dashboard.'
@@ -972,7 +972,7 @@ function AdmissionsTab({ c, slug }: { c: CollegeProfile; slug: string }) {
               ? 'You will be taken to the college’s official admission portal to apply.'
               : 'No official application link is listed for this college yet. Please contact the college directly.'}
         </p>
-        <ApplyCta c={c} slug={slug} className="shrink-0 sm:w-64" />
+        <ApplyCta c={c} slug={slug} className="w-full sm:w-64 sm:shrink-0" />
       </div>
 
       {!hasInfo && exams.length === 0 && c.courses.length === 0 ? (
@@ -992,19 +992,19 @@ function AdmissionsTab({ c, slug }: { c: CollegeProfile; slug: string }) {
           )}
 
           {info?.eligibility && (
-            <section className="card p-5">
+            <section className="card p-4 sm:p-5">
               <h3 className="section-title">Eligibility</h3>
               <Paragraphs text={info.eligibility} className="mt-2" />
             </section>
           )}
           {info?.admission_process && (
-            <section className="card p-5">
+            <section className="card p-4 sm:p-5">
               <h3 className="section-title">Admission process</h3>
               <Paragraphs text={info.admission_process} className="mt-2" />
             </section>
           )}
           {exams.length > 0 && (
-            <section className="card p-5">
+            <section className="card p-4 sm:p-5">
               <h3 className="section-title">Entrance exams accepted</h3>
               <div className="mt-3 flex flex-wrap gap-2">
                 {exams.map((e) => (
@@ -1014,7 +1014,7 @@ function AdmissionsTab({ c, slug }: { c: CollegeProfile; slug: string }) {
             </section>
           )}
           {documents.length > 0 && (
-            <section className="card p-5">
+            <section className="card p-4 sm:p-5">
               <h3 className="section-title">Documents required</h3>
               <ul className="mt-3 list-disc space-y-1 pl-5 text-ink">
                 {documents.map((d) => (
@@ -1024,7 +1024,7 @@ function AdmissionsTab({ c, slug }: { c: CollegeProfile; slug: string }) {
             </section>
           )}
           {info?.counselling_info && (
-            <section className="card p-5">
+            <section className="card p-4 sm:p-5">
               <h3 className="section-title">Counselling</h3>
               <Paragraphs text={info.counselling_info} className="mt-2" />
             </section>
@@ -1047,21 +1047,21 @@ function AdmissionsTab({ c, slug }: { c: CollegeProfile; slug: string }) {
           )}
 
           {(contactName || contactEmail || contactPhone) && (
-            <section className="card p-5">
+            <section className="card p-4 sm:p-5">
               <h3 className="section-title">Admission contact</h3>
               <ul className="mt-2 space-y-1.5 text-sm">
                 {contactName && <li className="font-medium text-ink">{contactName}</li>}
                 {contactEmail && (
                   <li>
-                    <a href={`mailto:${contactEmail}`} className="flex items-center gap-2 font-medium text-royal hover:underline">
-                      <Mail className="h-4 w-4" aria-hidden /> {contactEmail}
+                    <a href={`mailto:${contactEmail}`} className="flex min-w-0 items-start gap-2 break-all font-medium text-royal hover:underline">
+                      <Mail className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> {contactEmail}
                     </a>
                   </li>
                 )}
                 {contactPhone && (
                   <li>
-                    <a href={`tel:${contactPhone}`} className="flex items-center gap-2 font-medium text-royal hover:underline">
-                      <Phone className="h-4 w-4" aria-hidden /> {contactPhone}
+                    <a href={`tel:${contactPhone}`} className="flex min-w-0 items-start gap-2 break-all font-medium text-royal hover:underline">
+                      <Phone className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> {contactPhone}
                     </a>
                   </li>
                 )}
@@ -1102,14 +1102,14 @@ function FeesTab({ c }: { c: CollegeProfile }) {
             const shown = rows.filter(([, v]) => v != null)
             return (
               <section key={f.id ?? i} className="card overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-5 sm:pt-5">
                   <h3 className="section-title">
                     Fee breakdown{f.academic_year ? ` · ${f.academic_year}` : ''}
                   </h3>
                   <VerificationBadge status={f.verification_status} />
                 </div>
-                <div className="mt-3 overflow-x-auto px-5 pb-5">
-                  <table className="w-full min-w-[420px] text-left text-sm">
+                <div className="mt-3 overflow-x-auto px-4 pb-4 sm:px-5 sm:pb-5">
+                  <table className="w-full min-w-[300px] sm:min-w-[420px] text-left text-sm">
                     <tbody>
                       {shown.map(([label, v]) => (
                         <tr key={label} className="border-b border-slate-100">
@@ -1135,7 +1135,7 @@ function FeesTab({ c }: { c: CollegeProfile }) {
             <section className="space-y-3">
               <h3 className="section-title">Course-wise fees</h3>
               {c.fees.map((f) => (
-                <div key={f.id} className="card p-5">
+                <div key={f.id} className="card p-4 sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-semibold text-ink">{f.course_name ?? 'Course fees'}</p>
                     <DemoBadgeIf status={f.verification_status} />
@@ -1176,7 +1176,7 @@ function FeesTab({ c }: { c: CollegeProfile }) {
             {c.scholarships.map((s) => {
               const link = safeExternalUrl(s.official_link)
               return (
-                <li key={s.id} className="card p-5">
+                <li key={s.id} className="card p-4 sm:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <p className="font-semibold text-ink">{s.name}</p>
                     <DemoBadgeIf status={s.verification_status} />
@@ -1259,30 +1259,30 @@ function PlacementsTab({ c }: { c: CollegeProfile }) {
 
           {overall.length > 0 && (
             <section className="card overflow-hidden">
-              <h3 className="px-5 pt-5 section-title">Year-wise placement reports</h3>
+              <h3 className="px-4 pt-4 sm:px-5 sm:pt-5 section-title">Year-wise placement reports</h3>
               <div className="mt-3 overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-sm">
+                <table className="w-full min-w-[560px] sm:min-w-[640px] text-left text-sm">
                   <thead>
                     <tr className="border-y border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-muted">
-                      <th className="px-5 py-2 font-semibold">Year</th>
-                      <th className="px-5 py-2 font-semibold">Placed</th>
-                      <th className="px-5 py-2 font-semibold">Highest</th>
-                      <th className="px-5 py-2 font-semibold">Average</th>
-                      <th className="px-5 py-2 font-semibold">Median</th>
-                      <th className="px-5 py-2 font-semibold">Lowest</th>
-                      <th className="px-5 py-2 font-semibold">Verification</th>
+                      <th className="px-4 py-2 font-semibold sm:px-5">Year</th>
+                      <th className="px-4 py-2 font-semibold sm:px-5">Placed</th>
+                      <th className="px-4 py-2 font-semibold sm:px-5">Highest</th>
+                      <th className="px-4 py-2 font-semibold sm:px-5">Average</th>
+                      <th className="px-4 py-2 font-semibold sm:px-5">Median</th>
+                      <th className="px-4 py-2 font-semibold sm:px-5">Lowest</th>
+                      <th className="px-4 py-2 font-semibold sm:px-5">Verification</th>
                     </tr>
                   </thead>
                   <tbody>
                     {[...overall].reverse().map((r, i) => (
                       <tr key={r.id ?? i} className="border-b border-slate-100 last:border-0">
-                        <td className="px-5 py-2.5 font-medium text-ink">{r.academic_year ?? '—'}</td>
-                        <td className="px-5 py-2.5">{r.placement_percentage != null ? `${r.placement_percentage}%` : '—'}</td>
-                        <td className="px-5 py-2.5">{lpa(r.highest_package_lpa)}</td>
-                        <td className="px-5 py-2.5">{lpa(r.average_package_lpa)}</td>
-                        <td className="px-5 py-2.5">{lpa(r.median_package_lpa)}</td>
-                        <td className="px-5 py-2.5">{lpa(r.lowest_package_lpa)}</td>
-                        <td className="px-5 py-2.5"><VerificationBadge status={r.verification_status} /></td>
+                        <td className="px-4 py-2.5 sm:px-5 font-medium text-ink">{r.academic_year ?? '—'}</td>
+                        <td className="px-4 py-2.5 sm:px-5">{r.placement_percentage != null ? `${r.placement_percentage}%` : '—'}</td>
+                        <td className="px-4 py-2.5 sm:px-5">{lpa(r.highest_package_lpa)}</td>
+                        <td className="px-4 py-2.5 sm:px-5">{lpa(r.average_package_lpa)}</td>
+                        <td className="px-4 py-2.5 sm:px-5">{lpa(r.median_package_lpa)}</td>
+                        <td className="px-4 py-2.5 sm:px-5">{lpa(r.lowest_package_lpa)}</td>
+                        <td className="px-4 py-2.5 sm:px-5"><VerificationBadge status={r.verification_status} /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -1293,28 +1293,28 @@ function PlacementsTab({ c }: { c: CollegeProfile }) {
 
           {deptRows.length > 0 && (
             <section className="card overflow-hidden">
-              <h3 className="px-5 pt-5 section-title">Department-wise placements</h3>
+              <h3 className="px-4 pt-4 sm:px-5 sm:pt-5 section-title">Department-wise placements</h3>
               <div className="mt-3 overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-sm">
+                <table className="w-full min-w-[560px] sm:min-w-[640px] text-left text-sm">
                   <thead>
                     <tr className="border-y border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-muted">
-                      <th className="px-5 py-2 font-semibold">Department</th>
-                      <th className="px-5 py-2 font-semibold">Year</th>
-                      <th className="px-5 py-2 font-semibold">Placed</th>
-                      <th className="px-5 py-2 font-semibold">Highest</th>
-                      <th className="px-5 py-2 font-semibold">Average</th>
-                      <th className="px-5 py-2 font-semibold">Median</th>
+                      <th className="px-4 py-2 font-semibold sm:px-5">Department</th>
+                      <th className="px-4 py-2 font-semibold sm:px-5">Year</th>
+                      <th className="px-4 py-2 font-semibold sm:px-5">Placed</th>
+                      <th className="px-4 py-2 font-semibold sm:px-5">Highest</th>
+                      <th className="px-4 py-2 font-semibold sm:px-5">Average</th>
+                      <th className="px-4 py-2 font-semibold sm:px-5">Median</th>
                     </tr>
                   </thead>
                   <tbody>
                     {deptRows.map((r, i) => (
                       <tr key={r.id ?? i} className="border-b border-slate-100 last:border-0">
-                        <td className="px-5 py-2.5 font-medium text-ink">{r.department}</td>
-                        <td className="px-5 py-2.5">{r.academic_year ?? '—'}</td>
-                        <td className="px-5 py-2.5">{r.placement_percentage != null ? `${r.placement_percentage}%` : '—'}</td>
-                        <td className="px-5 py-2.5">{lpa(r.highest_package_lpa)}</td>
-                        <td className="px-5 py-2.5">{lpa(r.average_package_lpa)}</td>
-                        <td className="px-5 py-2.5">{lpa(r.median_package_lpa)}</td>
+                        <td className="px-4 py-2.5 sm:px-5 font-medium text-ink">{r.department}</td>
+                        <td className="px-4 py-2.5 sm:px-5">{r.academic_year ?? '—'}</td>
+                        <td className="px-4 py-2.5 sm:px-5">{r.placement_percentage != null ? `${r.placement_percentage}%` : '—'}</td>
+                        <td className="px-4 py-2.5 sm:px-5">{lpa(r.highest_package_lpa)}</td>
+                        <td className="px-4 py-2.5 sm:px-5">{lpa(r.average_package_lpa)}</td>
+                        <td className="px-4 py-2.5 sm:px-5">{lpa(r.median_package_lpa)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1324,7 +1324,7 @@ function PlacementsTab({ c }: { c: CollegeProfile }) {
           )}
 
           {internships.length > 0 && (
-            <section className="card p-5">
+            <section className="card p-4 sm:p-5">
               <h3 className="flex items-center gap-2 section-title">
                 <Briefcase className="h-5 w-5 text-royal" aria-hidden /> Internships
               </h3>
@@ -1340,7 +1340,7 @@ function PlacementsTab({ c }: { c: CollegeProfile }) {
       )}
 
       {c.recruiters.length > 0 && (
-        <section className="card mt-5 p-5">
+        <section className="card mt-5 p-4 sm:p-5">
           <h3 className="section-title">Top recruiters</h3>
           <div className="mt-3 flex flex-wrap gap-2">
             {c.recruiters.map((r) => (
@@ -1389,7 +1389,7 @@ function InfrastructureTab({ c }: { c: CollegeProfile }) {
             description="Campus infrastructure details (labs, library, sports facilities) have not been published here."
           />
           {c.hostel_available && (
-            <div className="card p-5">
+            <div className="card p-4 sm:p-5">
               <p className="flex items-center gap-2 font-semibold text-ink">
                 <BedDouble className="h-5 w-5 text-royal" aria-hidden /> Hostel available
               </p>
@@ -1426,8 +1426,8 @@ function InfrastructureTab({ c }: { c: CollegeProfile }) {
                         />
                       )}
                       <div className="p-4">
-                        <p className="flex items-center gap-2 font-semibold text-ink">
-                          <span className="icon-chip !h-8 !w-8"><Icon className="h-4 w-4" aria-hidden /></span>
+                        <p className="flex items-center gap-2 break-words font-semibold text-ink">
+                          <span className="icon-chip !h-8 !w-8 shrink-0"><Icon className="h-4 w-4" aria-hidden /></span>
                           {f.name ?? type}
                         </p>
                         <div className="mt-2 flex flex-wrap gap-2">
@@ -1448,8 +1448,8 @@ function InfrastructureTab({ c }: { c: CollegeProfile }) {
                           <dl className="mt-2 space-y-1 text-sm">
                             {details.map(([k, v]) => (
                               <div key={k} className="flex justify-between gap-3">
-                                <dt className="text-muted">{titleCase(k)}</dt>
-                                <dd className="font-medium text-ink">{String(v)}</dd>
+                                <dt className="min-w-0 break-words text-muted">{titleCase(k)}</dt>
+                                <dd className="min-w-0 break-words text-right font-medium text-ink">{String(v)}</dd>
                               </div>
                             ))}
                           </dl>
@@ -1517,7 +1517,7 @@ function FacultyTab({ c }: { c: CollegeProfile }) {
                   ? f.research_interests.join(', ')
                   : f.research_interests
                 return (
-                  <li key={f.id ?? i} className="card p-5">
+                  <li key={f.id ?? i} className="card p-4 sm:p-5">
                     <div className="flex items-center gap-3">
                       {f.photo_url ? (
                         <img
@@ -1539,7 +1539,7 @@ function FacultyTab({ c }: { c: CollegeProfile }) {
                       )}
                       <div className="min-w-0">
                         <p className="truncate font-semibold text-ink">{f.name}</p>
-                        {f.designation && <p className="text-sm text-royal">{f.designation}</p>}
+                        {f.designation && <p className="break-words text-sm text-royal">{f.designation}</p>}
                         {f.department && <p className="truncate text-sm text-muted">{f.department}</p>}
                       </div>
                     </div>
@@ -1600,14 +1600,14 @@ function LocationTab({ c }: { c: CollegeProfile }) {
           allowFullScreen
         />
         <div className="flex flex-wrap items-center gap-2 p-4">
-          <a href={directionsUrl} target="_blank" rel="noreferrer">
-            <Button>
+          <a href={directionsUrl} target="_blank" rel="noreferrer" className="w-full sm:w-auto">
+            <Button className="w-full sm:w-auto">
               <Navigation className="h-4 w-4" aria-hidden /> Get directions
             </Button>
           </a>
           {mapUrl && (
-            <a href={mapUrl} target="_blank" rel="noreferrer">
-              <Button variant="outline">
+            <a href={mapUrl} target="_blank" rel="noreferrer" className="w-full sm:w-auto">
+              <Button variant="outline" className="w-full sm:w-auto">
                 <MapPin className="h-4 w-4" aria-hidden /> Open in maps
               </Button>
             </a>
@@ -1639,7 +1639,7 @@ function LocationTab({ c }: { c: CollegeProfile }) {
                     const url = safeExternalUrl(n.map_url)
                     return (
                       <li key={n.id ?? i} className="card p-4">
-                        <p className="flex items-start justify-between gap-2 font-semibold text-ink">
+                        <p className="flex items-start justify-between gap-2 break-words font-semibold text-ink">
                           {n.name}
                           {n.distance_km != null && (
                             <Badge tone="blue" className="shrink-0">{n.distance_km} km</Badge>
@@ -1695,9 +1695,9 @@ function LinksTab({ c }: { c: CollegeProfile }) {
                     rel="noreferrer"
                     className="card-interactive flex items-center gap-3 p-4 font-medium text-ink"
                   >
-                    <span className="icon-chip"><Globe className="h-5 w-5" aria-hidden /></span>
-                    Official website
-                    <ExternalLink className="ml-auto h-4 w-4 text-muted" aria-hidden />
+                    <span className="icon-chip shrink-0"><Globe className="h-5 w-5" aria-hidden /></span>
+                    <span className="min-w-0 break-words">Official website</span>
+                    <ExternalLink className="ml-auto h-4 w-4 shrink-0 text-muted" aria-hidden />
                   </a>
                 </li>
               </ul>
@@ -1717,8 +1717,8 @@ function LinksTab({ c }: { c: CollegeProfile }) {
                           rel="noreferrer"
                           className="card-interactive flex items-center gap-3 p-4 font-medium text-ink"
                         >
-                          <span className="icon-chip"><Link2 className="h-5 w-5" aria-hidden /></span>
-                          <span className="min-w-0">
+                          <span className="icon-chip shrink-0"><Link2 className="h-5 w-5" aria-hidden /></span>
+                          <span className="min-w-0 flex-1">
                             <span className="block truncate">{l.label ?? titleCase(l.link_type) ?? 'Official link'}</span>
                             <span className="block truncate text-xs font-normal text-muted">{url}</span>
                           </span>
@@ -1758,8 +1758,8 @@ function LinksTab({ c }: { c: CollegeProfile }) {
                     download
                     className="card-interactive flex items-center gap-3 p-4 font-medium text-ink"
                   >
-                    <span className="icon-chip"><FileText className="h-5 w-5" aria-hidden /></span>
-                    <span className="min-w-0">
+                    <span className="icon-chip shrink-0"><FileText className="h-5 w-5" aria-hidden /></span>
+                    <span className="min-w-0 flex-1">
                       <span className="block truncate">{d.title ?? 'Document'}</span>
                       {d.document_type && (
                         <span className="block text-xs font-normal text-muted">{titleCase(d.document_type)}</span>
@@ -1774,28 +1774,28 @@ function LinksTab({ c }: { c: CollegeProfile }) {
         )}
       </section>
 
-      <section className="card p-5">
+      <section className="card p-4 sm:p-5">
         <h3 className="section-title">Contact the college</h3>
         <ul className="mt-3 space-y-2 text-sm">
           {website && (
             <li>
-              <a href={website} target="_blank" rel="noreferrer" className="flex items-center gap-2 font-medium text-royal hover:underline">
-                <Globe className="h-4 w-4" aria-hidden /> {c.website} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              <a href={website} target="_blank" rel="noreferrer" className="flex min-w-0 items-start gap-2 break-all font-medium text-royal hover:underline">
+                <Globe className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> {c.website} <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
               </a>
             </li>
           )}
           {(c.admission_email ?? c.email) && (
             <li>
-              <a href={`mailto:${c.admission_email ?? c.email}`} className="flex items-center gap-2 font-medium text-royal hover:underline">
-                <Mail className="h-4 w-4" aria-hidden /> {c.admission_email ?? c.email}
+              <a href={`mailto:${c.admission_email ?? c.email}`} className="flex min-w-0 items-start gap-2 break-all font-medium text-royal hover:underline">
+                <Mail className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> {c.admission_email ?? c.email}
                 {c.admission_email && <span className="text-muted">(admissions)</span>}
               </a>
             </li>
           )}
           {(c.admission_phone ?? c.phone) && (
             <li>
-              <a href={`tel:${c.admission_phone ?? c.phone}`} className="flex items-center gap-2 font-medium text-royal hover:underline">
-                <Phone className="h-4 w-4" aria-hidden /> {c.admission_phone ?? c.phone}
+              <a href={`tel:${c.admission_phone ?? c.phone}`} className="flex min-w-0 items-start gap-2 break-all font-medium text-royal hover:underline">
+                <Phone className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> {c.admission_phone ?? c.phone}
                 {c.admission_phone && <span className="text-muted">(admissions)</span>}
               </a>
             </li>
@@ -1843,7 +1843,7 @@ function StudentConnectTab({ c, slug }: { c: CollegeProfile; slug: string }) {
         />
       ) : (
         <div className="grid gap-5 md:grid-cols-2">
-          <div className="card p-5">
+          <div className="card p-4 sm:p-5">
             <h3 className="section-title">Free connect</h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-700">
               {summary.data.free_connect_enabled
@@ -1856,7 +1856,7 @@ function StudentConnectTab({ c, slug }: { c: CollegeProfile; slug: string }) {
                 : 'No verified students are listed for this college yet.'}
             </p>
           </div>
-          <div className="card border-royal/40 p-5">
+          <div className="card border-royal/40 p-4 sm:p-5">
             <h3 className="section-title">Premium consultation</h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-700">
               {summary.data.premium_booking_available
@@ -1869,12 +1869,12 @@ function StudentConnectTab({ c, slug }: { c: CollegeProfile; slug: string }) {
         </div>
       )}
       <div className="mt-5 flex flex-wrap gap-2">
-        <Link to={href} className="btn-primary">
+        <Link to={href} className="btn-primary w-full justify-center text-center sm:w-auto">
           <Users className="h-4 w-4" aria-hidden /> Open Student Connect
         </Link>
         <Link
           to={`/student-connect/apply?collegeId=${encodeURIComponent(c.id)}&name=${encodeURIComponent(c.name)}&slug=${encodeURIComponent(c.slug)}&city=${encodeURIComponent(c.city ?? '')}&state=${encodeURIComponent(c.state ?? '')}`}
-          className="btn-secondary"
+          className="btn-secondary w-full justify-center text-center sm:w-auto"
         >
           I study here — become a mentor
         </Link>

@@ -105,7 +105,7 @@ export function CollegeGallery({
     <div>
       {/* Category filter chips (18 canonical categories; only ones with
           real photos are shown, plus All) */}
-      <div className="flex gap-2 overflow-x-auto pb-2" role="group" aria-label="Filter photos by category">
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0" role="group" aria-label="Filter photos by category">
         {['all', ...categories].map((cat) => {
           const count =
             cat === 'all'
@@ -118,7 +118,7 @@ export function CollegeGallery({
               type="button"
               aria-pressed={active}
               onClick={() => setActiveCategory(cat)}
-              className={`whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+              className={`min-h-10 shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                 active
                   ? 'border-navy bg-navy text-white'
                   : 'border-slate-300 bg-white text-ink hover:border-navy hover:text-navy'
@@ -138,7 +138,7 @@ export function CollegeGallery({
           description="Try another category, or view all photos."
         />
       ) : (
-        <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
           {visible.map((img, i) => (
             <li key={img.id ?? `${imageSrc(img)}-${i}`}>
               <button
@@ -156,11 +156,11 @@ export function CollegeGallery({
                   loading="lazy"
                   className="aspect-[4/3] w-full object-cover transition duration-300 group-hover:scale-[1.03]"
                 />
-                <span className="block px-3 py-2">
+                <span className="block px-2.5 py-2 sm:px-3">
                   <span className="block truncate text-sm font-medium text-ink">
                     {img.caption ?? titleCase(img.category) ?? 'Campus photo'}
                   </span>
-                  <span className="mt-0.5 flex items-center gap-2 text-xs text-muted">
+                  <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
                     {img.category && <span>{titleCase(img.category)}</span>}
                     {(img.uploaded_at || img.created_at) && (
                       <span className="flex items-center gap-1">
@@ -196,25 +196,25 @@ export function CollegeGallery({
           }}
         >
           <div className="flex items-center justify-between gap-2 px-4 py-3 text-white">
-            <p className="text-sm font-medium">
+            <p className="min-w-0 break-words text-sm font-medium">
               {lightboxIndex + 1} / {visible.length}
               {current.category && <span className="ml-2 text-slate-300">{titleCase(current.category)}</span>}
             </p>
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 aria-label="Zoom out"
                 onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)))}
-                className="rounded-lg p-2 transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg p-2 transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <ZoomOut className="h-5 w-5" aria-hidden />
               </button>
-              <span className="w-12 text-center text-xs text-slate-300">{Math.round(zoom * 100)}%</span>
+              <span className="w-10 text-center text-xs text-slate-300 sm:w-12">{Math.round(zoom * 100)}%</span>
               <button
                 type="button"
                 aria-label="Zoom in"
                 onClick={() => setZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)))}
-                className="rounded-lg p-2 transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg p-2 transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <ZoomIn className="h-5 w-5" aria-hidden />
               </button>
@@ -222,19 +222,19 @@ export function CollegeGallery({
                 type="button"
                 aria-label="Close photo viewer"
                 onClick={close}
-                className="rounded-lg p-2 transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg p-2 transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <X className="h-5 w-5" aria-hidden />
               </button>
             </div>
           </div>
 
-          <div className="relative flex flex-1 items-center justify-center overflow-auto px-12 pb-4">
+          <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto px-2 pb-4 sm:px-12">
             <button
               type="button"
               aria-label="Previous photo"
               onClick={() => step(-1)}
-              className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/10 p-2 text-white transition hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="absolute left-2 top-1/2 z-10 inline-flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/20 p-2 sm:bg-white/10 text-white transition hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <ChevronLeft className="h-6 w-6" aria-hidden />
             </button>
@@ -249,14 +249,14 @@ export function CollegeGallery({
               type="button"
               aria-label="Next photo"
               onClick={() => step(1)}
-              className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/10 p-2 text-white transition hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="absolute right-2 top-1/2 z-10 inline-flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/20 p-2 sm:bg-white/10 text-white transition hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <ChevronRight className="h-6 w-6" aria-hidden />
             </button>
           </div>
 
           <div className="px-4 pb-5 text-center text-white">
-            {current.caption && <p className="font-medium">{current.caption}</p>}
+            {current.caption && <p className="break-words font-medium">{current.caption}</p>}
             {(current.uploaded_at || current.created_at) && (
               <p className="mt-1 flex items-center justify-center gap-1 text-xs text-slate-300">
                 <CalendarDays className="h-3.5 w-3.5" aria-hidden />

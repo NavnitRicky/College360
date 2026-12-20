@@ -63,7 +63,7 @@ function Stat({ label, value }: { label: string; value: string | number }) {
     <Card>
       <CardContent>
         <p className="text-sm text-muted">{label}</p>
-        <p className="mt-1 text-2xl font-extrabold text-ink">{value}</p>
+        <p className="mt-1 break-words text-2xl font-extrabold text-ink">{value}</p>
       </CardContent>
     </Card>
   )
@@ -141,7 +141,7 @@ function ApplicationStatusForm({
   })
   if (next.length === 0) return <span className="text-sm text-muted">No further actions</span>
   return (
-    <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className="flex flex-wrap items-center gap-2">
+    <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className="flex flex-wrap items-center gap-2 [&>*]:basis-full sm:[&>*]:basis-auto">
       <Controller
         name="to_status"
         control={control}
@@ -194,8 +194,8 @@ function ReviewResponseForm({ collegeId, reviewId, existing }: { collegeId: stri
     <div className="mt-2 space-y-2">
       {existing && <p className="rounded-lg bg-navy-50 px-3 py-2 text-sm text-ink"><strong>College response:</strong> {existing}</p>}
       <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write the college's official response…" aria-label="College response" />
-      <div className="flex items-center gap-2">
-        <Button size="sm" onClick={submit} disabled={busy || !body.trim()}>{existing ? 'Update response' : 'Post response'}</Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" className="w-full sm:w-auto" onClick={submit} disabled={busy || !body.trim()}>{existing ? 'Update response' : 'Post response'}</Button>
         {msg && <span className="text-xs text-muted" role="status">{msg}</span>}
       </div>
     </div>
@@ -486,21 +486,21 @@ export function CollegeAdminPage() {
 
   return (
     <div className="container-x py-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">College admin — {college.name}</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="break-words text-2xl font-bold tracking-tight text-slate-900">College admin — {college.name}</h1>
           <p className="mt-1 text-muted">
             Verification: <Badge tone={statusTone(college.verification_status)}>{college.verification_status.replace(/_/g, ' ')}</Badge>
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link to={`/admin/colleges/${college.id}/edit`} className="btn-primary">Edit profile</Link>
-          <Button variant="outline" onClick={requestVerification}>Request institution verification</Button>
+          <Link to={`/admin/colleges/${college.id}/edit`} className="btn-primary flex-1 sm:flex-none">Edit profile</Link>
+          <Button variant="outline" className="flex-1 sm:flex-none" onClick={requestVerification}>Request institution verification</Button>
         </div>
       </div>
       {actionMsg && <p className="mt-3 text-sm text-muted" role="status">{actionMsg}</p>}
 
-      <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="College admin sections">
+      <div className="-mx-1 mt-6 flex gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="tablist" aria-label="College admin sections">
         {TABS.map((t) => (
           <Button
             key={t.id}
@@ -509,6 +509,7 @@ export function CollegeAdminPage() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
+            className="shrink-0"
           >
             <t.icon className="h-4 w-4" aria-hidden /> {t.label}
           </Button>
@@ -688,9 +689,9 @@ export function CollegeAdminPage() {
                           </div>
                           {editingCourse?.id === c.id && (
                             <div className="mt-3 flex flex-wrap gap-2">
-                              <Input value={editFees} onChange={(e) => setEditFees(e.target.value)} type="number" min={0} placeholder="Fees / year (₹)" aria-label="Fees per year" className="w-36" />
-                              <Input value={editIntake} onChange={(e) => setEditIntake(e.target.value)} type="number" min={0} placeholder="Intake" aria-label="Intake" className="w-28" />
-                              <Input value={editTuition} onChange={(e) => setEditTuition(e.target.value)} type="number" min={0} placeholder="Tuition / year (₹)" aria-label="Tuition per year" className="w-40" />
+                              <Input value={editFees} onChange={(e) => setEditFees(e.target.value)} type="number" min={0} placeholder="Fees / year (₹)" aria-label="Fees per year" className="w-full min-w-0 sm:w-36" />
+                              <Input value={editIntake} onChange={(e) => setEditIntake(e.target.value)} type="number" min={0} placeholder="Intake" aria-label="Intake" className="w-full min-w-0 sm:w-28" />
+                              <Input value={editTuition} onChange={(e) => setEditTuition(e.target.value)} type="number" min={0} placeholder="Tuition / year (₹)" aria-label="Tuition per year" className="w-full min-w-0 sm:w-40" />
                               <Button size="sm" onClick={saveCourseEdit}>Save</Button>
                               <Button variant="ghost" size="sm" onClick={() => setEditingCourse(null)}>Cancel</Button>
                             </div>
@@ -709,7 +710,7 @@ export function CollegeAdminPage() {
           <Card>
             <CardHeader title="Applications" />
             <CardContent>
-              <div className="mb-4 flex flex-wrap items-center gap-2">
+              <div className="mb-4 flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center [&>select]:w-full sm:[&>select]:w-auto">
                 <label htmlFor="ca-app-status" className="text-sm font-medium text-ink">Filter by status</label>
                 <Controller
                   name="status"
@@ -904,8 +905,8 @@ export function CollegeAdminPage() {
                       <div className="space-y-2">
                         {Object.entries(analytics.data.applications_by_status).map(([s, n]) => (
                           <div key={s} className="flex items-center justify-between gap-3 text-sm">
-                            <span className="text-ink">{s.replace(/_/g, ' ')}</span>
-                            <Badge tone={statusTone(s)}>{n}</Badge>
+                            <span className="min-w-0 break-words text-ink">{s.replace(/_/g, ' ')}</span>
+                            <Badge tone={statusTone(s)} className="shrink-0">{n}</Badge>
                           </div>
                         ))}
                       </div>

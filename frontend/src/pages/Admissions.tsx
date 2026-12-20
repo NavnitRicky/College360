@@ -200,18 +200,18 @@ export function AdmissionsPage() {
 
       {/* Admission guides */}
       <section aria-label="Admission guides" className="mt-8">
-        <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900">
-          <BookOpen className="h-5 w-5 text-royal" aria-hidden /> Admission guides
+        <h2 className="flex items-start gap-2 text-lg font-semibold tracking-tight text-slate-900">
+          <BookOpen className="mt-0.5 h-5 w-5 shrink-0 text-royal" aria-hidden /> Admission guides
         </h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           {GUIDES.map((g) => (
-            <Card key={g.title} className="p-5">
+            <Card key={g.title} className="min-w-0 p-4 sm:p-5">
               <div className="flex items-start gap-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-navy-50 text-navy">
                   <g.icon className="h-5 w-5" aria-hidden />
                 </span>
-                <div>
-                  <h3 className="font-semibold text-ink">{g.title}</h3>
+                <div className="min-w-0 flex-1">
+                  <h3 className="break-words font-semibold text-ink">{g.title}</h3>
                   <p className="mt-1 text-sm text-muted">{g.body}</p>
                 </div>
               </div>
@@ -222,8 +222,8 @@ export function AdmissionsPage() {
 
       {/* Per-college admission information */}
       <section aria-label="College admission information" className="mt-10">
-        <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900">
-          <GraduationCap className="h-5 w-5 text-royal" aria-hidden /> Admission information by college
+        <h2 className="flex items-start gap-2 text-lg font-semibold tracking-tight text-slate-900">
+          <GraduationCap className="mt-0.5 h-5 w-5 shrink-0 text-royal" aria-hidden /> Admission information by college
         </h2>
         <div className="mt-4">
           <label className="label" htmlFor="admissions-college">Choose a college</label>
@@ -270,12 +270,12 @@ export function AdmissionsPage() {
                 subtitle={`${selectedCollege.city}, ${selectedCollege.state}`}
                 action={
                   isParticipating(selectedCollege) ? (
-                    <Link to={`/applications/new?college=${selectedCollege.slug}`}>
-                      <Button size="sm">Apply now</Button>
+                    <Link to={`/applications/new?college=${selectedCollege.slug}`} className="block max-sm:w-full">
+                      <Button size="sm" className="min-h-10 w-full sm:min-h-8 sm:w-auto">Apply now</Button>
                     </Link>
                   ) : info.application_url ? (
-                    <a href={info.application_url} target="_blank" rel="noreferrer">
-                      <Button size="sm" variant="outline">Apply on the college portal</Button>
+                    <a href={info.application_url} target="_blank" rel="noreferrer" className="block max-sm:w-full">
+                      <Button size="sm" variant="outline" className="min-h-10 w-full sm:min-h-8 sm:w-auto">Apply on the college portal</Button>
                     </a>
                   ) : undefined
                 }
@@ -298,24 +298,24 @@ export function AdmissionsPage() {
                 <dl className="mt-4 grid gap-4 sm:grid-cols-2">
                   <div>
                     <dt className="text-sm font-medium text-muted">Application fee</dt>
-                    <dd className="mt-0.5 font-semibold text-ink">
+                    <dd className="mt-0.5 break-words font-semibold text-ink">
                       {info.application_fee > 0 ? formatINR(info.application_fee) : 'Free'}
                     </dd>
                   </div>
                   <div>
                     <dt className="text-sm font-medium text-muted">Application deadline</dt>
-                    <dd className="mt-0.5 font-semibold text-ink">{formatDate(info.application_deadline)}</dd>
+                    <dd className="mt-0.5 break-words font-semibold text-ink">{formatDate(info.application_deadline)}</dd>
                   </div>
                   {info.admission_process && (
                     <div className="sm:col-span-2">
                       <dt className="text-sm font-medium text-muted">Admission process</dt>
-                      <dd className="mt-0.5 whitespace-pre-line text-sm text-ink">{info.admission_process}</dd>
+                      <dd className="mt-0.5 whitespace-pre-line break-words text-sm text-ink">{info.admission_process}</dd>
                     </div>
                   )}
                   {info.eligibility && (
                     <div className="sm:col-span-2">
                       <dt className="text-sm font-medium text-muted">Eligibility</dt>
-                      <dd className="mt-0.5 whitespace-pre-line text-sm text-ink">{info.eligibility}</dd>
+                      <dd className="mt-0.5 whitespace-pre-line break-words text-sm text-ink">{info.eligibility}</dd>
                     </div>
                   )}
                   {info.documents_required.length > 0 && (
@@ -331,18 +331,18 @@ export function AdmissionsPage() {
                   {info.counselling_info && (
                     <div className="sm:col-span-2">
                       <dt className="text-sm font-medium text-muted">Counselling information</dt>
-                      <dd className="mt-0.5 whitespace-pre-line text-sm text-ink">{info.counselling_info}</dd>
+                      <dd className="mt-0.5 whitespace-pre-line break-words text-sm text-ink">{info.counselling_info}</dd>
                     </div>
                   )}
                 </dl>
-                <div className="mt-4 flex flex-wrap gap-4">
+                <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1">
                   {info.application_url && (
-                    <a href={info.application_url} target="_blank" rel="noreferrer" className="text-sm font-semibold text-royal hover:underline">
+                    <a href={info.application_url} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center text-sm font-semibold text-royal hover:underline sm:min-h-0">
                       Official application page →
                     </a>
                   )}
                   {info.source_url && (
-                    <a href={info.source_url} target="_blank" rel="noreferrer" className="text-sm font-semibold text-royal hover:underline">
+                    <a href={info.source_url} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center text-sm font-semibold text-royal hover:underline sm:min-h-0">
                       Source →
                     </a>
                   )}
@@ -432,8 +432,8 @@ export function AdmissionsPage() {
 
       {/* Deadlines */}
       <section aria-label="Application deadlines" className="mt-10">
-        <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900">
-          <CalendarDays className="h-5 w-5 text-royal" aria-hidden /> Application deadlines
+        <h2 className="flex items-start gap-2 text-lg font-semibold tracking-tight text-slate-900">
+          <CalendarDays className="mt-0.5 h-5 w-5 shrink-0 text-royal" aria-hidden /> Application deadlines
         </h2>
         <div className="mt-4">
           {deadlines.isPending ? (
@@ -451,9 +451,9 @@ export function AdmissionsPage() {
                 {sortedDeadlines.map((row) => {
                   const college = colleges.data?.data.find((c) => c.id === row.college_id)
                   return (
-                    <Card key={row.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                      <div>
-                        <p className="font-semibold text-ink">
+                    <Card key={row.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
+                      <div className="min-w-0 flex-1 basis-52">
+                        <p className="break-words font-semibold text-ink">
                           {college ? (
                             <Link to={`/colleges/${college.slug}`} className="text-navy hover:text-royal">
                               {college.name}
@@ -467,7 +467,7 @@ export function AdmissionsPage() {
                           {row.academic_year ? ` · ${row.academic_year}` : ''}
                         </p>
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <Badge tone={verificationTone(row.verification_status)}>
                           {verificationLabel(row.verification_status)}
                         </Badge>
@@ -485,8 +485,8 @@ export function AdmissionsPage() {
 
       {/* Cutoffs browser */}
       <section aria-label="Cutoffs" className="mt-10">
-        <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900">
-          <Scale className="h-5 w-5 text-royal" aria-hidden /> Published cutoffs
+        <h2 className="flex items-start gap-2 text-lg font-semibold tracking-tight text-slate-900">
+          <Scale className="mt-0.5 h-5 w-5 shrink-0 text-royal" aria-hidden /> Published cutoffs
         </h2>
         <p className="mt-1 text-sm text-muted">
           Closing ranks published by colleges. Cutoffs are added only by a College360 admin from official
@@ -517,16 +517,16 @@ export function AdmissionsPage() {
             />
           ) : (
             <>
-              <div className="overflow-x-auto rounded-xl border border-slate-100 bg-white shadow-soft">
+              <div className="max-w-full overflow-x-auto rounded-xl border border-slate-100 bg-white shadow-soft">
                 <table className="w-full min-w-[640px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-slate-100 text-muted">
-                      <th className="px-4 py-3 font-medium">College</th>
-                      <th className="px-4 py-3 font-medium">Exam</th>
-                      <th className="px-4 py-3 font-medium">Year</th>
-                      <th className="px-4 py-3 font-medium">Round</th>
-                      <th className="px-4 py-3 font-medium">Closing rank</th>
-                      <th className="px-4 py-3 font-medium">Verification</th>
+                      <th className="px-3 py-3 font-medium sm:px-4">College</th>
+                      <th className="px-3 py-3 font-medium sm:px-4">Exam</th>
+                      <th className="px-3 py-3 font-medium sm:px-4">Year</th>
+                      <th className="px-3 py-3 font-medium sm:px-4">Round</th>
+                      <th className="px-3 py-3 font-medium sm:px-4">Closing rank</th>
+                      <th className="px-3 py-3 font-medium sm:px-4">Verification</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -534,12 +534,12 @@ export function AdmissionsPage() {
                       const college = colleges.data?.data.find((col) => col.id === c.college_id)
                       return (
                         <tr key={c.id} className="border-b border-slate-50 last:border-0">
-                          <td className="px-4 py-3 font-medium text-ink">{college?.name ?? 'College'}</td>
-                          <td className="px-4 py-3 text-muted">{c.exam}{c.category ? ` · ${c.category}` : ''}</td>
-                          <td className="px-4 py-3 text-muted">{c.year}{c.academic_year ? ` (${c.academic_year})` : ''}</td>
-                          <td className="px-4 py-3 text-muted">{c.round ?? '—'}</td>
-                          <td className="px-4 py-3 font-semibold text-ink">{c.cutoff_rank.toLocaleString('en-IN')}</td>
-                          <td className="px-4 py-3">
+                          <td className="px-3 py-3 font-medium text-ink sm:px-4">{college?.name ?? 'College'}</td>
+                          <td className="px-3 py-3 text-muted sm:px-4">{c.exam}{c.category ? ` · ${c.category}` : ''}</td>
+                          <td className="px-3 py-3 text-muted sm:px-4">{c.year}{c.academic_year ? ` (${c.academic_year})` : ''}</td>
+                          <td className="px-3 py-3 text-muted sm:px-4">{c.round ?? '—'}</td>
+                          <td className="px-3 py-3 font-semibold text-ink sm:px-4">{c.cutoff_rank.toLocaleString('en-IN')}</td>
+                          <td className="px-3 py-3 sm:px-4">
                             <span className="flex flex-wrap items-center gap-2">
                               <Badge tone={verificationTone(c.verification_status)}>
                                 {verificationLabel(c.verification_status)}

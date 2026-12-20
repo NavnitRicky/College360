@@ -119,7 +119,7 @@ function ReviewForm({
           {error}
         </p>
       )}
-      <Button type="submit" size="sm" disabled={submitting}>
+      <Button type="submit" size="sm" className="min-h-10 sm:min-h-8 w-full sm:w-auto" disabled={submitting}>
         <Star className="h-4 w-4" aria-hidden /> {submitting ? 'Submitting…' : 'Submit review'}
       </Button>
     </form>
@@ -153,25 +153,25 @@ function SessionCard({
   const showReviewForm = reviewingId === session.id
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:border-slate-300 hover:shadow-md">
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 transition-all hover:border-slate-300 hover:shadow-md">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
+        <div className="flex w-full min-w-0 flex-1 items-start gap-3 sm:w-auto">
           <ProfileAvatar profile={session.other_party} size="md" />
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-ink">{name}</span>
+            <span className="min-w-0 break-words font-semibold text-ink">{name}</span>
             <Badge tone={isMentor ? 'violet' : 'blue'}>{isMentor ? 'You mentor' : 'You booked'}</Badge>
             <Badge tone={STATUS_TONE[session.status]}>{STATUS_LABEL[session.status]}</Badge>
           </div>
           {detail && <p className="mt-0.5 truncate text-sm text-muted">{detail}</p>}
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
-            <CalendarClock className="h-4 w-4" aria-hidden />
+          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-muted">
+            <CalendarClock className="h-4 w-4 shrink-0" aria-hidden />
             {formatWhen(session.scheduled_at)} · {session.duration_min} min ·{' '}
             {formatPrice(session.price_paise)}
           </p>
           {session.meeting_url && (
             <p className="mt-1 flex items-center gap-1.5 text-sm">
-              <Video className="h-4 w-4 text-royal" aria-hidden />
+              <Video className="h-4 w-4 shrink-0 text-royal" aria-hidden />
               <Link to={`/sessions/${session.id}/room`} className="font-medium text-royal hover:underline">
                 Join the session room
               </Link>
@@ -179,10 +179,10 @@ function SessionCard({
           )}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {session.status === 'accepted' && (
-            <Link to={`/sessions/${session.id}/room`}>
-              <Button size="sm" variant="secondary">
+            <Link to={`/sessions/${session.id}/room`} className="flex-1 sm:flex-none">
+              <Button size="sm" variant="secondary" className="min-h-10 w-full sm:min-h-8 sm:w-auto">
                 <Video className="h-4 w-4" aria-hidden /> Session room
               </Button>
             </Link>
@@ -190,32 +190,32 @@ function SessionCard({
           {isMentor && session.status === 'pending' && (
             <>
               <Input
-                className="w-56"
+                className="w-full min-w-0 basis-full sm:w-56 sm:basis-auto"
                 placeholder="Meeting link (optional)"
                 value={meetingUrl}
                 onChange={(e) => setMeetingUrl(e.target.value)}
                 aria-label="Meeting link for this session"
               />
-              <Button size="sm" disabled={busy} onClick={() => onAction('accept', session, meetingUrl.trim() || undefined)}>
+              <Button size="sm" className="min-h-10 sm:min-h-8 flex-1 sm:flex-none" disabled={busy} onClick={() => onAction('accept', session, meetingUrl.trim() || undefined)}>
                 <Check className="h-4 w-4" aria-hidden /> {busy ? 'Working…' : 'Accept'}
               </Button>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => onAction('reject', session)}>
+              <Button size="sm" variant="outline" className="min-h-10 sm:min-h-8 flex-1 sm:flex-none" disabled={busy} onClick={() => onAction('reject', session)}>
                 <X className="h-4 w-4" aria-hidden /> Reject
               </Button>
             </>
           )}
           {(session.status === 'pending' || session.status === 'accepted') && (
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => onAction('cancel', session)}>
+            <Button size="sm" variant="ghost" className="min-h-10 sm:min-h-8 flex-1 sm:flex-none" disabled={busy} onClick={() => onAction('cancel', session)}>
               Cancel
             </Button>
           )}
           {isMentor && session.status === 'accepted' && (
-            <Button size="sm" disabled={busy} onClick={() => onAction('complete', session)}>
+            <Button size="sm" className="min-h-10 sm:min-h-8 flex-1 sm:flex-none" disabled={busy} onClick={() => onAction('complete', session)}>
               <Check className="h-4 w-4" aria-hidden /> Mark complete
             </Button>
           )}
           {!isMentor && session.status === 'completed' && !showReviewForm && !reviewed && (
-            <Button size="sm" variant="outline" onClick={() => onReviewToggle(session.id)}>
+            <Button size="sm" variant="outline" className="min-h-10 sm:min-h-8 flex-1 sm:flex-none" onClick={() => onReviewToggle(session.id)}>
               <Star className="h-4 w-4" aria-hidden /> Review
             </Button>
           )}

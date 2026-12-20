@@ -140,23 +140,23 @@ export function Header() {
   }, [moreOpen])
 
   const linkCls = ({ isActive }: { isActive: boolean }) =>
-    `whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+    `flex min-h-11 items-center whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium lg:min-h-0 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
       isActive ? 'bg-navy-50 text-navy' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
     }`
   const moreActive = MORE_LINKS.some((l) => location.pathname === l.to || location.pathname.startsWith(`${l.to}/`))
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="container-x flex h-16 items-center justify-between gap-3">
+      <div className="container-x flex h-16 items-center justify-between gap-1 sm:gap-3">
         <Link
           to="/"
           className="flex shrink-0 items-center gap-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           aria-label="College360 home"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-navy text-white">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-navy text-white sm:h-9 sm:w-9">
             <GraduationCap className="h-5 w-5" aria-hidden />
           </span>
-          <span className="text-lg font-extrabold tracking-tight text-navy">
+          <span className="text-base font-extrabold tracking-tight text-navy sm:text-lg">
             College<span className="text-royal">360</span>
           </span>
         </Link>
@@ -200,7 +200,7 @@ export function Header() {
           </div>
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
           <Button
             variant="ghost"
             size="sm"
@@ -211,7 +211,7 @@ export function Header() {
             <Search className="h-4 w-4" aria-hidden /> Search
           </Button>
           {loading ? (
-            <span className="h-8 w-20 animate-pulse rounded-lg bg-slate-200" aria-hidden />
+            <span className="h-8 w-14 animate-pulse rounded-lg bg-slate-200 sm:w-20" aria-hidden />
           ) : user ? (
             <>
               <span className="relative">
@@ -277,7 +277,7 @@ export function Header() {
       </div>
 
       {menuOpen && (
-        <nav className="border-t border-slate-200 bg-white px-4 py-3 lg:hidden" aria-label="Mobile">
+        <nav className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-slate-200 bg-white px-4 py-3 lg:hidden" aria-label="Mobile">
           <div className="flex flex-col gap-1">
             {ALL_LINKS.map((l) => (
               <NavLink key={l.to} to={l.to} className={linkCls} onClick={() => setMenuOpen(false)}>
@@ -302,7 +302,7 @@ export function Header() {
                   navigate(q ? `/explore?q=${encodeURIComponent(q)}` : '/explore')
                 }}
               >
-                <input name="q" className="input" placeholder="College, course or city…" aria-label="Search colleges" />
+                <input name="q" className="input min-w-0 flex-1" placeholder="College, course or city…" aria-label="Search colleges" />
                 <Button type="submit" size="sm">
                   Go
                 </Button>

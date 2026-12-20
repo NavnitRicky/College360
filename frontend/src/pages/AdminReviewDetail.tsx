@@ -45,7 +45,7 @@ function DetailRow({ label, children }: { label: string; children: ReactNode }) 
   return (
     <div className="grid gap-0.5 py-2 sm:grid-cols-[180px_1fr] sm:gap-3">
       <dt className="text-sm font-medium text-muted">{label}</dt>
-      <dd className="text-sm text-ink">{children}</dd>
+      <dd className="min-w-0 break-words text-sm text-ink">{children}</dd>
     </div>
   )
 }
@@ -258,9 +258,9 @@ export function AdminReviewDetailPage() {
         </Link>
       </p>
 
-      <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{college.name}</h1>
+      <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="break-words text-2xl font-bold tracking-tight text-slate-900">{college.name}</h1>
           <p className="mt-1 text-slate-600">
             {[college.city, college.district, college.state].filter(Boolean).join(', ') || 'Location not provided'}
           </p>
@@ -277,7 +277,7 @@ export function AdminReviewDetailPage() {
             )}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none">
           <Link to={`/admin/colleges/${college.id}/edit`} className="btn-secondary">
             <Pencil className="h-4 w-4" aria-hidden /> Edit college
           </Link>
@@ -301,7 +301,7 @@ export function AdminReviewDetailPage() {
           subtitle="Verify details, documents, government records and duplicates before deciding. Every decision is recorded in the approval history."
         />
         <CardContent>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
             {canApprove && (
               <Button disabled={act.isPending} onClick={() => openAction('approve')}>
                 <CheckCircle2 className="h-4 w-4" aria-hidden /> Approve and publish
@@ -354,7 +354,7 @@ export function AdminReviewDetailPage() {
               </DetailRow>
               <DetailRow label="Website">
                 {text(college.website) && safeExternalUrl(college.website) ? (
-                  <a href={safeExternalUrl(college.website)!} target="_blank" rel="noreferrer" className="font-medium text-royal hover:underline">
+                  <a href={safeExternalUrl(college.website)!} target="_blank" rel="noreferrer" className="break-all font-medium text-royal hover:underline">
                     {String(college.website)}
                   </a>
                 ) : (
@@ -386,7 +386,7 @@ export function AdminReviewDetailPage() {
                 </DetailRow>
                 <DetailRow label="Submitted by">
                   {college.submitted_by ? (
-                    <span className="font-mono text-xs">{college.submitted_by}</span>
+                    <span className="break-all font-mono text-xs">{college.submitted_by}</span>
                   ) : (
                     '—'
                   )}
@@ -424,13 +424,13 @@ export function AdminReviewDetailPage() {
             <ul className="divide-y divide-slate-100">
               {duplicates.map((d) => (
                 <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <div>
-                    <p className="font-semibold text-ink">{d.name}</p>
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words font-semibold text-ink">{d.name}</p>
                     <p className="text-sm text-muted">
                       {[d.city, d.state].filter(Boolean).join(', ') || 'Location not provided'}
                     </p>
                   </div>
-                  <span className="flex items-center gap-2">
+                  <span className="flex shrink-0 flex-wrap items-center justify-end gap-2">
                     <CollegeStatusPill status={d.status} />
                     <Link to={`/admin/review/${d.id}`}>
                       <Button variant="outline" size="sm">Open in review</Button>
@@ -468,7 +468,7 @@ export function AdminReviewDetailPage() {
                     {h.created_at ? formatDate(h.created_at) : ''}
                     {h.actor_id ? ` · by ${h.actor_id.slice(0, 8)}…` : ''}
                   </p>
-                  {h.reason && <p className="mt-1 whitespace-pre-wrap text-sm text-ink">{h.reason}</p>}
+                  {h.reason && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-ink">{h.reason}</p>}
                 </li>
               ))}
             </ol>
