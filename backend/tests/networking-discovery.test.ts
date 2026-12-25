@@ -236,3 +236,36 @@ test('PUT /api/profile/me saves aspiring fields, dedupes skills, validates targe
   );
   assert.equal(r.status, 400);
 });
+
+test('passed-out members appear in Discover with their college, filterable (022)', async () => {
+  fake.seed('student_profiles', [
+    {
+      user_id: '88888888-8888-4888-8888-888888888888', full_name: 'Hari Graduate',
+      college_id: COLLEGE_ID, member_type: 'passed_out',
+      target_college_id: null, target_exam: null,
+      course: 'B.Tech', branch: 'CSE', academic_year: null, graduation_year: 2022,
+      bio: null, skills: [], interests: [], achievements: null,
+      avatar_url: null, is_public: true, verified: false,
+    },
+  ]);
+  let r = await call(baseUrl, '/api/students?member_type=passed_out');
+  assert.equal(r.status, 200);
+  assert.equal(r.body.total, 1);
+  assert.equal(r.body.data[0].member_type, 'passed_out');
+  assert.equal(r.body.data[0].college_id, COLLEGE_ID);
+  assert.equal(r.body.data[0].target_college_id, null);
+
+  // Not mixed into the current-student filter.
+  r = await call(baseUrl, '/api/students?member_type=current_student');
+  const names = (r.body.data as Array<{ full_name: string }>).map((p) => p.full_name);
+  assert.ok(!names.includes('Hari Graduate'));
+
+  // Profile save accepts passed_out.
+  r = await call(
+    baseUrl,
+    '/api/profile/me',
+    reqJson('PUT', { full_name: 'Hari Graduate', member_type: 'passed_out', college_id: COLLEGE_ID }, '88888888-8888-4888-8888-888888888888'),
+  );
+  assert.equal(r.status, 200);
+  assert.equal(r.body.member_type, 'passed_out');
+});

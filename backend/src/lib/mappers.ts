@@ -109,7 +109,7 @@ function emptyPublicProfile(userId: string): Row {
   return {
     user_id: userId,
     full_name: null,
-    // 019: 'current_student' | 'aspiring_student' on student rows,
+    // 019/022: 'current_student' | 'aspiring_student' | 'passed_out' on student rows,
     // 'alumni' for alumni rows. Default keeps pre-019 rows meaning
     // what they always meant.
     member_type: 'current_student',
@@ -144,7 +144,10 @@ export function mapPublicProfile(
     ...emptyPublicProfile(asString(row.user_id) ?? ''),
     user_id: row.user_id,
     full_name: asString(row.full_name),
-    member_type: row.member_type === 'aspiring_student' ? 'aspiring_student' : 'current_student',
+    member_type:
+      row.member_type === 'aspiring_student' || row.member_type === 'passed_out'
+        ? row.member_type
+        : 'current_student',
     // Approval workflow: callers resolve collegeName through
     // getCollegeNames (published-only), so a missing name means the
     // college is unpublished (or gone) — hide its id too, not just

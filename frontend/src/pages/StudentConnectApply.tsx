@@ -2,6 +2,8 @@
 // profile management. ID document goes to the private
 // student-connect-documents bucket (honest 503 until admin creates it).
 import { useEffect, useState } from 'react'
+import { OptionSelect } from '../components/OptionSelect'
+import { BRANCH_OPTIONS, COURSE_OPTIONS, SPECIALIZATION_OPTIONS, graduationYearOptions } from '../lib/options'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BadgeCheck, CheckCircle2, Loader2, ShieldCheck, TriangleAlert } from 'lucide-react'
@@ -406,15 +408,15 @@ function MentorApplicationForm({
         </div>
         <div>
           <label htmlFor="mentor-course" className="label">Course *</label>
-          <Input id="mentor-course" value={form.course} onChange={(e) => set({ course: e.target.value })} placeholder="e.g. B.Tech" required maxLength={200} />
+          <OptionSelect id="mentor-course" value={form.course} onChange={(v) => set({ course: v })} options={COURSE_OPTIONS} placeholder="Select course" />
         </div>
         <div>
           <label htmlFor="mentor-branch" className="label">Branch / department *</label>
-          <Input id="mentor-branch" value={form.branch} onChange={(e) => set({ branch: e.target.value })} placeholder="e.g. Computer Science" required maxLength={200} />
+          <OptionSelect id="mentor-branch" value={form.branch} onChange={(v) => set({ branch: v })} options={BRANCH_OPTIONS} placeholder="Select branch" />
         </div>
         <div>
           <label htmlFor="mentor-spec" className="label">Specialization (optional)</label>
-          <Input id="mentor-spec" value={form.specialization} onChange={(e) => set({ specialization: e.target.value })} placeholder="e.g. AI & ML" maxLength={200} />
+          <OptionSelect id="mentor-spec" value={form.specialization} onChange={(v) => set({ specialization: v })} options={SPECIALIZATION_OPTIONS} placeholder="Select specialization" />
         </div>
         <div>
           <label htmlFor="mentor-year" className="label">Current year *</label>
@@ -427,7 +429,7 @@ function MentorApplicationForm({
         </div>
         <div>
           <label htmlFor="mentor-grad" className="label">Graduation year *</label>
-          <Input id="mentor-grad" type="number" min={2000} max={2100} value={form.graduation_year} onChange={(e) => set({ graduation_year: e.target.value })} placeholder="e.g. 2027" required />
+          <OptionSelect id="mentor-grad" value={form.graduation_year} onChange={(v) => set({ graduation_year: v })} options={graduationYearOptions()} placeholder="Select graduation year" allowOther={false} />
         </div>
         <div>
           <label htmlFor="mentor-expertise" className="label">Expertise (comma separated)</label>

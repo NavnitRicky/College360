@@ -3,6 +3,8 @@
 // verification badge and a Connect button. No dummy data: an empty result
 // is an honest empty state.
 import { useMemo, useState } from 'react'
+import { OptionSelect } from '../components/OptionSelect'
+import { BRANCH_OPTIONS, COURSE_OPTIONS } from '../lib/options'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { BadgeCheck, Search, Users } from 'lucide-react'
@@ -39,7 +41,7 @@ export function NetworkPage() {
       course: course.trim() || undefined,
       branch: branch.trim() || undefined,
       year: year ? Number(year) : undefined,
-      member_type: (memberType || undefined) as 'current_student' | 'aspiring_student' | undefined,
+      member_type: (memberType || undefined) as 'current_student' | 'aspiring_student' | 'passed_out' | undefined,
       page,
       limit: PAGE_SIZE,
     }),
@@ -73,7 +75,7 @@ export function NetworkPage() {
     <div className="container-x py-8">
       <h1 className="text-2xl font-bold tracking-tight text-slate-900">Discover people</h1>
       <p className="mt-1 text-slate-600">
-        Find current students, aspiring students preparing for admissions and exams, and alumni
+        Find current students, aspiring students preparing for admissions and exams, passed-out students and alumni
         across colleges. Connect to message them, or follow them to keep up with their public
         activity — only public profiles are listed here.
       </p>
@@ -110,18 +112,8 @@ export function NetworkPage() {
             </option>
           ))}
         </Select>
-        <Input
-          value={course}
-          onChange={(e) => setCourse(e.target.value)}
-          placeholder="Course (e.g. B.Tech)"
-          aria-label="Filter by course"
-        />
-        <Input
-          value={branch}
-          onChange={(e) => setBranch(e.target.value)}
-          placeholder="Branch (e.g. CSE)"
-          aria-label="Filter by branch"
-        />
+<OptionSelect value={course} onChange={(v) => { setCourse(v); setPage(1) }} options={COURSE_OPTIONS} placeholder="All courses" ariaLabel="Filter by course" />
+<OptionSelect value={branch} onChange={(v) => { setBranch(v); setPage(1) }} options={BRANCH_OPTIONS} placeholder="All branches" ariaLabel="Filter by branch" />
         <Select
           value={year}
           onChange={(e) => {
@@ -148,6 +140,7 @@ export function NetworkPage() {
           <option value="">All members</option>
           <option value="current_student">Current students</option>
           <option value="aspiring_student">Aspiring students</option>
+          <option value="passed_out">Passed out</option>
         </Select>
         <Button type="submit">Search</Button>
       </form>

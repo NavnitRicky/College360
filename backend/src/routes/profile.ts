@@ -83,10 +83,10 @@ const profileBodySchema = z.object({
   achievements: z.string().trim().max(1000).optional().nullable(),
   avatar_url: httpUrlSchema.optional().nullable(),
   is_public: z.boolean().optional(),
-  // 019 networking discovery: aspiring students are discoverable with a
+  // 019/022 networking discovery: aspiring students are discoverable with a
   // target college / exam instead of an enrolled college. member_type
   // is a self-description only — never a role or verification claim.
-  member_type: z.enum(['current_student', 'aspiring_student']).optional(),
+  member_type: z.enum(['current_student', 'aspiring_student', 'passed_out']).optional(),
   target_college_id: uuidSchema.optional().nullable(),
   target_exam: z.string().trim().min(1).max(100).optional().nullable(),
 });

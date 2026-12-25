@@ -4,6 +4,8 @@
 // query -> duration/subscription -> server price -> Razorpay -> verify ->
 // confirmation with SLA countdown). Prices/status are server-authoritative.
 import { useMemo, useRef, useState } from 'react'
+import { OptionSelect } from '../components/OptionSelect'
+import { BRANCH_OPTIONS, LANGUAGE_OPTIONS, SPECIALIZATION_OPTIONS } from '../lib/options'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -316,11 +318,11 @@ export function CollegeStudentConnectPage() {
               </div>
               <div>
                 <label htmlFor="sc-filter-branch" className="label">Department / branch</label>
-                <Input id="sc-filter-branch" value={draft.branch} onChange={(e) => setDraft({ ...draft, branch: e.target.value })} placeholder="e.g. Computer Science" />
+                <OptionSelect id="sc-filter-branch" value={draft.branch} onChange={(v) => setDraft({ ...draft, branch: v })} options={BRANCH_OPTIONS} placeholder="All branches" />
               </div>
               <div>
                 <label htmlFor="sc-filter-spec" className="label">Specialization</label>
-                <Input id="sc-filter-spec" value={draft.specialization} onChange={(e) => setDraft({ ...draft, specialization: e.target.value })} placeholder="e.g. AI & ML" />
+                <OptionSelect id="sc-filter-spec" value={draft.specialization} onChange={(v) => setDraft({ ...draft, specialization: v })} options={SPECIALIZATION_OPTIONS} placeholder="All specializations" />
               </div>
               <div>
                 <label htmlFor="sc-filter-year" className="label">Year</label>
@@ -333,7 +335,7 @@ export function CollegeStudentConnectPage() {
               </div>
               <div>
                 <label htmlFor="sc-filter-lang" className="label">Language</label>
-                <Input id="sc-filter-lang" value={draft.language} onChange={(e) => setDraft({ ...draft, language: e.target.value })} placeholder="e.g. Hindi" />
+                <OptionSelect id="sc-filter-lang" value={draft.language} onChange={(v) => setDraft({ ...draft, language: v })} options={LANGUAGE_OPTIONS} placeholder="All languages" />
               </div>
               <div>
                 <label htmlFor="sc-filter-avail" className="label">Availability</label>

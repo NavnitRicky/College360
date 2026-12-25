@@ -333,6 +333,22 @@ studentConnectRouter.post(
         res.status(400).json({ error: 'Documents must be uploaded through your own upload URL' });
         return;
       }
+      // 022: only currently enrolled students can be Verified Student
+      // Connect mentors. A profile explicitly marked passed_out (or
+      // aspiring) cannot apply; no profile row keeps the old flow
+      // (admin document verification remains the enrolment gate).
+      const { data: myProfile } = await sb
+        .from('student_profiles')
+        .select('member_type')
+        .eq('user_id', me)
+        .maybeSingle();
+      const myMemberType = (myProfile as { member_type?: string } | null)?.member_type;
+      if (myMemberType === 'passed_out' || myMemberType === 'aspiring_student') {
+        res.status(403).json({
+          error: 'Only currently enrolled students can apply as Verified Student Connect mentors.',
+        });
+        return;
+      }
       const existing = await loadMentorByUserId(sb, me);
       if (existing && existing.verification_status === 'suspended') {
         res.status(403).json({ error: 'Your mentor account is suspended. Please contact support.' });

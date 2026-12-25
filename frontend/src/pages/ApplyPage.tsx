@@ -6,6 +6,8 @@
 // application detail page. A failed payment verification is never
 // treated as paid — the application stays in "payment pending".
 import { useMemo, useState } from 'react'
+import { OptionSelect } from '../components/OptionSelect'
+import { CATEGORY_OPTIONS, EXAM_OPTIONS, STATE_OPTIONS } from '../lib/options'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Controller, useForm } from 'react-hook-form'
@@ -431,11 +433,15 @@ export function ApplyPage() {
                     </div>
                     <div>
                       <label className="label" htmlFor="category">Category</label>
-                      <Input id="category" {...register('category')} placeholder="General, OBC, SC, ST…" />
+                      <Controller name="category" control={control} render={({ field }) => (
+  <OptionSelect id="category" value={field.value ?? ''} onChange={field.onChange} options={CATEGORY_OPTIONS} placeholder="Select category" />
+)} />
                     </div>
                     <div>
                       <label className="label" htmlFor="state">State of domicile</label>
-                      <Input id="state" {...register('state')} placeholder="e.g. Maharashtra" />
+                      <Controller name="state" control={control} render={({ field }) => (
+  <OptionSelect id="state" value={field.value ?? ''} onChange={field.onChange} options={STATE_OPTIONS} placeholder="Select state" />
+)} />
                     </div>
                     <div className="sm:col-span-2">
                       <label className="label" htmlFor="address">Address</label>
@@ -461,7 +467,9 @@ export function ApplyPage() {
                     </div>
                     <div>
                       <label className="label" htmlFor="entrance_exam">Entrance exam</label>
-                      <Input id="entrance_exam" {...register('entrance_exam')} placeholder="e.g. JEE Main" />
+                      <Controller name="entrance_exam" control={control} render={({ field }) => (
+  <OptionSelect id="entrance_exam" value={field.value ?? ''} onChange={field.onChange} options={EXAM_OPTIONS} placeholder="Select exam" />
+)} />
                     </div>
                     <div>
                       <label className="label" htmlFor="entrance_rank">Entrance rank</label>

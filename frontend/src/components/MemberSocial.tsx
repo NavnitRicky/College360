@@ -59,6 +59,7 @@ export function MutualConnectionsLine({
 /** Aspiring-student badge shown on Discover cards and profiles. */
 export function MemberTypeBadge({ profile }: { profile: PublicProfile }) {
   if (profile.member_type === 'aspiring_student') return <Badge tone="outline">Aspiring student</Badge>
+  if (profile.member_type === 'passed_out') return <Badge tone="outline">Passed out</Badge>
   if (profile.member_type === 'alumni') return <Badge tone="outline">Alumni</Badge>
   return null
 }

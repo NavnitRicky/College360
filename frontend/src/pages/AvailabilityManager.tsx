@@ -4,6 +4,8 @@
 // Weekly slots are replaced wholesale (PUT /api/mentors/me/availability);
 // prices are edited in rupees here and stored as paise by the API.
 import { useEffect, useState } from 'react'
+import { OptionSelect } from '../components/OptionSelect'
+import { BRANCH_OPTIONS, COURSE_OPTIONS } from '../lib/options'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Controller, useForm } from 'react-hook-form'
@@ -143,13 +145,17 @@ function BecomeMentorForm({ onDone }: { onDone: () => void }) {
               <label className="label" htmlFor="bm-course">
                 Course
               </label>
-              <Input id="bm-course" placeholder="e.g. B.Tech Computer Science" {...register('course')} />
+              <Controller name="course" control={control} render={({ field }) => (
+  <OptionSelect id="bm-course" value={field.value ?? ''} onChange={field.onChange} options={COURSE_OPTIONS} placeholder="Select course" />
+)} />
             </div>
             <div>
               <label className="label" htmlFor="bm-branch">
                 Branch
               </label>
-              <Input id="bm-branch" placeholder="e.g. CSE" {...register('branch')} />
+              <Controller name="branch" control={control} render={({ field }) => (
+  <OptionSelect id="bm-branch" value={field.value ?? ''} onChange={field.onChange} options={BRANCH_OPTIONS} placeholder="Select branch" />
+)} />
             </div>
           </div>
           <div>

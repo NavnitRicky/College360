@@ -209,7 +209,7 @@ export const api = {
       branch?: string
       year?: number
       graduation_year?: number
-      member_type?: 'current_student' | 'aspiring_student'
+      member_type?: 'current_student' | 'aspiring_student' | 'passed_out'
       page?: number
       limit?: number
     } = {},

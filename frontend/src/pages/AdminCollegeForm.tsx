@@ -9,6 +9,8 @@
 // Partial failures are reported honestly — nothing is claimed saved that
 // the API did not confirm.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { OptionSelect } from '../components/OptionSelect'
+import { STATE_OPTIONS } from '../lib/options'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   Archive,
@@ -1214,7 +1216,7 @@ export function AdminCollegeFormPage() {
                 <Input value={fields.district} onChange={set('district')} placeholder="NTR" />
               </Field>
               <Field label="State *" className="sm:col-span-2">
-                <Input value={fields.state} onChange={set('state')} placeholder="Andhra Pradesh" />
+                <OptionSelect value={fields.state} onChange={(v) => setFields((f) => ({ ...f, state: v }))} options={STATE_OPTIONS} placeholder="Select state" />
               </Field>
               <Field label="Latitude" hint="From Google Maps: right-click the campus pin." className="sm:col-span-2">
                 <Input type="number" step="any" value={fields.latitude} onChange={set('latitude')} placeholder="16.4419" />
@@ -1291,7 +1293,7 @@ export function AdminCollegeFormPage() {
                   <Input type="url" value={fields.source_url} onChange={set('source_url')} placeholder="https://…" />
                 </Field>
                 <Field label="Academic year of data" className="sm:col-span-2">
-                  <Input value={fields.academic_year} onChange={set('academic_year')} placeholder="2026-27" />
+                  <OptionSelect value={fields.academic_year} onChange={(v) => setFields((f) => ({ ...f, academic_year: v }))} options={['2023-24', '2024-25', '2025-26', '2026-27', '2027-28']} placeholder="Select academic year" />
                 </Field>
               </div>
               <SectionRowsEditor

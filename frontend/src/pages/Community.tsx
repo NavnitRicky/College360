@@ -5,6 +5,8 @@
 // bookmark toggle, report dialog, delete for own posts only.
 // No fake posts: an empty feed is an honest empty state.
 import { useState, type FormEvent } from 'react'
+import { OptionSelect } from '../components/OptionSelect'
+import { COURSE_OPTIONS } from '../lib/options'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bookmark, BookmarkCheck, Flag, Heart, MessageSquare, MessagesSquare, Share2, Trash2 } from 'lucide-react'
@@ -579,14 +581,9 @@ export function CommunityPage() {
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </Select>
-              <Input
-                value={postCourseTag}
-                onChange={(e) => setPostCourseTag(e.target.value)}
-                placeholder="Course tag (optional, e.g. B.Tech)"
-                aria-label="Course tag (optional)"
-                maxLength={100}
-                className="sm:w-56"
-              />
+              <div className="sm:w-56">
+                <OptionSelect value={postCourseTag} onChange={setPostCourseTag} options={COURSE_OPTIONS} placeholder="Course tag (optional)" ariaLabel="Course tag (optional)" />
+              </div>
               <Button type="submit" disabled={posting || body.trim().length === 0} className="w-full sm:ml-auto sm:w-auto">
                 {posting ? 'Posting…' : 'Post'}
               </Button>
@@ -623,13 +620,9 @@ export function CommunityPage() {
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </Select>
-        <Input
-          value={courseTag}
-          onChange={(e) => setCourseTag(e.target.value)}
-          placeholder="Course tag (e.g. B.Tech)"
-          aria-label="Filter by course tag"
-          className="sm:w-56"
-        />
+        <div className="sm:w-56">
+          <OptionSelect value={courseTag} onChange={(v) => { setCourseTag(v); setPage(1) }} options={COURSE_OPTIONS} placeholder="All course tags" ariaLabel="Filter by course tag" />
+        </div>
         <Select
           value={postType}
           onChange={(e) => {

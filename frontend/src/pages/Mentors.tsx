@@ -3,6 +3,8 @@
 // rating, price and verified badge; links to the mentor profile.
 // No dummy data: an empty result is an honest empty state.
 import { useMemo, useState } from 'react'
+import { OptionSelect } from '../components/OptionSelect'
+import { BRANCH_OPTIONS } from '../lib/options'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { BadgeCheck, GraduationCap, Search, Star } from 'lucide-react'
@@ -161,12 +163,7 @@ export function MentorsPage() {
             </option>
           ))}
         </Select>
-        <Input
-          placeholder="Branch (e.g. CSE)"
-          value={branch}
-          onChange={(e) => setBranch(e.target.value)}
-          aria-label="Filter by branch"
-        />
+<OptionSelect value={branch} onChange={setBranch} options={BRANCH_OPTIONS} placeholder="All branches" ariaLabel="Filter by branch" />
         <Select value={year} onChange={(e) => setYear(e.target.value)} aria-label="Filter by year">
           <option value="">Any year</option>
           {[1, 2, 3, 4, 5, 6].map((y) => (

@@ -3,6 +3,8 @@
 // Public page. All figures come from the API (admission_information /
 // cutoffs); where data is missing the page says so instead of guessing.
 import { useMemo, useState } from 'react'
+import { OptionSelect } from '../components/OptionSelect'
+import { CATEGORY_OPTIONS, EXAM_OPTIONS, graduationYearOptions } from '../lib/options'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -378,11 +380,11 @@ export function AdmissionsPage() {
                 </div>
                 <div>
                   <label className="label" htmlFor="check-exam">Entrance exam</label>
-                  <Input id="check-exam" value={checkExam} onChange={(e) => setCheckExam(e.target.value)} placeholder="e.g. JEE Main" />
+                  <OptionSelect id="check-exam" value={checkExam} onChange={setCheckExam} options={EXAM_OPTIONS} placeholder="Select exam" />
                 </div>
                 <div>
                   <label className="label" htmlFor="check-category">Category</label>
-                  <Input id="check-category" value={checkCategory} onChange={(e) => setCheckCategory(e.target.value)} placeholder="e.g. General, OBC, SC" />
+                  <OptionSelect id="check-category" value={checkCategory} onChange={setCheckCategory} options={CATEGORY_OPTIONS} placeholder="Select category" />
                 </div>
               </div>
               <div className="mt-4 rounded-lg bg-slate-50 px-4 py-3 text-sm">
@@ -499,8 +501,8 @@ export function AdmissionsPage() {
               <option key={c.id} value={c.slug}>{c.name}</option>
             ))}
           </Select>
-          <Input value={cutoffExam} onChange={(e) => { setCutoffExam(e.target.value); setCutoffPage(1) }} placeholder="Exam, e.g. JEE Main" aria-label="Filter cutoffs by exam" />
-          <Input value={cutoffYear} onChange={(e) => { setCutoffYear(e.target.value.replace(/[^0-9]/g, '').slice(0, 4)); setCutoffPage(1) }} placeholder="Year, e.g. 2025" aria-label="Filter cutoffs by year" inputMode="numeric" />
+          <OptionSelect value={cutoffExam} onChange={(v) => { setCutoffExam(v); setCutoffPage(1) }} options={EXAM_OPTIONS} placeholder="All exams" ariaLabel="Filter cutoffs by exam" />
+          <OptionSelect value={cutoffYear} onChange={(v) => { setCutoffYear(v); setCutoffPage(1) }} options={graduationYearOptions()} placeholder="All years" allowOther={false} ariaLabel="Filter cutoffs by year" />
           <Button variant="outline" onClick={() => { setCutoffCollege(''); setCutoffExam(''); setCutoffYear(''); setCutoffPage(1) }}>
             Clear filters
           </Button>

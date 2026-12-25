@@ -4,8 +4,10 @@
 // Deadlines come from the exam's published dates when the exam is known;
 // otherwise the page says so honestly.
 import { useMemo, useState } from 'react'
+import { OptionSelect } from '../components/OptionSelect'
+import { CATEGORY_OPTIONS, EXAM_OPTIONS, graduationYearOptions } from '../lib/options'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
@@ -138,6 +140,7 @@ export function CounsellingPage() {
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
@@ -244,7 +247,9 @@ export function CounsellingPage() {
               <form onSubmit={handleSubmit(saveRecord)} className="grid gap-3">
                 <div>
                   <label className="label" htmlFor="exam">Exam *</label>
-                  <Input id="exam" {...register('exam')} placeholder="e.g. JEE Main" />
+                  <Controller name="exam" control={control} render={({ field }) => (
+  <OptionSelect id="exam" value={field.value ?? ''} onChange={field.onChange} options={EXAM_OPTIONS} placeholder="Select exam" />
+)} />
                   {errors.exam && <p className="mt-1 text-xs text-red-600">{errors.exam.message}</p>}
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:gap-3">
@@ -255,13 +260,17 @@ export function CounsellingPage() {
                   </div>
                   <div>
                     <label className="label" htmlFor="year">Year *</label>
-                    <Input id="year" type="number" min={2000} max={2100} step={1} {...register('year')} />
+                    <Controller name="year" control={control} render={({ field }) => (
+                      <OptionSelect id="year" value={field.value ? String(field.value) : ''} onChange={(v) => field.onChange(v ? Number(v) : undefined)} options={graduationYearOptions()} placeholder="Select year" allowOther={false} />
+                    )} />
                     {errors.year && <p className="mt-1 text-xs text-red-600">{errors.year.message}</p>}
                   </div>
                 </div>
                 <div>
                   <label className="label" htmlFor="category">Category</label>
-                  <Input id="category" {...register('category')} placeholder="General, OBC, SC, ST…" />
+                  <Controller name="category" control={control} render={({ field }) => (
+  <OptionSelect id="category" value={field.value ?? ''} onChange={field.onChange} options={CATEGORY_OPTIONS} placeholder="Select category" />
+)} />
                 </div>
                 {formError && (
                   <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{formError}</p>

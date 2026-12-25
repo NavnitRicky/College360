@@ -221,6 +221,7 @@ export function profileSummary(p: {
     if (course) parts.push(course)
     return parts.join(' · ')
   }
+  if (p.member_type === 'passed_out') parts.push('Passed out')
   if (p.college_name) parts.push(p.college_name)
   const course = [p.course, p.branch].filter(Boolean).join(' — ')
   if (course) parts.push(course)

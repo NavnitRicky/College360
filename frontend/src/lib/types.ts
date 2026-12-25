@@ -319,7 +319,7 @@ export interface ApiError {
  * Alumni rows have no full_name / course / branch / avatar, so those are
  * null for alumni; current_position / company are null for students.
  */
-export type MemberType = 'current_student' | 'aspiring_student' | 'alumni'
+export type MemberType = 'current_student' | 'aspiring_student' | 'passed_out' | 'alumni'
 
 /** Viewer-relative mutual connections (signed-in viewers only). */
 export interface MutualConnections {
@@ -376,7 +376,7 @@ export interface ProfileUpdateInput {
   achievements?: string | null
   avatar_url?: string | null
   is_public?: boolean
-  member_type?: 'current_student' | 'aspiring_student'
+  member_type?: 'current_student' | 'aspiring_student' | 'passed_out'
   target_college_id?: string | null
   target_exam?: string | null
 }

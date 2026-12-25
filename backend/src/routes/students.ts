@@ -33,7 +33,7 @@ const listQuerySchema = z.object({
   branch: z.string().trim().max(200).optional(),
   year: z.coerce.number().int().min(1).max(6).optional(),
   graduation_year: z.coerce.number().int().min(1900).max(2100).optional(),
-  member_type: z.enum(['current_student', 'aspiring_student']).optional(),
+  member_type: z.enum(['current_student', 'aspiring_student', 'passed_out']).optional(),
   ...paginationSchema,
 });
 
@@ -64,7 +64,8 @@ studentsRouter.get('/', optionalAuth, validateQuery(listQuerySchema), async (req
     if (query.branch) qb = qb.ilike('branch', query.branch);
     if (query.year !== undefined) qb = qb.eq('academic_year', query.year);
     if (query.graduation_year !== undefined) qb = qb.eq('graduation_year', query.graduation_year);
-    if (query.member_type === 'aspiring_student') qb = qb.eq('member_type', 'aspiring_student');
+    if (query.member_type === 'aspiring_student' || query.member_type === 'passed_out')
+      qb = qb.eq('member_type', query.member_type);
     // NULL member_type = pre-019 row, which means current student.
     if (query.member_type === 'current_student') {
       qb = qb.or('member_type.eq.current_student,member_type.is.null');
