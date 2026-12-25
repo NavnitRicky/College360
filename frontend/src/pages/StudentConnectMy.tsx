@@ -23,6 +23,7 @@ import {
   formatMoneyPaise,
   studentConnectApi,
   type Consultation,
+  type ScReview,
   type SubscriptionPlan,
 } from '../lib/apiStudentConnect'
 import { useAuth } from '../context/AuthContext'
@@ -123,7 +124,6 @@ export function StudentConnectMyPage() {
   const [refundTarget, setRefundTarget] = useState<Consultation | null>(null)
   const [confirmTarget, setConfirmTarget] = useState<Consultation | null>(null)
   const [reviewTarget, setReviewTarget] = useState<Consultation | null>(null)
-  const [reviewedIds, setReviewedIds] = useState<Set<string>>(new Set())
 
   const cancelMutation = useMutation({
     mutationFn: async (reason: string) => {
@@ -207,9 +207,48 @@ export function StudentConnectMyPage() {
     const canConfirm =
       (['accepted', 'contact_pending', 'consultation_started'].includes(c.status)) ||
       (c.status === 'completed' && !c.user_confirmed_at)
-    const canReview = c.status === 'completed' && !reviewedIds.has(c.id)
+    const myReview = c.my_review ?? null
+    const canReview = c.status === 'completed' && !myReview
+    const editableUntil = myReview?.editable_until
+      ? Date.parse(myReview.editable_until)
+      : myReview?.created_at
+        ? Date.parse(myReview.created_at) + 7 * 24 * 60 * 60 * 1000
+        : NaN
+    const canEditReview =
+      c.status === 'completed' && !!myReview && !Number.isNaN(editableUntil) && Date.now() <= editableUntil
     return (
-      <div className="mt-4 flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
+      <div className="mt-4">
+        {myReview && (
+          <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+            <p className="flex flex-wrap items-center gap-1.5">
+              <span className="font-medium text-slate-900">Your rating:</span>
+              <span className="inline-flex items-center gap-0.5" aria-label={`${myReview.rating} out of 5 stars`}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <Star
+                    key={n}
+                    className={`h-4 w-4 ${n <= myReview.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`}
+                    aria-hidden
+                  />
+                ))}
+              </span>
+              <span>{myReview.rating} / 5</span>
+              {myReview.created_at && <span className="text-muted">· {formatDate(myReview.created_at)}</span>}
+            </p>
+            {myReview.body && <p className="mt-1 whitespace-pre-wrap break-words">{myReview.body}</p>}
+            {myReview.is_hidden ? (
+              <p className="mt-1 text-xs text-muted">
+                This review was hidden by admin and does not count toward the mentor&apos;s rating.
+              </p>
+            ) : canEditReview ? (
+              <p className="mt-1 text-xs text-muted">
+                You can edit this rating until {formatDate(myReview.editable_until)}.
+              </p>
+            ) : (
+              <p className="mt-1 text-xs text-muted">The 7-day edit window for this rating has closed.</p>
+            )}
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
         <MessageThreadLink conversationId={c.conversation_id} label="Message mentor" />
         {canConfirm && (
           <Button size="sm" onClick={() => setConfirmTarget(c)}>
@@ -220,6 +259,11 @@ export function StudentConnectMyPage() {
         {canReview && (
           <Button variant="outline" size="sm" onClick={() => setReviewTarget(c)}>
             <Star className="h-4 w-4" aria-hidden /> Rate &amp; review
+          </Button>
+        )}
+        {canEditReview && (
+          <Button variant="outline" size="sm" onClick={() => setReviewTarget(c)}>
+            <Star className="h-4 w-4" aria-hidden /> Edit rating
           </Button>
         )}
         {canCancel && (
@@ -238,6 +282,7 @@ export function StudentConnectMyPage() {
             this booking — you will not be charged twice for the same booking.
           </p>
         )}
+        </div>
       </div>
     )
   }
@@ -656,7 +701,6 @@ export function StudentConnectMyPage() {
           consultation={reviewTarget}
           onClose={() => setReviewTarget(null)}
           onDone={async (msg) => {
-            setReviewedIds((prev) => new Set(prev).add(reviewTarget.id))
             setReviewTarget(null)
             await onSuccess(msg)
           }}
@@ -748,8 +792,9 @@ function ReviewDialog({
   onError: (e: unknown) => void
 }) {
   const { getToken } = useAuth()
-  const [rating, setRating] = useState(5)
-  const [body, setBody] = useState('')
+  const existing: ScReview | null = consultation.my_review ?? null
+  const [rating, setRating] = useState(existing?.rating ?? 5)
+  const [body, setBody] = useState(existing?.body ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -760,12 +805,14 @@ function ReviewDialog({
     try {
       const token = await getToken()
       if (!token) throw new ApiClientError('Please log in again.', 401)
-      const res = await studentConnectApi.reviewConsultation(token, consultation.id, {
-        rating,
-        body: body.trim() || null,
-      })
+      const input = { rating, body: body.trim() || null }
+      const res = existing
+        ? await studentConnectApi.editReview(token, consultation.id, input)
+        : await studentConnectApi.reviewConsultation(token, consultation.id, input)
       await onDone(
-        `Review submitted. ${consultation.mentor?.full_name ?? 'Your mentor'} is now rated ${res.mentor_rating_avg.toFixed(1)} / 5.`,
+        existing
+          ? `Rating updated. ${consultation.mentor?.full_name ?? 'Your mentor'} is now rated ${res.mentor_rating_avg.toFixed(1)} / 5 from ${res.mentor_rating_count} review${res.mentor_rating_count === 1 ? '' : 's'}.`
+          : `Review submitted. ${consultation.mentor?.full_name ?? 'Your mentor'} is now rated ${res.mentor_rating_avg.toFixed(1)} / 5. You can edit it for 7 days.`,
       )
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Could not submit your review.'
@@ -777,7 +824,11 @@ function ReviewDialog({
   }
 
   return (
-    <Dialog open onClose={onClose} title={`Review ${consultation.mentor?.full_name ?? 'your mentor'}`}>
+    <Dialog
+      open
+      onClose={onClose}
+      title={`${existing ? 'Edit your rating for' : 'Review'} ${consultation.mentor?.full_name ?? 'your mentor'}`}
+    >
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -822,7 +873,7 @@ function ReviewDialog({
           <Button variant="outline" size="sm" onClick={onClose} disabled={busy}>Cancel</Button>
           <Button type="submit" size="sm" disabled={busy}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-            Submit review
+            {existing ? 'Save rating' : 'Submit review'}
           </Button>
         </div>
       </form>

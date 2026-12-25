@@ -32,6 +32,12 @@
  *   POST /consultations/:id/verify-payment  HMAC + live capture check
  *   GET  /consultations/mine, GET /consultations/:id (countdown/SLA)
  *   POST /consultations/:id/confirm|cancel|review|refund-request
+ *   PUT|PATCH /consultations/:id/review  edit own review (7-day window)
+ *   Admin reviews: GET /admin/reviews, POST /admin/reviews/:id/hide|unhide
+ *   (migration 025; hidden reviews are excluded from rating_avg/count
+ *   and from the mentor's review list). Ratings are premium-only:
+ *   free connect has no rating. Mentor search/list accept
+ *   sort=availability|rating|reviews and min_rating.
  *   GET  /mentor/consultations, POST /consultations/:id/accept|
  *        decline|start|complete (own bookings only)
  *   GET  /mentor/dashboard|earnings|payouts|reviews
@@ -592,6 +598,12 @@ const mentorFilterQuerySchema = z.object({
   year: z.coerce.number().int().min(1).max(6).optional(),
   language: z.string().trim().max(50).optional(),
   availability: z.enum(AVAILABILITY_STATUSES).optional(),
+  // Default keeps the historic availability -> rating order. `rating`
+  // puts unrated (rating_count=0) mentors last; `reviews` is by count.
+  sort: z.enum(['availability', 'rating', 'reviews']).default('availability'),
+  // Only mentors with real reviews at/above this average pass (>0);
+  // unrated mentors are never treated as 0-star or given a fake rating.
+  min_rating: z.coerce.number().min(0).max(5).optional(),
   q: z.string().trim().max(200).optional(),
   ...paginationSchema,
 });
@@ -615,6 +627,11 @@ function filterMentors(rows: Row[], f: MentorFilterQuery): Row[] {
     if (f.specialization && !containsCi(r.specialization, f.specialization)) return false;
     if (f.year !== undefined && r.current_year !== f.year) return false;
     if (f.availability && r.availability_status !== f.availability) return false;
+    if (f.min_rating !== undefined && f.min_rating > 0) {
+      const count = Number(r.rating_count ?? 0);
+      const avg = Number(r.rating_avg ?? 0);
+      if (!(count > 0) || avg < f.min_rating) return false;
+    }
     if (f.language) {
       const langs = Array.isArray(r.languages) ? (r.languages as unknown[]) : [];
       if (!langs.some((l) => typeof l === 'string' && l.toLowerCase() === (f.language as string).toLowerCase())) {
@@ -635,15 +652,40 @@ function filterMentors(rows: Row[], f: MentorFilterQuery): Row[] {
   });
 }
 
-function sortMentors(rows: Row[]): Row[] {
+export type MentorSort = 'availability' | 'rating' | 'reviews';
+
+function sortMentors(rows: Row[], sort: MentorSort = 'availability'): Row[] {
   const rank: Record<string, number> = { available: 0, busy: 1, offline: 2 };
+  const availRank = (r: Row): number => rank[String(r.availability_status ?? 'available')] ?? 3;
+  const avg = (r: Row): number => Number(r.rating_avg ?? 0);
+  const count = (r: Row): number => Number(r.rating_count ?? 0);
+  const byName = (a: Row, b2: Row): number =>
+    String(a.full_name ?? '').localeCompare(String(b2.full_name ?? ''));
   return [...rows].sort((a, b2) => {
-    const ra = rank[String(a.availability_status ?? 'available')] ?? 3;
-    const rb = rank[String(b2.availability_status ?? 'available')] ?? 3;
-    if (ra !== rb) return ra - rb;
-    const ratingDiff = Number(b2.rating_avg ?? 0) - Number(a.rating_avg ?? 0);
+    if (sort === 'rating') {
+      // Rated mentors first (highest average, then most reviews);
+      // mentors with no reviews yet always last, never as 0 stars.
+      const ratedDiff = Number(count(b2) > 0) - Number(count(a) > 0);
+      if (ratedDiff !== 0) return ratedDiff;
+      if (count(a) > 0 && count(b2) > 0) {
+        if (avg(b2) !== avg(a)) return avg(b2) - avg(a);
+        if (count(b2) !== count(a)) return count(b2) - count(a);
+      }
+      if (availRank(a) !== availRank(b2)) return availRank(a) - availRank(b2);
+      return byName(a, b2);
+    }
+    if (sort === 'reviews') {
+      if (count(b2) !== count(a)) return count(b2) - count(a);
+      if (avg(b2) !== avg(a)) return avg(b2) - avg(a);
+      if (availRank(a) !== availRank(b2)) return availRank(a) - availRank(b2);
+      return byName(a, b2);
+    }
+    // availability (default, unchanged): available -> busy -> offline,
+    // then higher rating, then name.
+    if (availRank(a) !== availRank(b2)) return availRank(a) - availRank(b2);
+    const ratingDiff = avg(b2) - avg(a);
     if (ratingDiff !== 0) return ratingDiff;
-    return String(a.full_name ?? '').localeCompare(String(b2.full_name ?? ''));
+    return byName(a, b2);
   });
 }
 
@@ -654,7 +696,7 @@ async function mentorPage(
   query: MentorFilterQuery,
   collegeNames: Map<string, string>,
 ): Promise<Row> {
-  const filtered = sortMentors(filterMentors(rows, query));
+  const filtered = sortMentors(filterMentors(rows, query), query.sort);
   const total = filtered.length;
   const from = (query.page - 1) * query.limit;
   const pageRows = filtered.slice(from, from + query.limit);
@@ -2414,7 +2456,8 @@ studentConnectRouter.get('/consultations/mine', requireAuth, async (req: AuthedR
       .limit(200);
     if (error) throw error;
     const evaluated = await evaluateConsultations(sb, (data ?? []) as Row[]);
-    res.json({ data: await mapConsultations(sb, evaluated, 'user') });
+    const mapped = await mapConsultations(sb, evaluated, 'user');
+    res.json({ data: await attachMyReviews(sb, mapped, req.user!.id) });
   } catch (err) {
     res.status(dbErrorStatus(err as { code?: string })).json({ error: 'Failed to fetch your consultations' });
   }
@@ -2449,7 +2492,13 @@ studentConnectRouter.get('/consultations/:id', requireAuth, async (req: AuthedRe
       return;
     }
     const [evaluated] = await evaluateConsultations(sb, [consultation]);
-    res.json(await mapConsultation(sb, evaluated, viewer));
+    const mapped = await mapConsultation(sb, evaluated, viewer);
+    if (viewer === 'user') {
+      const [withReview] = await attachMyReviews(sb, [mapped], req.user!.id);
+      res.json(withReview);
+      return;
+    }
+    res.json(mapped);
   } catch (err) {
     res.status(dbErrorStatus(err as { code?: string })).json({ error: 'Failed to fetch consultation' });
   }
@@ -2748,14 +2797,120 @@ studentConnectRouter.post(
   },
 );
 
+
+// ---------------------------------------------------------------------------
+// Premium reviews (migration 018) + moderation / editing (migration 025)
+// Ratings exist ONLY for completed premium consultations — free connect
+// has no rating anywhere. Hidden reviews (admin moderation) are excluded
+// from the mentor's rating_avg/rating_count and from the mentor's list.
+// ---------------------------------------------------------------------------
+
+/** Students may edit their own review for 7 days after submitting it. */
+export const REVIEW_EDIT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+function reviewEditableUntil(row: Row): string | null {
+  const created = row.created_at ? Date.parse(String(row.created_at)) : NaN;
+  if (Number.isNaN(created)) return null;
+  return new Date(created + REVIEW_EDIT_WINDOW_MS).toISOString();
+}
+
+/** Whitelist review shape; moderation fields only for super admin. */
+function mapScReview(row: Row, opts: { admin?: boolean; own?: boolean } = {}): Row {
+  const out: Row = {
+    id: row.id,
+    consultation_id: row.consultation_id,
+    mentor_id: row.mentor_id,
+    reviewer_id: row.reviewer_id,
+    rating: row.rating,
+    body: row.body ?? null,
+    created_at: row.created_at ?? null,
+    updated_at: row.updated_at ?? null,
+    editable_until: reviewEditableUntil(row),
+  };
+  if (opts.admin || opts.own) out.is_hidden = Boolean(row.is_hidden);
+  if (opts.admin) {
+    out.hidden_reason = row.hidden_reason ?? null;
+    out.hidden_by = row.hidden_by ?? null;
+    out.hidden_at = row.hidden_at ?? null;
+  }
+  return out;
+}
+
+function isMissingColumnError(err: unknown): boolean {
+  const e = err as { code?: string; message?: string };
+  return (
+    e?.code === '42703' ||
+    e?.code === 'PGRST204' ||
+    /is_hidden|hidden_reason|hidden_by|hidden_at|updated_at/.test(String(e?.message ?? ''))
+  );
+}
+
+/**
+ * Recompute a mentor's rating_avg / rating_count from VISIBLE reviews
+ * only (hidden reviews never count). Falls back to the pre-025 column
+ * set so review submission keeps working until migration 025 is run.
+ */
+async function recomputeMentorRating(
+  sb: Sb,
+  mentorId: string,
+): Promise<{ ratingAvg: number; ratingCount: number }> {
+  let res = await sb
+    .from('student_connect_reviews')
+    .select('rating, is_hidden')
+    .eq('mentor_id', mentorId);
+  if (res.error && isMissingColumnError(res.error)) {
+    res = (await sb
+      .from('student_connect_reviews')
+      .select('rating')
+      .eq('mentor_id', mentorId)) as typeof res;
+  }
+  const { data, error } = res;
+  if (error) throw error;
+  const ratings = ((data ?? []) as Row[])
+    .filter((r) => !r.is_hidden)
+    .map((r) => Number(r.rating))
+    .filter((n) => Number.isFinite(n));
+  const ratingAvg = ratings.length
+    ? Math.round((ratings.reduce((a, b2) => a + b2, 0) / ratings.length) * 100) / 100
+    : 0;
+  const { error: mentorError } = await sb
+    .from('student_connect_mentors')
+    .update({ rating_avg: ratingAvg, rating_count: ratings.length })
+    .eq('id', mentorId);
+  if (mentorError) throw mentorError;
+  return { ratingAvg, ratingCount: ratings.length };
+}
+
+/**
+ * Attach the caller's own review (my_review, or null) to mapped
+ * consultations so the student UI can show their existing rating and
+ * offer Edit inside the 7-day window after a reload.
+ */
+async function attachMyReviews(sb: Sb, mapped: Row[], userId: string): Promise<Row[]> {
+  if (mapped.length === 0) return mapped;
+  const ids = mapped.map((c) => c.id as string).filter(Boolean);
+  const { data, error } = await sb
+    .from('student_connect_reviews')
+    .select('*')
+    .in('consultation_id', ids)
+    .eq('reviewer_id', userId);
+  if (error) throw error;
+  const byConsultation = new Map<string, Row>();
+  for (const r of (data ?? []) as Row[]) {
+    byConsultation.set(r.consultation_id as string, mapScReview(r, { own: true }));
+  }
+  return mapped.map((c) => ({ ...c, my_review: byConsultation.get(c.id as string) ?? null }));
+}
+
 const reviewBodySchema = z.object({
   rating: z.number().int().min(1).max(5),
   body: z.string().trim().max(2000).optional().nullable(),
 });
 
 /**
- * POST /consultations/:id/review — completed consultations only, once.
- * Recomputes the mentor's rating_avg / rating_count from all reviews.
+ * POST /consultations/:id/review — completed premium consultations
+ * only, once per booking. Recomputes rating_avg / rating_count from
+ * visible reviews. Edit afterwards via PUT|PATCH (7-day window).
  */
 studentConnectRouter.post(
   '/consultations/:id/review',
@@ -2797,20 +2952,10 @@ studentConnectRouter.post(
         .single();
       if (error) throw error;
       const review = data as Row;
-      const { data: allData, error: allError } = await sb
-        .from('student_connect_reviews')
-        .select('rating')
-        .eq('mentor_id', consultation.mentor_id as string);
-      if (allError) throw allError;
-      const ratings = ((allData ?? []) as Row[]).map((r) => r.rating as number);
-      const ratingAvg = ratings.length
-        ? Math.round((ratings.reduce((a, b2) => a + b2, 0) / ratings.length) * 100) / 100
-        : 0;
-      const { error: mentorError } = await sb
-        .from('student_connect_mentors')
-        .update({ rating_avg: ratingAvg, rating_count: ratings.length })
-        .eq('id', consultation.mentor_id as string);
-      if (mentorError) throw mentorError;
+      const { ratingAvg, ratingCount } = await recomputeMentorRating(
+        sb,
+        consultation.mentor_id as string,
+      );
       await writeConsultationEvent(sb, {
         consultationId,
         actorId: req.user!.id,
@@ -2829,7 +2974,11 @@ studentConnectRouter.post(
           metadata: { consultation_id: consultationId, rating: body.rating },
         });
       }
-      res.status(201).json({ review, mentor_rating_avg: ratingAvg, mentor_rating_count: ratings.length });
+      res.status(201).json({
+        review: mapScReview(review, { own: true }),
+        mentor_rating_avg: ratingAvg,
+        mentor_rating_count: ratingCount,
+      });
     } catch (err) {
       const e = err as { code?: string };
       if (e.code === '23505') {
@@ -2839,6 +2988,282 @@ studentConnectRouter.post(
       res.status(dbErrorStatus(e)).json({ error: 'Failed to submit review' });
     }
   },
+);
+
+
+/**
+ * PUT|PATCH /consultations/:id/review — edit OWN review within 7 days
+ * of submission. One review per booking still holds (this updates the
+ * existing row, never inserts). Someone else's booking is a 404, a
+ * missing review is a 404, and after the window it is a 409. A hidden
+ * (moderated) review stays hidden after an edit and still does not
+ * count toward the mentor's rating.
+ */
+async function editReviewHandler(req: AuthedRequest, res: Response): Promise<void> {
+  const sb = getSupabase();
+  if (!sb) return serviceUnavailable(res);
+  const consultationId = parseIdParam(req, res, 'consultation');
+  if (!consultationId) return;
+  const body = b<{ rating: number; body?: string | null }>(req);
+  try {
+    const consultation = await loadOwnConsultation(sb, consultationId, req.user!.id, res);
+    if (!consultation) return;
+    if (consultation.status !== 'completed') {
+      res.status(409).json({ error: 'Only completed consultations can be reviewed' });
+      return;
+    }
+    const { data: existingData, error: existingError } = await sb
+      .from('student_connect_reviews')
+      .select('*')
+      .eq('consultation_id', consultationId)
+      .maybeSingle();
+    if (existingError) throw existingError;
+    const existing = existingData as Row | null;
+    if (!existing || existing.reviewer_id !== req.user!.id) {
+      res.status(404).json({ error: 'No review found for this consultation' });
+      return;
+    }
+    const createdMs = existing.created_at ? Date.parse(String(existing.created_at)) : NaN;
+    if (!Number.isNaN(createdMs) && Date.now() - createdMs > REVIEW_EDIT_WINDOW_MS) {
+      res.status(409).json({
+        error: 'Reviews can only be edited within 7 days of submission',
+        editable_until: reviewEditableUntil(existing),
+      });
+      return;
+    }
+    const patch: Row = {
+      rating: body.rating,
+      body: body.body?.trim() ? body.body.trim() : null,
+      updated_at: new Date().toISOString(),
+    };
+    let { data, error } = await sb
+      .from('student_connect_reviews')
+      .update(patch)
+      .eq('id', existing.id as string)
+      .eq('reviewer_id', req.user!.id)
+      .select()
+      .single();
+    if (error && isMissingColumnError(error)) {
+      // Pre-025 database (no updated_at yet): edit still works.
+      delete patch.updated_at;
+      ({ data, error } = await sb
+        .from('student_connect_reviews')
+        .update(patch)
+        .eq('id', existing.id as string)
+        .eq('reviewer_id', req.user!.id)
+        .select()
+        .single());
+    }
+    if (error) throw error;
+    const review = data as Row;
+    const { ratingAvg, ratingCount } = await recomputeMentorRating(
+      sb,
+      consultation.mentor_id as string,
+    );
+    await writeConsultationEvent(sb, {
+      consultationId,
+      actorId: req.user!.id,
+      action: 'review_edited',
+      fromStatus: 'completed',
+      toStatus: 'completed',
+      metadata: { rating: body.rating, previous_rating: existing.rating },
+    });
+    res.json({
+      review: mapScReview(review, { own: true }),
+      mentor_rating_avg: ratingAvg,
+      mentor_rating_count: ratingCount,
+    });
+  } catch (err) {
+    res.status(dbErrorStatus(err as { code?: string })).json({ error: 'Failed to update review' });
+  }
+}
+studentConnectRouter.put(
+  '/consultations/:id/review',
+  requireAuth,
+  validateBody(reviewBodySchema),
+  editReviewHandler,
+);
+studentConnectRouter.patch(
+  '/consultations/:id/review',
+  requireAuth,
+  validateBody(reviewBodySchema),
+  editReviewHandler,
+);
+
+// ---------------------------------------------------------------------------
+// Super admin: review moderation (migration 025)
+// ---------------------------------------------------------------------------
+
+const adminReviewQuerySchema = z.object({
+  hidden: z.enum(['all', 'visible', 'hidden']).default('all'),
+  mentor_id: uuidSchema.optional(),
+  ...paginationSchema,
+});
+type AdminReviewQuery = z.infer<typeof adminReviewQuerySchema>;
+
+/**
+ * GET /admin/reviews?hidden=all|visible|hidden&mentor_id — every
+ * premium review incl. hidden ones, with mentor/reviewer/booking
+ * labels for the moderation UI.
+ */
+studentConnectRouter.get(
+  '/admin/reviews',
+  requireAuth,
+  requireSuperAdmin,
+  validateQuery(adminReviewQuerySchema),
+  async (req: AuthedRequest, res: Response) => {
+    const sb = getSupabase();
+    if (!sb) return serviceUnavailable(res);
+    const query = q<AdminReviewQuery>(req);
+    try {
+      let builder = sb
+        .from('student_connect_reviews')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(1000);
+      if (query.mentor_id) builder = builder.eq('mentor_id', query.mentor_id);
+      const { data, error } = await builder;
+      if (error) throw error;
+      let rows = (data ?? []) as Row[];
+      if (query.hidden === 'hidden') rows = rows.filter((r) => Boolean(r.is_hidden));
+      if (query.hidden === 'visible') rows = rows.filter((r) => !r.is_hidden);
+      const total = rows.length;
+      const from = (query.page - 1) * query.limit;
+      const pageRows = rows.slice(from, from + query.limit);
+      const mentorIds = [...new Set(pageRows.map((r) => r.mentor_id as string).filter(Boolean))];
+      const consultationIds = [
+        ...new Set(pageRows.map((r) => r.consultation_id as string).filter(Boolean)),
+      ];
+      const [mentorsRes, consultationsRes, profiles] = await Promise.all([
+        mentorIds.length
+          ? sb.from('student_connect_mentors').select('id, full_name, college_id').in('id', mentorIds)
+          : Promise.resolve({ data: [] as Row[], error: null }),
+        consultationIds.length
+          ? sb.from('student_connect_consultations').select('id, booking_code').in('id', consultationIds)
+          : Promise.resolve({ data: [] as Row[], error: null }),
+        getProfilesByUserIds(sb, [...new Set(pageRows.map((r) => r.reviewer_id as string))]),
+      ]);
+      if (mentorsRes.error) throw mentorsRes.error;
+      if (consultationsRes.error) throw consultationsRes.error;
+      const mentorsById = new Map(((mentorsRes.data ?? []) as Row[]).map((m) => [m.id as string, m]));
+      const bookingById = new Map(
+        ((consultationsRes.data ?? []) as Row[]).map((c) => [c.id as string, c.booking_code]),
+      );
+      const details = pageRows.map((r) => ({
+        ...mapScReview(r, { admin: true }),
+        mentor_name: mentorsById.get(r.mentor_id as string)?.full_name ?? null,
+        reviewer_name:
+          profiles.get(r.reviewer_id as string)?.student?.full_name ??
+          profiles.get(r.reviewer_id as string)?.alumni?.full_name ??
+          null,
+        booking_code: bookingById.get(r.consultation_id as string) ?? null,
+      }));
+      res.json(paginatedResponse(details, total, query.page, query.limit));
+    } catch (err) {
+      res.status(dbErrorStatus(err as { code?: string })).json({ error: 'Failed to fetch reviews' });
+    }
+  },
+);
+
+const adminReviewModerationBodySchema = z.object({
+  reason: z.string().trim().min(1).max(2000).optional().nullable(),
+});
+
+/**
+ * POST /admin/reviews/:id/hide|unhide — hide requires a reason.
+ * Recomputes the mentor rating excluding hidden reviews and writes an
+ * audit row. Needs migration 025; before it runs this answers an
+ * honest 503 instead of pretending to moderate.
+ */
+function adminReviewModerationHandler(hide: boolean) {
+  return async (req: AuthedRequest, res: Response): Promise<void> => {
+    const sb = getSupabase();
+    if (!sb) return serviceUnavailable(res);
+    const reviewId = parseIdParam(req, res, 'review');
+    if (!reviewId) return;
+    const { reason } = b<{ reason?: string | null }>(req);
+    const cleanReason = reason?.trim() ? reason.trim() : null;
+    if (hide && !cleanReason) {
+      res.status(400).json({ error: 'A reason is required to hide a review' });
+      return;
+    }
+    try {
+      const { data: existingData, error: existingError } = await sb
+        .from('student_connect_reviews')
+        .select('*')
+        .eq('id', reviewId)
+        .maybeSingle();
+      if (existingError) throw existingError;
+      const existing = existingData as Row | null;
+      if (!existing) {
+        res.status(404).json({ error: 'Review not found' });
+        return;
+      }
+      const patch: Row = hide
+        ? {
+            is_hidden: true,
+            hidden_reason: cleanReason,
+            hidden_by: req.user!.id,
+            hidden_at: new Date().toISOString(),
+          }
+        : { is_hidden: false, hidden_reason: null, hidden_by: null, hidden_at: null };
+      const { data, error } = await sb
+        .from('student_connect_reviews')
+        .update(patch)
+        .eq('id', reviewId)
+        .select()
+        .single();
+      if (error) throw error;
+      const review = data as Row;
+      const { ratingAvg, ratingCount } = await recomputeMentorRating(
+        sb,
+        existing.mentor_id as string,
+      );
+      await writeApprovalAudit(
+        sb,
+        req.user!.id,
+        hide ? 'student_connect.review.hidden' : 'student_connect.review.unhidden',
+        'student_connect_review',
+        reviewId,
+        {
+          mentor_id: existing.mentor_id,
+          consultation_id: existing.consultation_id,
+          reason: cleanReason,
+          mentor_rating_avg: ratingAvg,
+          mentor_rating_count: ratingCount,
+        },
+      );
+      res.json({
+        review: mapScReview(review, { admin: true }),
+        mentor_rating_avg: ratingAvg,
+        mentor_rating_count: ratingCount,
+      });
+    } catch (err) {
+      if (isMissingColumnError(err)) {
+        res.status(503).json({
+          error: 'Review moderation is not available yet — run migration 025 in Supabase first',
+        });
+        return;
+      }
+      res
+        .status(dbErrorStatus(err as { code?: string }))
+        .json({ error: hide ? 'Failed to hide review' : 'Failed to unhide review' });
+    }
+  };
+}
+studentConnectRouter.post(
+  '/admin/reviews/:id/hide',
+  requireAuth,
+  requireSuperAdmin,
+  validateBody(adminReviewModerationBodySchema),
+  adminReviewModerationHandler(true),
+);
+studentConnectRouter.post(
+  '/admin/reviews/:id/unhide',
+  requireAuth,
+  requireSuperAdmin,
+  validateBody(adminReviewModerationBodySchema),
+  adminReviewModerationHandler(false),
 );
 
 // ---------------------------------------------------------------------------
@@ -3274,7 +3699,7 @@ studentConnectRouter.get('/mentor/payouts', requireAuth, async (req: AuthedReque
   }
 });
 
-/** GET /mentor/reviews — reviews of own consultations. */
+/** GET /mentor/reviews — visible reviews of own consultations (hidden excluded). */
 studentConnectRouter.get('/mentor/reviews', requireAuth, async (req: AuthedRequest, res: Response) => {
   const sb = getSupabase();
   if (!sb) return serviceUnavailable(res);
@@ -3288,8 +3713,10 @@ studentConnectRouter.get('/mentor/reviews', requireAuth, async (req: AuthedReque
       .order('created_at', { ascending: false })
       .limit(200);
     if (error) throw error;
+    // Admin-hidden reviews never reach the mentor (migration 025).
+    const visible = ((data ?? []) as Row[]).filter((r) => !r.is_hidden);
     res.json({
-      data: (data ?? []) as Row[],
+      data: visible.map((r) => mapScReview(r)),
       rating_avg: typeof mentor.rating_avg === 'number' ? mentor.rating_avg : Number(mentor.rating_avg ?? 0),
       rating_count: mentor.rating_count ?? 0,
     });

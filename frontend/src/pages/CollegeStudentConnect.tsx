@@ -26,6 +26,8 @@ import { getCollegeProfile } from '../lib/apiCollegeProfile'
 import { formatPrice, openRazorpayCheckout, type RazorpaySuccessResponse } from '../lib/apiMentoring'
 import {
   DURATION_MODEL_LABELS,
+  MENTOR_SORT_OPTIONS,
+  MIN_RATING_OPTIONS,
   PER_MINUTE_MAX,
   PER_MINUTE_MIN,
   SC_CATEGORIES,
@@ -41,6 +43,7 @@ import {
   type Consultation,
   type ConsultationDurationModel,
   type MentorFilters,
+  type MentorSort,
   type ScCategory,
   type ScMentor,
 } from '../lib/apiStudentConnect'
@@ -72,7 +75,7 @@ export function CollegeStudentConnectPage() {
   const [freeTarget, setFreeTarget] = useState<ScMentor | 'open' | null>(null)
   const [bookingMentor, setBookingMentor] = useState<ScMentor | null>(null)
 
-  const [draft, setDraft] = useState({ q: '', branch: '', specialization: '', language: '', year: '', availability: '' })
+  const [draft, setDraft] = useState({ q: '', branch: '', specialization: '', language: '', year: '', availability: '', sort: 'availability', minRating: '' })
   const [filters, setFilters] = useState<MentorFilters>({})
   const [page, setPage] = useState(1)
 
@@ -215,7 +218,8 @@ export function CollegeStudentConnectPage() {
                   <p className="mt-2 text-sm leading-relaxed text-slate-700">
                     Message a verified student for free. <strong className="font-medium">There is no
                     guaranteed response</strong> — mentors reply when they can. If one accepts, you chat
-                    in College360 messages.
+                    in College360 messages. Ratings are only for completed premium consultations,
+                    not free connect.
                   </p>
                   <Button
                     variant="outline"
@@ -260,7 +264,10 @@ export function CollegeStudentConnectPage() {
                       .
                     </p>
                   )}
-                  <p className="mt-3 text-sm text-muted">Choose “Book premium” on a mentor below.</p>
+                  <p className="mt-3 text-sm text-muted">
+                    Choose “Book premium” on a mentor below. After a completed premium consultation
+                    you can rate your mentor (editable for 7 days).
+                  </p>
                 </>
               ) : (
                 <p className="mt-2 text-sm leading-relaxed text-slate-700" role="status">
@@ -309,6 +316,8 @@ export function CollegeStudentConnectPage() {
                   language: draft.language.trim() || undefined,
                   year: draft.year ? Number(draft.year) : undefined,
                   availability: (draft.availability || undefined) as AvailabilityStatus | undefined,
+                  sort: draft.sort !== 'availability' ? (draft.sort as MentorSort) : undefined,
+                  min_rating: draft.minRating ? Number(draft.minRating) : undefined,
                 })
               }}
             >
@@ -346,6 +355,22 @@ export function CollegeStudentConnectPage() {
                   <option value="offline">Offline</option>
                 </Select>
               </div>
+              <div>
+                <label htmlFor="sc-filter-sort" className="label">Sort by</label>
+                <Select id="sc-filter-sort" value={draft.sort} onChange={(e) => setDraft({ ...draft, sort: e.target.value })}>
+                  {MENTOR_SORT_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <label htmlFor="sc-filter-min-rating" className="label">Minimum rating</label>
+                <Select id="sc-filter-min-rating" value={draft.minRating} onChange={(e) => setDraft({ ...draft, minRating: e.target.value })}>
+                  {MIN_RATING_OPTIONS.map((o) => (
+                    <option key={o.value || 'any'} value={o.value}>{o.label}</option>
+                  ))}
+                </Select>
+              </div>
               <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-3 [&>button]:flex-1 sm:[&>button]:flex-none">
                 <Button type="submit" size="sm">
                   <Search className="h-4 w-4" aria-hidden /> Apply filters
@@ -355,7 +380,7 @@ export function CollegeStudentConnectPage() {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    setDraft({ q: '', branch: '', specialization: '', language: '', year: '', availability: '' })
+                    setDraft({ q: '', branch: '', specialization: '', language: '', year: '', availability: '', sort: 'availability', minRating: '' })
                     setFilters({})
                     setPage(1)
                   }}
@@ -387,7 +412,26 @@ export function CollegeStudentConnectPage() {
                 />
               ) : (
                 <>
-                  {grouped.map(([group, list]) => (
+                  {filters.sort === 'rating' || filters.sort === 'reviews' ? (
+                    <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                      {mentors.data.data.map((m) => (
+                        <MentorCard
+                          key={m.id}
+                          mentor={m}
+                          pricing={s.pricing}
+                          premiumAvailable={s.premium_booking_available}
+                          freeEnabled={s.free_connect_enabled}
+                          onFreeConnect={(mentor) => {
+                            if (!requireLogin()) setFreeTarget(mentor)
+                          }}
+                          onPremiumBook={(mentor) => {
+                            if (!requireLogin()) setBookingMentor(mentor)
+                          }}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    grouped.map(([group, list]) => (
                     <div key={group} className="mb-8">
                       <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">{group}</h3>
                       <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -408,7 +452,8 @@ export function CollegeStudentConnectPage() {
                         ))}
                       </div>
                     </div>
-                  ))}
+                    ))
+                  )}
                   <Pagination page={mentors.data.page} totalPages={mentors.data.totalPages} onPage={setPage} />
                 </>
               )}

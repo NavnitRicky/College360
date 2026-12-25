@@ -1,6 +1,6 @@
 // Super-admin "Student Connect Management" tab: mentor verification
-// queue, premium bookings, pricing & settings, subscription plans,
-// payouts, SLA sweep/breaches and analytics. All data is real backend
+// queue, premium bookings, review moderation, pricing & settings,
+// subscription plans, payouts, SLA sweep/breaches and analytics. All data is real backend
 // data; empty states are honest. Money inputs are rupees, converted to
 // integer paise before sending (server is the authority).
 import { useEffect, useState } from 'react'
@@ -13,6 +13,7 @@ import {
   Search,
   Settings2,
   ShieldCheck,
+  Star,
   TriangleAlert,
   Wallet,
 } from 'lucide-react'
@@ -34,6 +35,7 @@ import {
   type MentorVerificationStatus,
   type PricingRow,
   type ScMentorFull,
+  type ScReview,
   type ScSettings,
   type SubscriptionPlan,
 } from '../lib/apiStudentConnect'
@@ -54,10 +56,11 @@ import {
   type PickedCollege,
 } from './StudentConnectWidgets'
 
-type Section = 'mentors' | 'bookings' | 'pricing' | 'payouts' | 'sla' | 'analytics'
+type Section = 'mentors' | 'bookings' | 'reviews' | 'pricing' | 'payouts' | 'sla' | 'analytics'
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'mentors', label: 'Mentor verification' },
   { id: 'bookings', label: 'Bookings' },
+  { id: 'reviews', label: 'Reviews' },
   { id: 'pricing', label: 'Pricing & settings' },
   { id: 'payouts', label: 'Payouts' },
   { id: 'sla', label: 'SLA' },
@@ -122,6 +125,7 @@ export function StudentConnectAdminTab({ tokenOrThrow }: { tokenOrThrow: () => P
       <div className="mt-6">
         {section === 'mentors' && <MentorQueue {...helpers} />}
         {section === 'bookings' && <BookingsAdmin {...helpers} />}
+        {section === 'reviews' && <ReviewsAdmin {...helpers} />}
         {section === 'pricing' && <PricingAdmin {...helpers} />}
         {section === 'payouts' && <PayoutsAdmin {...helpers} />}
         {section === 'sla' && <SlaAdmin {...helpers} />}
@@ -1597,6 +1601,196 @@ function PayoutsAdmin({ tokenOrThrow, onSuccess, onError }: Helpers) {
         busy={settle.isPending}
         onClose={() => setSettleTarget(null)}
         onConfirm={() => settle.mutate()}
+      />
+    </section>
+  )
+}
+
+
+// ---------------------------------------------------------------------------
+// Review moderation (premium reviews only; migration 025)
+// ---------------------------------------------------------------------------
+
+function ReviewsAdmin({ tokenOrThrow, onSuccess, onError }: Helpers) {
+  const [hiddenFilter, setHiddenFilter] = useState<'all' | 'visible' | 'hidden'>('all')
+  const [page, setPage] = useState(1)
+  const [hideTarget, setHideTarget] = useState<ScReview | null>(null)
+  const [unhideTarget, setUnhideTarget] = useState<ScReview | null>(null)
+
+  const reviews = useQuery({
+    queryKey: ['sc-admin', 'reviews', hiddenFilter, page],
+    queryFn: async () =>
+      studentConnectApi.adminReviews(await tokenOrThrow(), {
+        hidden: hiddenFilter,
+        page,
+        limit: 20,
+      }),
+  })
+
+  const hideMutation = useMutation({
+    mutationFn: async (reason: string) => {
+      if (!hideTarget) throw new Error('No review selected.')
+      return studentConnectApi.adminHideReview(await tokenOrThrow(), hideTarget.id, reason)
+    },
+    onSuccess: async (res) => {
+      setHideTarget(null)
+      await onSuccess(
+        `Review hidden. Mentor rating is now ${res.mentor_rating_avg.toFixed(1)} / 5 from ${res.mentor_rating_count} visible review${res.mentor_rating_count === 1 ? '' : 's'}.`,
+      )
+    },
+    onError,
+  })
+  const unhideMutation = useMutation({
+    mutationFn: async () => {
+      if (!unhideTarget) throw new Error('No review selected.')
+      return studentConnectApi.adminUnhideReview(await tokenOrThrow(), unhideTarget.id)
+    },
+    onSuccess: async (res) => {
+      setUnhideTarget(null)
+      await onSuccess(
+        `Review is visible again. Mentor rating is now ${res.mentor_rating_avg.toFixed(1)} / 5 from ${res.mentor_rating_count} visible review${res.mentor_rating_count === 1 ? '' : 's'}.`,
+      )
+    },
+    onError,
+  })
+
+  return (
+    <section aria-labelledby="sc-admin-reviews">
+      <h2 id="sc-admin-reviews" className="section-title flex items-center gap-2">
+        <Star className="h-5 w-5 text-royal" aria-hidden /> Premium review moderation
+      </h2>
+      <p className="section-subtitle">
+        Ratings exist only for completed premium consultations — free connect has no rating. Hiding
+        a review removes it from the mentor&apos;s rating and review list immediately; the student
+        and this audit record keep it. Unhiding restores it and recomputes the rating.
+      </p>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:max-w-md">
+        <div>
+          <label htmlFor="sc-admin-review-filter" className="label">Show</label>
+          <Select
+            id="sc-admin-review-filter"
+            value={hiddenFilter}
+            onChange={(e) => {
+              setHiddenFilter(e.target.value as 'all' | 'visible' | 'hidden')
+              setPage(1)
+            }}
+          >
+            <option value="all">All reviews</option>
+            <option value="visible">Visible only</option>
+            <option value="hidden">Hidden only</option>
+          </Select>
+        </div>
+      </div>
+
+      <div className="mt-5">
+        {reviews.isPending ? (
+          <LoadingSkeleton lines={5} />
+        ) : reviews.isError ? (
+          <ErrorState
+            error={reviews.error}
+            onRetry={() => reviews.refetch()}
+            title="Could not load reviews"
+          />
+        ) : reviews.data.data.length === 0 ? (
+          <EmptyState
+            title={hiddenFilter === 'hidden' ? 'No hidden reviews' : 'No premium reviews yet'}
+            description={
+              hiddenFilter === 'hidden'
+                ? 'Reviews you hide will appear here so you can unhide them later.'
+                : 'Reviews appear here after students rate completed premium consultations.'
+            }
+            icon={<Star className="h-6 w-6" aria-hidden />}
+          />
+        ) : (
+          <>
+            <ul className="space-y-4">
+              {reviews.data.data.map((r) => (
+                <li key={r.id} className="card p-4 sm:p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="flex flex-wrap items-center gap-1.5 text-sm">
+                        <span className="inline-flex items-center gap-0.5" aria-label={`${r.rating} out of 5 stars`}>
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <Star
+                              key={n}
+                              className={`h-4 w-4 ${n <= r.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`}
+                              aria-hidden
+                            />
+                          ))}
+                        </span>
+                        <span className="font-semibold text-slate-900">{r.rating} / 5</span>
+                        <span className="text-muted">
+                          for {r.mentor_name ?? 'mentor'} · by {r.reviewer_name ?? 'student'}
+                          {r.booking_code ? ` · ${r.booking_code}` : ''}
+                        </span>
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted">
+                        {formatDateTime(r.created_at)}
+                        {r.updated_at ? ` · edited ${formatDateTime(r.updated_at)}` : ''}
+                      </p>
+                    </div>
+                    <Badge tone={r.is_hidden ? 'red' : 'green'} className="shrink-0">
+                      {r.is_hidden ? 'Hidden' : 'Visible'}
+                    </Badge>
+                  </div>
+                  {r.body ? (
+                    <p className="mt-3 whitespace-pre-wrap break-words text-sm text-slate-700">{r.body}</p>
+                  ) : (
+                    <p className="mt-3 text-sm text-muted">No written review — rating only.</p>
+                  )}
+                  {r.is_hidden && (
+                    <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">
+                      Hidden{r.hidden_at ? ` ${formatDateTime(r.hidden_at)}` : ''}
+                      {r.hidden_reason ? `: ${r.hidden_reason}` : ''}
+                    </p>
+                  )}
+                  <div className="mt-4 flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
+                    {r.is_hidden ? (
+                      <Button variant="outline" size="sm" onClick={() => setUnhideTarget(r)}>
+                        Unhide review
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-danger hover:bg-red-50"
+                        onClick={() => setHideTarget(r)}
+                      >
+                        Hide review
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <Pagination page={reviews.data.page} totalPages={reviews.data.totalPages} onPage={setPage} />
+          </>
+        )}
+      </div>
+
+      <ActionDialog
+        open={!!hideTarget}
+        title="Hide this review?"
+        description="It will stop counting toward the mentor's rating and disappear from the mentor's review list. The student still sees their own rating marked as hidden. You can unhide it later."
+        confirmLabel="Hide review"
+        confirmVariant="danger"
+        requireText
+        textLabel="Reason"
+        textPlaceholder="Why is this review being hidden?"
+        textHint="Required — stored with the moderation record."
+        busy={hideMutation.isPending}
+        onClose={() => setHideTarget(null)}
+        onConfirm={(reason) => hideMutation.mutate(reason)}
+      />
+      <ActionDialog
+        open={!!unhideTarget}
+        title="Unhide this review?"
+        description="It will count toward the mentor's rating again and reappear in the mentor's review list."
+        confirmLabel="Unhide review"
+        busy={unhideMutation.isPending}
+        onClose={() => setUnhideTarget(null)}
+        onConfirm={() => unhideMutation.mutate()}
       />
     </section>
   )

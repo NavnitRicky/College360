@@ -345,6 +345,22 @@ export interface MentorApplyInput {
   premium_enabled?: boolean
 }
 
+export type MentorSort = 'availability' | 'rating' | 'reviews'
+
+export const MENTOR_SORT_OPTIONS: { value: MentorSort; label: string }[] = [
+  { value: 'availability', label: 'Available first' },
+  { value: 'rating', label: 'Highest rated' },
+  { value: 'reviews', label: 'Most reviews' },
+]
+
+export const MIN_RATING_OPTIONS: { value: string; label: string }[] = [
+  { value: '', label: 'Any rating' },
+  { value: '3', label: '3 stars & up' },
+  { value: '3.5', label: '3.5 stars & up' },
+  { value: '4', label: '4 stars & up' },
+  { value: '4.5', label: '4.5 stars & up' },
+]
+
 export interface MentorFilters {
   branch?: string
   department?: string
@@ -352,6 +368,10 @@ export interface MentorFilters {
   year?: number
   language?: string
   availability?: AvailabilityStatus
+  /** Default 'availability'; 'rating' puts unrated mentors last. */
+  sort?: MentorSort
+  /** Only mentors with real reviews averaging at least this. */
+  min_rating?: number
   q?: string
   page?: number
   limit?: number
@@ -439,6 +459,8 @@ export interface Consultation {
   }
   /** User/admin viewers only. */
   payment?: ConsultationPayment | null
+  /** Student's own premium review for this booking (user viewer). */
+  my_review?: ScReview | null
 }
 
 export interface ConsultationEvent {
@@ -550,6 +572,18 @@ export interface ScReview {
   rating: number
   body: string | null
   created_at: string | null
+  updated_at?: string | null
+  /** Own review can be edited until this time (7 days after submit). */
+  editable_until?: string | null
+  /** Own/admin views only; hidden reviews never reach the mentor. */
+  is_hidden?: boolean
+  hidden_reason?: string | null
+  hidden_by?: string | null
+  hidden_at?: string | null
+  /** Admin list labels. */
+  mentor_name?: string | null
+  reviewer_name?: string | null
+  booking_code?: string | null
 }
 
 export interface MentorDashboard {
@@ -748,6 +782,13 @@ export const studentConnectApi = {
       `${BASE}/consultations/${enc(id)}/review`,
       input,
     ),
+  /** Edit own premium review within 7 days of submitting it. */
+  editReview: (token: string, id: string, input: { rating: number; body?: string | null }) =>
+    put<{ review: ScReview; mentor_rating_avg: number; mentor_rating_count: number }>(
+      token,
+      `${BASE}/consultations/${enc(id)}/review`,
+      input,
+    ),
 
   // --- Premium consultations (mentor, auth) ---
   mentorConsultations: (token: string, f: { status?: BookingStatus; page?: number; limit?: number } = {}) =>
@@ -912,6 +953,27 @@ export const studentConnectApi = {
     post<Payout>(token, `${BASE}/admin/payouts/${enc(id)}/mark-processed`),
   markPayoutFailed: (token: string, id: string) =>
     post<Payout>(token, `${BASE}/admin/payouts/${enc(id)}/mark-failed`),
+
+  adminReviews: (
+    token: string,
+    f: { hidden?: 'all' | 'visible' | 'hidden'; mentor_id?: string; page?: number; limit?: number } = {},
+  ) =>
+    get<Paginated<ScReview>>(
+      token,
+      `${BASE}/admin/reviews${toQuery(f as Record<string, string | number | undefined>)}`,
+    ),
+  adminHideReview: (token: string, id: string, reason: string) =>
+    post<{ review: ScReview; mentor_rating_avg: number; mentor_rating_count: number }>(
+      token,
+      `${BASE}/admin/reviews/${enc(id)}/hide`,
+      { reason },
+    ),
+  adminUnhideReview: (token: string, id: string) =>
+    post<{ review: ScReview; mentor_rating_avg: number; mentor_rating_count: number }>(
+      token,
+      `${BASE}/admin/reviews/${enc(id)}/unhide`,
+      {},
+    ),
 
   adminAnalytics: (token: string) => get<ScAnalytics>(token, `${BASE}/admin/analytics`),
   adminSlaSweep: (token: string) => post<SlaSweepResult>(token, `${BASE}/admin/sla-sweep`),

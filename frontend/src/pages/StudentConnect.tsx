@@ -7,13 +7,18 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { BadgeCheck, Clock, MessageSquare, Search, Sparkles, Users } from 'lucide-react'
 import { api } from '../lib/api'
-import { studentConnectApi } from '../lib/apiStudentConnect'
+import {
+  MENTOR_SORT_OPTIONS,
+  MIN_RATING_OPTIONS,
+  studentConnectApi,
+  type MentorSort,
+} from '../lib/apiStudentConnect'
 import { useAuth } from '../context/AuthContext'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { Button } from '../components/ui/button'
-import { Input } from '../components/ui/input'
+import { Input, Select } from '../components/ui/input'
 import { MentorCard } from '../components/StudentConnectWidgets'
 import { MentorApplyCta } from '../components/MentorApplyCta'
 import { useMyProfile } from '../lib/useMyProfile'
@@ -23,6 +28,8 @@ export function StudentConnectPage() {
   const { notEnrolled, memberType } = useMyProfile()
   const [q, setQ] = useState('')
   const [submittedQ, setSubmittedQ] = useState('')
+  const [mentorSort, setMentorSort] = useState<MentorSort>('availability')
+  const [minRating, setMinRating] = useState('')
 
   const colleges = useQuery({
     queryKey: ['sc-landing-colleges', submittedQ],
@@ -30,8 +37,14 @@ export function StudentConnectPage() {
     staleTime: 60_000,
   })
   const mentors = useQuery({
-    queryKey: ['sc-landing-mentors'],
-    queryFn: () => studentConnectApi.searchMentors({ limit: 6, page: 1 }),
+    queryKey: ['sc-landing-mentors', mentorSort, minRating],
+    queryFn: () =>
+      studentConnectApi.searchMentors({
+        limit: 6,
+        page: 1,
+        sort: mentorSort !== 'availability' ? mentorSort : undefined,
+        min_rating: minRating ? Number(minRating) : undefined,
+      }),
     staleTime: 60_000,
   })
 
@@ -62,6 +75,7 @@ export function StudentConnectPage() {
               can, and some requests go unanswered.
             </li>
             <li>If a mentor accepts, you chat here on College360 messages.</li>
+            <li>Ratings are only for completed premium consultations, not free connect.</li>
           </ul>
         </section>
         <section className="card border-royal/40 p-4 sm:p-5" aria-labelledby="sc-premium-title">
@@ -81,6 +95,7 @@ export function StudentConnectPage() {
               miss it, admin can reassign your booking or refund you.
             </li>
             <li>Prices are set by admin and shown before payment — never after.</li>
+            <li>After completion you can rate your mentor, and edit that rating for 7 days.</li>
           </ul>
         </section>
       </div>
@@ -173,6 +188,28 @@ export function StudentConnectPage() {
           <BadgeCheck className="h-5 w-5 text-green-600" aria-hidden /> Verified students across colleges
         </h2>
         <p className="section-subtitle">Approved mentors only — open their college to connect.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:max-w-xl">
+          <div>
+            <label htmlFor="sc-landing-sort" className="label">Sort by</label>
+            <Select
+              id="sc-landing-sort"
+              value={mentorSort}
+              onChange={(e) => setMentorSort(e.target.value as MentorSort)}
+            >
+              {MENTOR_SORT_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <label htmlFor="sc-landing-min-rating" className="label">Minimum rating</label>
+            <Select id="sc-landing-min-rating" value={minRating} onChange={(e) => setMinRating(e.target.value)}>
+              {MIN_RATING_OPTIONS.map((o) => (
+                <option key={o.value || 'any'} value={o.value}>{o.label}</option>
+              ))}
+            </Select>
+          </div>
+        </div>
         <div className="mt-4">
           {mentors.isPending ? (
             <LoadingSkeleton lines={4} />
@@ -180,9 +217,11 @@ export function StudentConnectPage() {
             <ErrorState error={mentors.error} onRetry={() => mentors.refetch()} title="Could not load mentors" />
           ) : mentors.data.data.length === 0 ? (
             <EmptyState
-              title="No verified mentors yet"
+              title={minRating ? 'No mentors match that rating yet' : 'No verified mentors yet'}
               description={
-                notEnrolled
+                minRating
+                  ? 'No verified mentor has a premium-consultation rating that high yet. Try a lower minimum rating — mentors with no reviews yet are never given a fake rating.'
+                  : notEnrolled
                   ? 'Student Connect mentors are currently enrolled students whose college ID admin has verified. Check back soon, or open a college above to connect.'
                   : 'Student Connect mentors appear here once their college ID has been verified by admin. Check back soon, or apply to become one of the first.'
               }
