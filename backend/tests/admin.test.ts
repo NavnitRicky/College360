@@ -204,6 +204,9 @@ test('college verify approve sets officially_verified, reject sets rejected', as
   );
   assert.equal(approve.status, 200);
   assert.equal(approve.body.verification_status, 'officially_verified');
+  // Public card reads verification_label — approve must sync it too.
+  assert.equal(approve.body.verification_label, 'verified_official');
+  assert.ok(approve.body.verified_at);
 
   const bad = await call(
     baseUrl,
@@ -219,6 +222,7 @@ test('college verify approve sets officially_verified, reject sets rejected', as
   );
   assert.equal(reject.status, 200);
   assert.equal(reject.body.verification_status, 'rejected');
+  assert.equal(reject.body.verification_label, null);
 });
 
 test('institution verification review updates the college status', async () => {

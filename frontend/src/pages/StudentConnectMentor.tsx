@@ -4,6 +4,7 @@
 // availability. Notification deep links (/student-connect/inbox,
 // /mentor/consultations, /mentor/earnings, /mentor/payouts) land here too.
 import { useEffect, useRef, useState } from 'react'
+import { humanizeStatus } from '../lib/labels'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -373,7 +374,7 @@ export function StudentConnectMentorPage() {
 
       {!approved && (
         <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status">
-          Your application is <strong className="font-medium">{(mentor.verification_status ?? 'pending').replace(/_/g, ' ')}</strong>.
+          Your application is <strong className="font-medium">{humanizeStatus((mentor.verification_status ?? 'pending'))}</strong>.
           {mentor.review_reason ? ` Admin note: ${mentor.review_reason}` : ''} Bookings and the
           free-connect inbox open once admin verifies you.{' '}
           <Link to="/student-connect/apply" className="font-medium text-royal hover:underline">

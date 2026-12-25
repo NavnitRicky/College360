@@ -23,6 +23,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { api, ApiClientError } from '../lib/api'
+import { humanizeStatus } from '../lib/labels'
 import { adminApi, APPLICATION_NEXT, APPLICATION_STATUSES, type CollegeCourseLink } from '../lib/apiAdmin'
 import { useAuth } from '../context/AuthContext'
 import { EmptyState } from '../components/EmptyState'
@@ -149,7 +150,7 @@ function ApplicationStatusForm({
           <Select value={field.value} onChange={(e) => field.onChange(e.target.value)} onBlur={field.onBlur} aria-label="New status">
             <option value="">Change status…</option>
             {next.map((s) => (
-              <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>
+              <option key={s} value={s}>{humanizeStatus(s)}</option>
             ))}
           </Select>
         )}
@@ -490,7 +491,7 @@ export function CollegeAdminPage() {
         <div className="min-w-0">
           <h1 className="break-words text-2xl font-bold tracking-tight text-slate-900">College admin — {college.name}</h1>
           <p className="mt-1 text-muted">
-            Verification: <Badge tone={statusTone(college.verification_status)}>{college.verification_status.replace(/_/g, ' ')}</Badge>
+            Verification: <Badge tone={statusTone(college.verification_status)}>{humanizeStatus(college.verification_status)}</Badge>
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -548,7 +549,7 @@ export function CollegeAdminPage() {
                         {overview.data.latest_applications.map((a) => (
                           <tr key={a.id} className="border-b border-slate-50">
                             <td className="px-4 py-3 font-mono text-xs">{a.id.slice(0, 8)}…</td>
-                            <td className="px-4 py-3"><Badge tone={statusTone(a.status)}>{a.status.replace(/_/g, ' ')}</Badge></td>
+                            <td className="px-4 py-3"><Badge tone={statusTone(a.status)}>{humanizeStatus(a.status)}</Badge></td>
                             <td className="px-4 py-3 text-muted">{a.created_at ? new Date(a.created_at).toLocaleDateString('en-IN') : '—'}</td>
                           </tr>
                         ))}
@@ -728,7 +729,7 @@ export function CollegeAdminPage() {
                     >
                       <option value="">All statuses</option>
                       {APPLICATION_STATUSES.map((s) => (
-                        <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>
+                        <option key={s} value={s}>{humanizeStatus(s)}</option>
                       ))}
                     </Select>
                   )}
@@ -756,7 +757,7 @@ export function CollegeAdminPage() {
                         {applications.data.data.map((a) => (
                           <tr key={a.id} className="border-b border-slate-50 align-top">
                             <td className="px-4 py-3 font-mono text-xs">{a.id.slice(0, 8)}…</td>
-                            <td className="px-4 py-3"><Badge tone={statusTone(a.status)}>{a.status.replace(/_/g, ' ')}</Badge></td>
+                            <td className="px-4 py-3"><Badge tone={statusTone(a.status)}>{humanizeStatus(a.status)}</Badge></td>
                             <td className="px-4 py-3 text-muted">{a.created_at ? new Date(a.created_at).toLocaleDateString('en-IN') : '—'}</td>
                             <td className="px-4 py-3">
                               <ApplicationStatusForm collegeId={collegeId} applicationId={a.id} currentStatus={a.status} />
@@ -905,7 +906,7 @@ export function CollegeAdminPage() {
                       <div className="space-y-2">
                         {Object.entries(analytics.data.applications_by_status).map(([s, n]) => (
                           <div key={s} className="flex items-center justify-between gap-3 text-sm">
-                            <span className="min-w-0 break-words text-ink">{s.replace(/_/g, ' ')}</span>
+                            <span className="min-w-0 break-words text-ink">{humanizeStatus(s)}</span>
                             <Badge tone={statusTone(s)} className="shrink-0">{n}</Badge>
                           </div>
                         ))}

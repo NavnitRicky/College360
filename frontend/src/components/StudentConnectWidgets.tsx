@@ -18,6 +18,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { api } from '../lib/api'
+import { humanizeStatus } from '../lib/labels'
 import { formatPrice } from '../lib/apiMentoring'
 import {
   AVAILABILITY_LABELS,
@@ -343,7 +344,7 @@ export function ConsultationSummary({
             : c.price_paise > 0
               ? ` · ${formatPrice(c.price_paise)}`
               : ' · No charge'}
-          {c.payment ? ` · Payment ${c.payment.status}` : ''}
+          {c.payment ? ` · Payment ${humanizeStatus(c.payment.status)}` : ''}
         </p>
         {awaiting && c.sla_deadline_at && (
           <SlaCountdown deadline={c.sla_deadline_at} secondsRemaining={c.seconds_remaining} />

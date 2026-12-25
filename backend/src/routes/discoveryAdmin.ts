@@ -45,6 +45,7 @@ import {
   slugify,
   uniqueSlug,
   validateImportRows,
+  verificationLabelForStatus,
 } from '../lib/collegeImport';
 import { safeAdmissionInfo, safeCollegeRows } from './colleges';
 import { bucketNotReady, collegeImagesBucket, getStorageBucket } from './reviews';
@@ -463,6 +464,13 @@ discoveryAdminRouter.patch('/colleges/:id', async (req: AuthedRequest, res: Resp
     const suspendForVerification =
       fields.verification_status === 'rejected' && current.status === 'published';
     const update: Row = { ...fields };
+    if (fields.verification_status !== undefined && fields.verification_label === undefined) {
+      update.verification_label = verificationLabelForStatus(fields.verification_status);
+      if (fields.verification_status === 'officially_verified') {
+        update.verified_at = new Date().toISOString();
+        update.verified_by = req.user!.id;
+      }
+    }
     if (suspendForVerification) {
       update.status = 'suspended';
       update.review_reason = 'Data verification was rejected';

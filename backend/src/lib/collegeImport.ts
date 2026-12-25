@@ -69,6 +69,25 @@ export const VERIFICATION_STATUSES = [
  * starting_fee. Anything else (pending / student-reported / demo / …)
  * yields starting_fee = null — never present unverified fees as fact.
  */
+/** verification_label mirror for a verification_status — keep both in sync
+ *  on every admin decision so public display never shows a stale label. */
+export function verificationLabelForStatus(status: string): string | null {
+  switch (status) {
+    case 'officially_verified':
+    case 'independently_corroborated':
+      return 'verified_official';
+    case 'college_reported':
+      return 'college_submitted';
+    case 'pending_verification':
+    case 'student_reported':
+      return 'pending_verification';
+    case 'outdated':
+      return 'outdated';
+    default:
+      return null; // rejected / demo: no positive label
+  }
+}
+
 export const VERIFIED_FEE_STATUSES: ReadonlySet<string> = new Set([
   'officially_verified',
   'independently_corroborated',

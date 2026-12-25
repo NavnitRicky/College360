@@ -29,6 +29,7 @@ import {
   Users,
 } from 'lucide-react'
 import { ApiClientError } from '../lib/api'
+import { humanizeStatus } from '../lib/labels'
 import { adminApi, type AdminReportRow } from '../lib/apiAdmin'
 import { useAuth } from '../context/AuthContext'
 import { EmptyState } from '../components/EmptyState'
@@ -701,7 +702,7 @@ export function SuperAdminPage() {
                     >
                       <option value="">All</option>
                       {['officially_verified', 'pending_verification', 'rejected', 'demo', 'college_reported', 'student_reported', 'independently_corroborated', 'outdated'].map((s) => (
-                        <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>
+                        <option key={s} value={s}>{humanizeStatus(s)}</option>
                       ))}
                     </Select>
                   )}
@@ -744,7 +745,7 @@ export function SuperAdminPage() {
                                 </Link>
                               </td>
                               <td className="px-4 py-3 text-muted">{c.city}, {c.state}</td>
-                              <td className="px-4 py-3"><Badge tone={tone(c.verification_status)}>{c.verification_status.replace(/_/g, ' ')}</Badge></td>
+                              <td className="px-4 py-3"><Badge tone={tone(c.verification_status)}>{humanizeStatus(c.verification_status)}</Badge></td>
                               <td className="px-4 py-3">
                                 <button
                                   type="button"

@@ -33,27 +33,15 @@ import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { Dialog } from '../components/ui/dialog'
 import { CollegeReviews } from '../components/CollegeReviews'
 import { studentConnectApi } from '../lib/apiStudentConnect'
+import { verificationDisplayLabel } from '../lib/labels'
 import { CollegeGallery } from '../components/CollegeGallery'
 import { PlacementChart, overallPlacementRows } from '../components/PlacementChart'
 
 const inr = (n?: number | null) => (n == null ? '—' : `₹${n.toLocaleString('en-IN')}`)
 const lpa = (n?: number | null) => (n == null ? '—' : `${n} LPA`)
 
-const VERIFICATION_LABELS: Record<string, string> = {
-  officially_verified: 'Officially verified',
-  independently_corroborated: 'Independently corroborated',
-  college_reported: 'College reported',
-  student_reported: 'Student reported',
-  pending_verification: 'Pending verification',
-  outdated: 'Outdated — recheck',
-  rejected: 'Rejected',
-  demo: 'Demo data — not verified',
-}
-
 function verificationLabel(status?: string | null, label?: string | null): string | null {
-  if (label) return label
-  if (!status) return null
-  return VERIFICATION_LABELS[status] ?? titleCase(status)
+  return verificationDisplayLabel(status, label)
 }
 
 function VerificationBadge({

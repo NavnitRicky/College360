@@ -13,6 +13,7 @@
 // reader (ZIP central directory + DecompressionStream('deflate-raw') +
 // DOMParser over sharedStrings/worksheet XML).
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { humanizeStatus } from '../lib/labels'
 import { Link } from 'react-router-dom'
 import {
   Download,
@@ -701,7 +702,7 @@ export function AdminBulkImportPage() {
                             {check ? (
                               <>
                                 <Badge tone={check.status === 'valid' ? 'green' : check.status === 'duplicate' ? 'amber' : 'red'}>
-                                  {check.status}
+                                  {humanizeStatus(check.status)}
                                 </Badge>
                                 {check.errors && check.errors.length > 0 && (
                                   <span className="mt-1 block text-xs text-red-800">{check.errors.join('; ')}</span>

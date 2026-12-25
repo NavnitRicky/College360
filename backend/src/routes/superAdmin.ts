@@ -33,7 +33,7 @@ import {
   validateBody,
   validateQuery,
 } from '../middleware/validate';
-import { COLLEGE_STATUSES, INTAKE_CHANNELS } from '../lib/collegeImport';
+import { COLLEGE_STATUSES, INTAKE_CHANNELS, verificationLabelForStatus } from '../lib/collegeImport';
 import {
   APPROVABLE_FROM,
   applyCollegeTransition,
@@ -294,7 +294,15 @@ async function applyVerificationDecision(
   const verificationStatus = status === 'approved' ? 'officially_verified' : 'rejected';
   const suspend = status === 'rejected' && college.status === 'published';
   const reviewReason = suspend ? reason?.trim() || 'Data verification was rejected' : undefined;
-  const update: Row = { verification_status: verificationStatus };
+  // Sync ALL verification fields atomically: public cards read
+  // verification_label, admin reads verification_status — approving here
+  // must immediately reflect on the public side, no stale pending label.
+  const update: Row = {
+    verification_status: verificationStatus,
+    verification_label: verificationLabelForStatus(verificationStatus),
+    verified_at: status === 'approved' ? new Date().toISOString() : null,
+    verified_by: status === 'approved' ? actorId : null,
+  };
   if (suspend) {
     update.status = 'suspended';
     update.review_reason = reviewReason;

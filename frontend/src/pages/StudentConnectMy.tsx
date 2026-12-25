@@ -3,6 +3,7 @@
 // requests, subscription minutes + plans, payment history, and booking
 // actions (cancel, refund request, confirm, review).
 import { useState } from 'react'
+import { humanizeStatus } from '../lib/labels'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -456,7 +457,7 @@ export function StudentConnectMyPage() {
                       <div className="flex items-start justify-between gap-3">
                         <h3 className="min-w-0 break-words font-semibold text-slate-900">{sub.plan?.name ?? 'Subscription'}</h3>
                         <Badge tone={sub.status === 'active' ? 'green' : sub.status === 'payment_pending' ? 'amber' : 'default'} className="shrink-0">
-                          {sub.status.replace(/_/g, ' ')}
+                          {humanizeStatus(sub.status)}
                         </Badge>
                       </div>
                       <p className="mt-2 text-2xl font-extrabold text-ink">
@@ -582,7 +583,7 @@ export function StudentConnectMyPage() {
                           <td className="px-4 py-3">{r.amount}</td>
                           <td className="px-4 py-3">
                             <Badge tone={r.status === 'paid' || r.status === 'active' || r.status === 'completed' ? 'green' : r.status === 'payment_pending' || r.status === 'refund_pending' ? 'amber' : 'default'}>
-                              {r.status.replace(/_/g, ' ')}
+                              {humanizeStatus(r.status)}
                             </Badge>
                           </td>
                           <td className="px-4 py-3">{formatDate(r.date)}</td>

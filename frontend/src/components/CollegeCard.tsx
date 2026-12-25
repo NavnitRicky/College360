@@ -14,6 +14,7 @@ import {
   Trophy,
 } from 'lucide-react'
 import { streamLabel, streamList, type CollegeSummary } from '../lib/types'
+import { courseLabel, isVerifiedStatus, locationLabel, verificationDisplayLabel } from '../lib/labels'
 import { api } from '../lib/api'
 import { COMPARE_MAX, isInCompare, toggleCompareId } from '../lib/compare'
 import { useAuth } from '../context/AuthContext'
@@ -31,16 +32,6 @@ function initials(name: string) {
     .slice(0, 2)
     .map((w) => w[0].toUpperCase())
     .join('') || 'C'
-}
-
-const VERIFICATION_LABELS: Record<string, string> = {
-  officially_verified: 'Officially verified',
-  independently_corroborated: 'Independently corroborated',
-  college_reported: 'College reported',
-  student_reported: 'Student reported',
-  pending_verification: 'Verification pending',
-  outdated: 'Data may be outdated',
-  rejected: 'Not verified',
 }
 
 /**
@@ -125,14 +116,15 @@ export function CollegeCard({
     }
   }
 
-  const location = [...new Set([college.city, college.district, college.state].filter(Boolean))].join(', ')
+  const location = locationLabel(college.city, college.district, college.state)
   const streams = streamList(college.stream)
   const courses = (college.popular_courses ?? []).filter(Boolean)
   const showFee = college.starting_fee_verified === true && college.starting_fee != null
   const verificationLabel =
     college.verification_status === 'demo'
       ? null
-      : college.verification_label || VERIFICATION_LABELS[college.verification_status] || null
+      : verificationDisplayLabel(college.verification_status, college.verification_label)
+  const verified = isVerifiedStatus(college.verification_status)
 
   const saveButtonClass =
     'flex h-10 w-10 items-center justify-center rounded-full bg-white/95 shadow-sm transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-not-allowed disabled:opacity-60'
@@ -221,7 +213,7 @@ export function CollegeCard({
           )}
           {verificationLabel && (
             <span className="mb-1 inline-flex min-w-0 flex-wrap items-center gap-1 break-words text-xs font-medium text-muted">
-              <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden />
+              <BadgeCheck className={`h-3.5 w-3.5 shrink-0 ${verified ? 'text-success' : 'text-amber-500'}`} aria-hidden />
               {verificationLabel}
               {college.source_name ? ` · ${college.source_name}` : ''}
             </span>
@@ -279,7 +271,7 @@ export function CollegeCard({
                   key={c}
                   className="max-w-full break-words rounded-full bg-navy-50 px-2.5 py-1 text-xs font-medium text-navy"
                 >
-                  {c}
+                  {courseLabel(c)}
                 </span>
               ))}
               {courses.length > 3 && (

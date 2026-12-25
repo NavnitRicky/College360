@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BookmarkCheck, ExternalLink, Plus, Scale, Trash2, Trophy, X } from 'lucide-react'
 import { api } from '../lib/api'
+import { verificationDisplayLabel } from '../lib/labels'
 import { streamLabel, streamList, type CompareCollege } from '../lib/types'
 import { useAuth } from '../context/AuthContext'
 import { COMPARE_MAX, COMPARE_MIN, clearCompareIds, getCompareIds, removeCompareId } from '../lib/compare'
@@ -380,7 +381,7 @@ export function ComparePage() {
         get: (c) =>
           c.verification_status === 'demo'
             ? 'Demo data — not verified'
-            : [c.verification_label || c.verification_status.replace(/_/g, ' '), c.source_name]
+            : [verificationDisplayLabel(c.verification_status, c.verification_label), c.source_name]
                 .filter(Boolean)
                 .join(' · '),
       },
