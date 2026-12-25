@@ -54,21 +54,65 @@ const profileSchema = z.object({
 
 type ProfileValues = z.infer<typeof profileSchema>
 
-/** Fields that make up the student-profile completion score. Every item is
- *  a real field on the profile row — nothing is invented or assumed. */
-const COMPLETION_FIELDS: { label: string; filled: (p: MyProfile) => boolean }[] = [
+/** Fields that make up the student-profile completion score, per member
+ *  type. An aspiring student has no enrolled college, so they are scored
+ *  on target college / exam instead — never penalised for a college_id
+ *  they cannot have. Every item is a real field on the profile row. */
+type CompletionField = { label: string; filled: (p: MyProfile) => boolean }
+const COMMON_FIELDS: CompletionField[] = [
   { label: 'Full name', filled: (p) => !!p.full_name?.trim() },
-  { label: 'College', filled: (p) => !!p.college_id },
   { label: 'Course', filled: (p) => !!p.course?.trim() },
   { label: 'Branch', filled: (p) => !!p.branch?.trim() },
-  { label: 'Academic year', filled: (p) => p.academic_year != null },
-  { label: 'Graduation year', filled: (p) => p.graduation_year != null },
   { label: 'Bio', filled: (p) => !!p.bio?.trim() },
   { label: 'Skills', filled: (p) => (p.skills?.length ?? 0) > 0 },
   { label: 'Interests', filled: (p) => (p.interests?.length ?? 0) > 0 },
   { label: 'Achievements', filled: (p) => !!p.achievements?.trim() },
   { label: 'Profile photo', filled: (p) => !!p.avatar_url?.trim() },
 ]
+function completionFieldsFor(memberType: string | null | undefined): CompletionField[] {
+  if (memberType === 'aspiring_student') {
+    return [
+      COMMON_FIELDS[0],
+      { label: 'Target college', filled: (p) => !!p.target_college_id },
+      { label: 'Target exam', filled: (p) => !!p.target_exam?.trim() },
+      ...COMMON_FIELDS.slice(1),
+      { label: 'Expected admission year', filled: (p) => p.expected_admission_year != null },
+    ]
+  }
+  if (memberType === 'passed_out' || memberType === 'alumni') {
+    return [
+      COMMON_FIELDS[0],
+      { label: 'College you graduated from', filled: (p) => !!p.college_id },
+      ...COMMON_FIELDS.slice(1),
+      { label: 'Graduation year', filled: (p) => p.graduation_year != null },
+      { label: 'Current position', filled: (p) => !!p.current_position?.trim() },
+    ]
+  }
+  // current_student (and unknown — neutral labels, no assumption)
+  return [
+    COMMON_FIELDS[0],
+    { label: 'Your college', filled: (p) => !!p.college_id },
+    ...COMMON_FIELDS.slice(1),
+    { label: 'Academic year', filled: (p) => p.academic_year != null },
+    { label: 'Graduation year', filled: (p) => p.graduation_year != null },
+  ]
+}
+
+/** Account role (auth metadata) → profile member type, for users who have
+ *  not created a student profile yet. Parent / unknown → null. */
+function memberTypeFromRole(role: string | null | undefined): string | null {
+  if (role === 'student') return 'aspiring_student'
+  if (role === 'current_student') return 'current_student'
+  if (role === 'alumni') return 'passed_out'
+  return null
+}
+
+const MEMBER_TYPE_LABELS: Record<string, string> = {
+  aspiring_student: 'Aspiring student',
+  current_student: 'Current student',
+  passed_out: 'Passed out',
+  alumni: 'Passed out',
+}
 
 const ACTIVE_APP_STATUSES = [
   'submitted',
@@ -249,10 +293,10 @@ export function DashboardPage() {
   })
 
   const recStudents = useQuery({
-    queryKey: ['dashboard-students', profile?.college_id ?? null, profile?.course ?? null],
+    queryKey: ['dashboard-students', profile?.member_type ?? null, profile?.college_id ?? null, profile?.target_college_id ?? null, profile?.course ?? null],
     queryFn: async () => {
       const res = await api.listStudents({
-        college_id: profile?.college_id ?? undefined,
+        college_id: (profile?.member_type === 'aspiring_student' ? profile?.target_college_id : profile?.college_id) ?? undefined,
         course: profile?.course ?? undefined,
         limit: 3,
       })
@@ -317,19 +361,24 @@ export function DashboardPage() {
   }
 
   const fullName = (user?.user_metadata?.full_name as string | undefined) ?? ''
-  const roleLabel = USER_ROLES.find((r) => r.value === role)?.label ?? 'Not set'
+  const memberType = profile?.member_type ?? memberTypeFromRole(role)
+  const roleLabel =
+    (memberType ? MEMBER_TYPE_LABELS[memberType] : undefined) ??
+    USER_ROLES.find((r) => r.value === role)?.label ??
+    'Not set'
 
   // --- Derived: profile completion -------------------------------------------
   const completion = useMemo(() => {
-    if (!profile) return { filled: 0, total: COMPLETION_FIELDS.length, pct: 0, missing: COMPLETION_FIELDS.map((f) => f.label) }
-    const filledFields = COMPLETION_FIELDS.filter((f) => f.filled(profile))
+    const fields = completionFieldsFor(memberType)
+    if (!profile) return { filled: 0, total: fields.length, pct: 0, missing: fields.map((f) => f.label) }
+    const filledFields = fields.filter((f) => f.filled(profile))
     return {
       filled: filledFields.length,
-      total: COMPLETION_FIELDS.length,
-      pct: Math.round((filledFields.length / COMPLETION_FIELDS.length) * 100),
-      missing: COMPLETION_FIELDS.filter((f) => !f.filled(profile)).map((f) => f.label),
+      total: fields.length,
+      pct: Math.round((filledFields.length / fields.length) * 100),
+      missing: fields.filter((f) => !f.filled(profile)).map((f) => f.label),
     }
-  }, [profile])
+  }, [profile, memberType])
 
   // --- Derived: applications --------------------------------------------------
   const apps = applications.data?.data ?? []
@@ -450,8 +499,13 @@ export function DashboardPage() {
               ) : !profile ? (
                 <>
                   <p className="text-sm text-slate-600">
-                    You have not created a student profile yet. Add your college, course and interests so College360
-                    can recommend colleges, students and mentors for you.
+                    {memberType === 'aspiring_student'
+                      ? 'You have not created a student profile yet. Add the college you want admission in, the course you want to join and the exam you are preparing for, so College360 can recommend colleges, students and mentors for you.'
+                      : memberType === 'passed_out'
+                        ? 'You have not created a student profile yet. Add the college you graduated from, your course and interests so College360 can recommend colleges, students and mentors for you.'
+                        : memberType === 'current_student'
+                          ? 'You have not created a student profile yet. Add your college, course and interests so College360 can recommend colleges, students and mentors for you.'
+                          : 'You have not created a student profile yet. First tell us whether you are an aspiring student, a current student or passed out — then add your course and interests so College360 can recommend colleges, students and mentors for you.'}
                   </p>
                   <Link to="/profile/edit" className="btn-primary mt-4 w-full">
                     Create your student profile
@@ -730,8 +784,8 @@ export function DashboardPage() {
               <>
                 <p className="mb-3 text-sm text-slate-600">
                   {recommended.data.basis === 'course' && profile?.course
-                    ? `Because your profile lists ${profile.course}.`
-                    : 'Popular colleges to explore — add a course to your profile for personalised picks.'}
+                    ? profile.member_type === 'aspiring_student' ? `Because you want to join ${profile.course}.` : `Because your profile lists ${profile.course}.`
+                    : memberType === 'aspiring_student' ? 'Popular colleges to explore — add the course you want to join for personalised picks.' : 'Popular colleges to explore — add a course to your profile for personalised picks.'}
                 </p>
                 <div className="grid gap-5 sm:grid-cols-2">
                   {recommended.data.data.map((c) => (
@@ -830,7 +884,15 @@ export function DashboardPage() {
             </h2>
             <div className="grid gap-5 lg:grid-cols-2">
               <Card>
-                <CardHeader title="Students" subtitle={profile?.college_id ? 'From your college and course.' : 'Students on College360.'} />
+                <CardHeader title="Students" subtitle={
+                    profile?.member_type === 'aspiring_student' && profile?.target_college_id
+                      ? 'From the college you want admission in.'
+                      : profile?.college_id
+                        ? profile.member_type === 'passed_out'
+                          ? 'From the college you graduated from.'
+                          : 'From your college and course.'
+                        : 'Students on College360.'
+                  } />
                 <CardContent>
                   {recStudents.isPending ? (
                     <LoadingSkeleton lines={3} />

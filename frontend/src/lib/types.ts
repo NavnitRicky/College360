@@ -522,9 +522,9 @@ export interface CollegeReviewsResponse {
 export type UserRole = 'student' | 'current_student' | 'alumni' | 'parent'
 
 export const USER_ROLES: { value: UserRole; label: string }[] = [
-  { value: 'student', label: 'Student (aspirant)' },
+  { value: 'student', label: 'Aspiring student' },
   { value: 'current_student', label: 'Current student' },
-  { value: 'alumni', label: 'Alumni' },
+  { value: 'alumni', label: 'Passed out' },
   { value: 'parent', label: 'Parent' },
 ]
 
