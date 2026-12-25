@@ -184,11 +184,15 @@ function splitList(value?: string): string[] {
 }
 
 export function ProfileEditPage() {
-  const { user, getToken } = useAuth()
+  const { user, role, getToken } = useAuth()
+  const [showNameType, setShowNameType] = useState(false)
   const [searchParams] = useSearchParams()
   const typeParam = searchParams.get('type')
+  const typeFromRegistration = role === 'current_student' ? 'current_student'
+    : role === 'alumni' ? 'passed_out'
+    : role === 'student' ? 'aspiring_student' : null
   const initialType = typeParam === 'aspiring_student' || typeParam === 'passed_out' || typeParam === 'current_student'
-    ? typeParam : 'current_student'
+    ? typeParam : typeFromRegistration ?? 'current_student'
   const queryClient = useQueryClient()
   const [saveMsg, setSaveMsg] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -330,7 +334,7 @@ export function ProfileEditPage() {
         current_position: values.member_type === 'passed_out' ? values.current_position?.trim() || null : null,
         company: values.member_type === 'passed_out' ? values.company?.trim() || null : null,
       })
-      setSaveMsg('Profile saved.')
+      setSaveMsg(isCreate ? 'Profile complete ho gaya.' : 'Profile saved.')
       await queryClient.invalidateQueries({ queryKey: ['my-profile'] })
       await queryClient.invalidateQueries({ queryKey: ['students'] })
       await queryClient.invalidateQueries({ queryKey: ['student'] })
@@ -409,6 +413,13 @@ export function ProfileEditPage() {
     }
   }
 
+  const isCreate = myProfile.data === null
+  const knownName = ((user?.user_metadata?.full_name as string | undefined) ?? '').trim()
+  // Registration already captured name + type: completion asks only the
+  // remaining type-specific fields (Change re-opens name/type).
+  const nameTypeKnown = isCreate && Boolean(knownName) && Boolean(typeFromRegistration ?? typeParam)
+  const hideNameType = nameTypeKnown && !showNameType
+  const TYPE_LABELS = { aspiring_student: 'Aspiring student', current_student: 'Current student', passed_out: 'Passed out' } as const
   const vStatus = verification.data?.status ?? 'none'
   const watchedMemberType = watch('member_type')
   const notEnrolled = watchedMemberType === 'aspiring_student' || watchedMemberType === 'passed_out'
@@ -430,9 +441,11 @@ export function ProfileEditPage() {
 
   return (
     <div className="container-x max-w-3xl py-8">
-      <h1 className="text-2xl font-bold tracking-tight text-slate-900">Edit my profile</h1>
+      <h1 className="text-2xl font-bold tracking-tight text-slate-900">{isCreate ? 'Complete your profile' : 'Edit my profile'}</h1>
       <p className="mt-1 text-slate-600">
-        This is the public profile other students see in the Network directory.
+        {isCreate
+          ? 'Bas kuch details bachi hain — naam aur type registration par ho gaya tha.'
+          : 'This is the public profile other students see in the Network directory.'}
       </p>
 
       <form onSubmit={handleSubmit(onSave)} className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" noValidate>
@@ -489,12 +502,25 @@ export function ProfileEditPage() {
           )}
         </div>
 
+        {hideNameType && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
+            <span className="font-semibold text-slate-900">{watch('full_name') || knownName}</span>
+            <Badge tone="outline">{TYPE_LABELS[watchedMemberType]}</Badge>
+            <button type="button" onClick={() => setShowNameType(true)} className="ml-auto min-h-9 font-semibold text-royal hover:underline">
+              Change
+            </button>
+          </div>
+        )}
+
+        {!hideNameType && (
         <div>
           <label htmlFor="pe-name" className="label">Full name *</label>
           <Input id="pe-name" {...register('full_name')} />
           {errors.full_name && <p className="mt-1 text-sm text-danger">{errors.full_name.message}</p>}
         </div>
+        )}
 
+        {!hideNameType && (
         <fieldset>
           <legend className="label">I am a… *</legend>
           <div className="mt-1 grid gap-2 sm:grid-cols-3">
@@ -529,6 +555,7 @@ export function ProfileEditPage() {
                 : 'Pick the college you study at below.'}
           </p>
         </fieldset>
+        )}
 
         {watchedMemberType !== 'aspiring_student' && (
         <div>
@@ -717,7 +744,7 @@ export function ProfileEditPage() {
 
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" className="w-full sm:w-auto" disabled={isSubmitting}>
-            {isSubmitting ? 'Saving…' : 'Save profile'}
+            {isSubmitting ? 'Saving…' : isCreate ? 'Complete profile' : 'Save profile'}
           </Button>
           {saveMsg && <p className="text-sm font-medium text-green-700" role="status">{saveMsg}</p>}
           {saveError && <p className="text-sm text-danger" role="alert">{saveError}</p>}

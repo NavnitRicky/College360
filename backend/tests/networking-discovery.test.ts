@@ -290,3 +290,31 @@ test('aspiring and passed-out users cannot request enrolment verification', asyn
   r = await call(baseUrl, '/api/verification', reqJson('POST', { college_id: COLLEGE_ID }, USER_A));
   assert.equal(r.status, 201);
 });
+
+test('profile completion reuses registration name/type, no re-entry needed', async () => {
+  const NEW_USER = '99999999-9999-4999-8999-999999999999';
+  fake.userMetadata[NEW_USER] = { full_name: 'Naya Aspirant', role: 'student' };
+  // No full_name / member_type in body — both came from registration.
+  let r = await call(baseUrl, '/api/profile/me', reqJson('PUT', {
+    target_college_id: COLLEGE_ID, target_exam: 'JEE Main', course: 'B.Tech',
+  }, NEW_USER));
+  assert.equal(r.status, 200);
+  assert.equal(r.body.full_name, 'Naya Aspirant');
+  assert.equal(r.body.member_type, 'aspiring_student');
+  assert.equal(r.body.college_id, null);
+
+  // Passed-out registration role maps the same way.
+  const GRAD = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  fake.userMetadata[GRAD] = { full_name: 'Purana Graduate', role: 'alumni' };
+  r = await call(baseUrl, '/api/profile/me', reqJson('PUT', {
+    college_id: COLLEGE_ID, graduation_year: 2023,
+  }, GRAD));
+  assert.equal(r.status, 200);
+  assert.equal(r.body.full_name, 'Purana Graduate');
+  assert.equal(r.body.member_type, 'passed_out');
+
+  // No name anywhere: honest 400, nothing invented.
+  const ANON = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  r = await call(baseUrl, '/api/profile/me', reqJson('PUT', { bio: 'hi' }, ANON));
+  assert.equal(r.status, 400);
+});

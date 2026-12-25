@@ -71,7 +71,9 @@ profileRouter.get('/me', async (req: AuthedRequest, res: Response) => {
 });
 
 const profileBodySchema = z.object({
-  full_name: z.string().trim().min(1).max(200),
+  // Optional: registration already captured the name (user_metadata),
+  // so profile completion must not ask for it again.
+  full_name: z.string().trim().min(1).max(200).optional(),
   college_id: uuidSchema.optional().nullable(),
   course: z.string().trim().max(200).optional().nullable(),
   branch: z.string().trim().max(200).optional().nullable(),
@@ -106,7 +108,7 @@ profileRouter.put('/me', validateBody(profileBodySchema), async (req: AuthedRequ
   try {
     const { data: existing, error: existingError } = await sb
       .from('student_profiles')
-      .select('user_id, college_id, target_college_id, member_type')
+      .select('user_id, full_name, college_id, target_college_id, member_type')
       .eq('user_id', req.user!.id)
       .maybeSingle();
     if (existingError) throw existingError;
@@ -154,8 +156,23 @@ profileRouter.put('/me', validateBody(profileBodySchema), async (req: AuthedRequ
     // Member-type-first logic (server-enforced, never trust the form):
     // aspiring = no enrolled college; current/passed_out = own college
     // required, no target fields. Switching type clears irrelevant fields.
-    const existingRow = existing as { college_id?: string | null; member_type?: string } | null;
-    const memberType = (patch.member_type as string | undefined) ?? existingRow?.member_type ?? 'current_student';
+    const existingRow = existing as { full_name?: string | null; college_id?: string | null; member_type?: string } | null;
+    // Name/type captured at registration persist: completion save does
+    // not require re-entering them.
+    if (!patch.full_name) {
+      const metaName = req.user!.user_metadata?.full_name;
+      patch.full_name = existingRow?.full_name
+        ?? (typeof metaName === 'string' && metaName.trim() ? metaName.trim().slice(0, 200) : undefined);
+      if (!patch.full_name) {
+        res.status(400).json({ error: 'Please enter your full name.' });
+        return;
+      }
+    }
+    const metaRole = req.user!.user_metadata?.role;
+    const typeFromRegistration = metaRole === 'current_student' ? 'current_student'
+      : metaRole === 'alumni' ? 'passed_out'
+      : metaRole === 'student' ? 'aspiring_student' : undefined;
+    const memberType = (patch.member_type as string | undefined) ?? existingRow?.member_type ?? typeFromRegistration ?? 'current_student';
     patch.member_type = memberType;
     if (memberType === 'aspiring_student') {
       patch.college_id = null;

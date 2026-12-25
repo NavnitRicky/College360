@@ -423,6 +423,8 @@ class FakeQuery {
 
 export class FakeSupabase {
   store: Record<string, Row[]> = {};
+  /** Registration metadata per user id, surfaced via auth.getUser. */
+  userMetadata: Record<string, Record<string, unknown>> = {};
   private seq = 0;
 
   auth = {
@@ -432,7 +434,7 @@ export class FakeSupabase {
         return { data: { user: null }, error: { message: 'Invalid token' } };
       }
       const id = m[1];
-      return { data: { user: { id, email: `${id}@example.com` } }, error: null };
+      return { data: { user: { id, email: `${id}@example.com`, user_metadata: this.userMetadata[id] } }, error: null };
     },
   };
 
@@ -443,6 +445,7 @@ export class FakeSupabase {
   /** Fresh in-memory state (call between tests). */
   reset(): void {
     this.store = {};
+    this.userMetadata = {};
     this.seq = 0;
   }
 

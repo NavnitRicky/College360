@@ -60,8 +60,9 @@ export function RegisterPage() {
       // Member-type-first onboarding: complete the profile next, with
       // the type chosen here preselected.
       const type = values.role === 'current_student' ? 'current_student'
-        : values.role === 'alumni' ? 'passed_out' : 'aspiring_student'
-      setTimeout(() => navigate(`/profile/edit?type=${type}`), 2500)
+        : values.role === 'alumni' ? 'passed_out'
+        : values.role === 'student' ? 'aspiring_student' : null
+      setTimeout(() => navigate(type ? `/profile/edit?type=${type}` : '/dashboard'), 2500)
     } else {
       setDone('verify')
     }

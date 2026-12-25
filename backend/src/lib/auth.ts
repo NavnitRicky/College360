@@ -18,6 +18,8 @@ export interface AuthedUser {
    * Undefined when the token carries no readable aal claim.
    */
   aal?: string;
+  /** Registration-time metadata (full_name, role) from Supabase Auth. */
+  user_metadata?: Record<string, unknown>;
 }
 
 /**
@@ -62,7 +64,7 @@ export async function requireAuth(req: AuthedRequest, res: Response, next: NextF
     res.status(401).json({ error: 'Invalid or expired token' });
     return;
   }
-  req.user = { id: data.user.id, email: data.user.email ?? undefined, aal: aalFromVerifiedToken(token) };
+  req.user = { id: data.user.id, email: data.user.email ?? undefined, aal: aalFromVerifiedToken(token), user_metadata: data.user.user_metadata ?? undefined };
   next();
 }
 
@@ -86,7 +88,7 @@ export async function optionalAuth(req: AuthedRequest, _res: Response, next: Nex
   }
   const { data, error } = await sb.auth.getUser(token);
   if (!error && data.user) {
-    req.user = { id: data.user.id, email: data.user.email ?? undefined, aal: aalFromVerifiedToken(token) };
+    req.user = { id: data.user.id, email: data.user.email ?? undefined, aal: aalFromVerifiedToken(token), user_metadata: data.user.user_metadata ?? undefined };
   }
   next();
 }
