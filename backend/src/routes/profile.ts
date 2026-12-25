@@ -181,6 +181,10 @@ profileRouter.put('/me', validateBody(profileBodySchema), async (req: AuthedRequ
       patch.branch = null;
       patch.current_position = null;
       patch.company = null;
+      // Aspiring profile = exam / admission year / course / target
+      // college / interests. Skills & achievements are not asked.
+      patch.skills = [];
+      patch.achievements = null;
     } else {
       patch.target_college_id = null;
       patch.target_exam = null;

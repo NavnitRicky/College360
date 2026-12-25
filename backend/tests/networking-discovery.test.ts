@@ -185,7 +185,7 @@ test('followers/following lists carry mutuals for a signed-in viewer', async () 
   assert.equal(r.body.data[0].mutual_connections.people[0].full_name, 'Esha Mutual');
 });
 
-test('PUT /api/profile/me saves aspiring fields, dedupes skills, validates targets', async () => {
+test('PUT /api/profile/me saves aspiring fields, clears skills, validates targets', async () => {
   let r = await call(
     baseUrl,
     '/api/profile/me',
@@ -201,7 +201,7 @@ test('PUT /api/profile/me saves aspiring fields, dedupes skills, validates targe
   assert.equal(r.status, 200);
   assert.equal(r.body.member_type, 'aspiring_student');
   assert.equal(r.body.target_exam, 'NEET');
-  assert.deepEqual(r.body.skills, ['Physics', 'Chemistry']);
+  assert.deepEqual(r.body.skills, []); // aspiring: skills not asked, cleared server-side
   assert.deepEqual(r.body.interests, ['Coding']);
 
   r = await call(baseUrl, '/api/profile/me', reqGet(USER_D));

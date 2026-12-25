@@ -191,9 +191,9 @@ export function NetworkPage() {
                         <BadgeCheck className="h-3.5 w-3.5" aria-hidden /> Verified student
                       </Badge>
                     )}
-                    {s.skills.slice(0, 3).map((skill) => (
-                      <Badge key={skill} tone="outline">
-                        {skill}
+                    {(s.member_type === 'aspiring_student' ? (s.interests ?? []) : s.skills).slice(0, 3).map((tag) => (
+                      <Badge key={tag} tone="outline">
+                        {tag}
                       </Badge>
                     ))}
                   </div>

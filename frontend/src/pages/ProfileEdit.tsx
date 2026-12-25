@@ -322,9 +322,9 @@ export function ProfileEditPage() {
         academic_year: values.member_type === 'current_student' ? values.academic_year ?? null : null,
         graduation_year: values.member_type === 'aspiring_student' ? null : values.graduation_year ?? null,
         bio: values.bio?.trim() || null,
-        skills: splitList(values.skills),
+        skills: values.member_type === 'aspiring_student' ? [] : splitList(values.skills),
         interests: splitList(values.interests),
-        achievements: values.achievements?.trim() || null,
+        achievements: values.member_type === 'aspiring_student' ? null : values.achievements?.trim() || null,
         avatar_url: values.avatar_url?.trim() || null,
         is_public: values.is_public,
         member_type: values.member_type,
@@ -449,8 +449,9 @@ export function ProfileEditPage() {
       </p>
 
       <form onSubmit={handleSubmit(onSave)} className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" noValidate>
+        {watchedMemberType !== 'aspiring_student' && (
         <div>
-          <span className="label">Profile photo</span>
+          <span className="label">Profile photo (optional)</span>
           <div className="mt-1 flex flex-wrap items-center gap-3 sm:gap-4">
             <ProfileAvatar
               profile={{ avatar_url: watch('avatar_url')?.trim() || null, full_name: watch('full_name') }}
@@ -501,6 +502,7 @@ export function ProfileEditPage() {
             </p>
           )}
         </div>
+        )}
 
         {hideNameType && (
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
@@ -585,34 +587,14 @@ export function ProfileEditPage() {
         {watch('member_type') === 'aspiring_student' && (
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="pe-target-college" className="label">Target college</label>
-              <Controller
-                name="target_college_id"
-                control={control}
-                render={({ field }) => (
-                  <Select
-                    id="pe-target-college"
-                    value={field.value ?? ''}
-                    onChange={(e) => field.onChange(e.target.value)}
-                    onBlur={field.onBlur}
-                  >
-                    <option value="">No target college selected</option>
-                    {(colleges.data?.data ?? []).map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </Select>
-                )}
-              />
-            </div>
-            <div>
-              <label htmlFor="pe-target-exam" className="label">Preparing for (exam)</label>
+              <label htmlFor="pe-target-exam" className="label">Kaun se exam ki taiyaari kar rahe ho? (Target exam)</label>
               <Controller name="target_exam" control={control} render={({ field }) => (
   <OptionSelect id="pe-target-exam" value={field.value ?? ''} onChange={field.onChange} options={EXAM_OPTIONS} placeholder="Select exam" />
 )} />
               {errors.target_exam && <p className="mt-1 text-sm text-danger">{errors.target_exam.message}</p>}
             </div>
             <div>
-              <label htmlFor="pe-expected-year" className="label">Expected admission year</label>
+              <label htmlFor="pe-expected-year" className="label">Kab admission lena hai? (Expected admission year)</label>
               <Controller name="expected_admission_year" control={control} render={({ field }) => (
                 <OptionSelect id="pe-expected-year" value={field.value ? String(field.value) : ''} onChange={(v) => field.onChange(v ? Number(v) : undefined)} options={[0,1,2,3].map((i) => String(new Date().getFullYear() + i))} placeholder="Select year" allowOther={false} />
               )} />
@@ -622,7 +604,7 @@ export function ProfileEditPage() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="pe-course" className="label">{watchedMemberType === 'aspiring_student' ? 'Course you want to join' : 'Course'}</label>
+            <label htmlFor="pe-course" className="label">{watchedMemberType === 'aspiring_student' ? 'Kaun sa course lena hai? (Course you want to join)' : 'Course'}</label>
             <Controller
               name="course"
               control={control}
@@ -641,6 +623,28 @@ export function ProfileEditPage() {
             )}
             {errors.course && <p className="mt-1 text-sm text-danger">{errors.course.message}</p>}
           </div>
+          {watchedMemberType === 'aspiring_student' && (
+            <div>
+              <label htmlFor="pe-target-college" className="label">Kis college me admission lena hai? (Target college)</label>
+              <Controller
+                name="target_college_id"
+                control={control}
+                render={({ field }) => (
+                  <Select
+                    id="pe-target-college"
+                    value={field.value ?? ''}
+                    onChange={(e) => field.onChange(e.target.value)}
+                    onBlur={field.onBlur}
+                  >
+                    <option value="">No target college selected</option>
+                    {(colleges.data?.data ?? []).map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </Select>
+                )}
+              />
+            </div>
+          )}
           {watchedMemberType !== 'aspiring_student' && (
           <div>
             <label htmlFor="pe-branch" className="label">Branch</label>
@@ -709,33 +713,39 @@ export function ProfileEditPage() {
           </div>
         )}
 
-        <div>
-          <label htmlFor="pe-bio" className="label">Bio</label>
-          <Textarea id="pe-bio" {...register('bio')} placeholder="A short introduction…" maxLength={1000} />
-          {errors.bio && <p className="mt-1 text-sm text-danger">{errors.bio.message}</p>}
-        </div>
-
         <div className="grid gap-4 sm:grid-cols-2">
+          {watchedMemberType !== 'aspiring_student' && (
           <div>
             <label htmlFor="pe-skills" className="label">Skills (comma-separated)</label>
             <Input id="pe-skills" {...register('skills')} placeholder="React, Python, Design (up to 20)" />
           </div>
+          )}
           <div>
-            <label htmlFor="pe-interests" className="label">Interests (comma-separated)</label>
+            <label htmlFor="pe-interests" className="label">Interests (optional, comma-separated)</label>
             <Input id="pe-interests" {...register('interests')} placeholder="Robotics, Music, Cricket (up to 20)" />
           </div>
         </div>
 
         <div>
+          <label htmlFor="pe-bio" className="label">Bio (optional)</label>
+          <Textarea id="pe-bio" {...register('bio')} placeholder="A short introduction…" maxLength={1000} />
+          {errors.bio && <p className="mt-1 text-sm text-danger">{errors.bio.message}</p>}
+        </div>
+
+        {watchedMemberType !== 'aspiring_student' && (
+        <div>
           <label htmlFor="pe-achievements" className="label">Achievements</label>
           <Textarea id="pe-achievements" {...register('achievements')} placeholder="Hackathon wins, scholarships, projects…" maxLength={1000} rows={3} />
         </div>
+        )}
 
+        {watchedMemberType !== 'aspiring_student' && (
         <div>
           <label htmlFor="pe-avatar" className="label">Profile photo URL (optional)</label>
           <Input id="pe-avatar" {...register('avatar_url')} placeholder="https://…" inputMode="url" />
           {errors.avatar_url && <p className="mt-1 text-sm text-danger">{errors.avatar_url.message}</p>}
         </div>
+        )}
 
         <label className="flex min-h-11 cursor-pointer items-start gap-2 py-2 text-sm font-medium text-ink sm:min-h-0 sm:items-center sm:py-0">
           <input type="checkbox" {...register('is_public')} className="mt-0.5 h-5 w-5 shrink-0 accent-royal sm:mt-0 sm:h-4 sm:w-4" />

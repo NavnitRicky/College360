@@ -157,6 +157,10 @@ export function StudentProfilePage() {
                     <dt className="text-slate-600">Preparing for</dt>
                     <dd className="break-words font-semibold text-slate-900">{main.target_exam ?? 'Not listed'}</dd>
                   </div>
+                  <div>
+                    <dt className="text-slate-600">Expected admission year</dt>
+                    <dd className="break-words font-semibold text-slate-900">{main.expected_admission_year ?? 'Not listed'}</dd>
+                  </div>
                 </>
               ) : (
                 <div>
@@ -165,11 +169,12 @@ export function StudentProfilePage() {
                 </div>
               )}
               <div>
-                <dt className="text-slate-600">Course</dt>
+                <dt className="text-slate-600">{main?.member_type === 'aspiring_student' ? 'Course they want to join' : 'Course'}</dt>
                 <dd className="break-words font-semibold text-slate-900">
                   {[main?.course, main?.branch].filter(Boolean).join(' — ') || 'Not listed'}
                 </dd>
               </div>
+              {main?.member_type !== 'aspiring_student' && (<>
               <div>
                 <dt className="text-slate-600">Academic year</dt>
                 <dd className="break-words font-semibold text-slate-900">
@@ -180,10 +185,12 @@ export function StudentProfilePage() {
                 <dt className="text-slate-600">Graduation year</dt>
                 <dd className="break-words font-semibold text-slate-900">{main?.graduation_year ?? 'Not listed'}</dd>
               </div>
+              </>)}
             </dl>
           </section>
 
           <div className="grid gap-6 sm:grid-cols-2">
+            {main?.member_type !== 'aspiring_student' && (
             <section>
               <h2 className="text-lg font-semibold tracking-tight text-slate-900">Skills</h2>
               {(main?.skills ?? []).length === 0 ? (
@@ -196,6 +203,7 @@ export function StudentProfilePage() {
                 </div>
               )}
             </section>
+            )}
             <section>
               <h2 className="text-lg font-semibold tracking-tight text-slate-900">Interests</h2>
               {(main?.interests ?? []).length === 0 ? (

@@ -72,12 +72,14 @@ const COMMON_FIELDS: CompletionField[] = [
 ]
 function completionFieldsFor(memberType: string | null | undefined): CompletionField[] {
   if (memberType === 'aspiring_student') {
+    // Aspiring: only exam, admission year, course, target college and
+    // interests count — no skills/branch/bio/photo penalty.
     return [
-      COMMON_FIELDS[0],
-      { label: 'Target college', filled: (p) => !!p.target_college_id },
       { label: 'Target exam', filled: (p) => !!p.target_exam?.trim() },
-      ...COMMON_FIELDS.slice(1),
       { label: 'Expected admission year', filled: (p) => p.expected_admission_year != null },
+      { label: 'Course you want to join', filled: (p) => !!p.course?.trim() },
+      { label: 'Target college', filled: (p) => !!p.target_college_id },
+      { label: 'Interests', filled: (p) => (p.interests?.length ?? 0) > 0 },
     ]
   }
   if (memberType === 'passed_out' || memberType === 'alumni') {
