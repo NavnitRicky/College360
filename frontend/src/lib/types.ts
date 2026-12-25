@@ -336,6 +336,7 @@ export interface PublicProfile {
   target_college_id: string | null
   target_college_name: string | null
   target_exam: string | null
+  expected_admission_year?: number | null
   course: string | null
   branch: string | null
   academic_year: number | null
@@ -379,6 +380,9 @@ export interface ProfileUpdateInput {
   member_type?: 'current_student' | 'aspiring_student' | 'passed_out'
   target_college_id?: string | null
   target_exam?: string | null
+  expected_admission_year?: number | null
+  current_position?: string | null
+  company?: string | null
 }
 
 export type StudentVerificationStatus = 'pending' | 'approved' | 'rejected' | 'none'

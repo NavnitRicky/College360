@@ -4,6 +4,7 @@
 // a moderator — the page says so honestly instead of promising instant
 // verification.
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { OptionSelect } from '../components/OptionSelect'
 import { BRANCH_OPTIONS, COURSE_OPTIONS, EXAM_OPTIONS, graduationYearOptions } from '../lib/options'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -50,6 +51,21 @@ const profileSchema = z.object({
   member_type: z.enum(['current_student', 'aspiring_student', 'passed_out']),
   target_college_id: z.string().optional(),
   target_exam: z.string().trim().max(100).optional(),
+  expected_admission_year: optionalYear(2000, 2100),
+  current_position: z.string().trim().max(200).optional(),
+  company: z.string().trim().max(200).optional(),
+}).superRefine((v, ctx) => {
+  // Member-type-first logic: current/passed_out must name their college;
+  // aspiring has no enrolled college at all.
+  if (v.member_type !== 'aspiring_student' && !v.college_id) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['college_id'],
+      message: v.member_type === 'passed_out'
+        ? 'Select the college you graduated from.'
+        : 'Select your college, or choose Aspiring student above.',
+    })
+  }
 })
 
 type ProfileValues = z.infer<typeof profileSchema>
@@ -169,6 +185,10 @@ function splitList(value?: string): string[] {
 
 export function ProfileEditPage() {
   const { user, getToken } = useAuth()
+  const [searchParams] = useSearchParams()
+  const typeParam = searchParams.get('type')
+  const initialType = typeParam === 'aspiring_student' || typeParam === 'passed_out' || typeParam === 'current_student'
+    ? typeParam : 'current_student'
   const queryClient = useQueryClient()
   const [saveMsg, setSaveMsg] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -240,9 +260,12 @@ export function ProfileEditPage() {
       achievements: '',
       avatar_url: '',
       is_public: true,
-      member_type: 'current_student',
+      member_type: initialType,
       target_college_id: '',
       target_exam: '',
+      expected_admission_year: undefined,
+      current_position: '',
+      company: '',
     },
   })
 
@@ -267,12 +290,16 @@ export function ProfileEditPage() {
       achievements: p?.achievements ?? '',
       avatar_url: p?.avatar_url ?? '',
       is_public: p?.is_public ?? true,
-      member_type:
-        p?.member_type === 'aspiring_student' || p?.member_type === 'passed_out'
+      member_type: p
+        ? p.member_type === 'aspiring_student' || p.member_type === 'passed_out'
           ? p.member_type
-          : 'current_student',
+          : 'current_student'
+        : initialType,
       target_college_id: p?.target_college_id ?? '',
       target_exam: p?.target_exam ?? '',
+      expected_admission_year: p?.expected_admission_year ?? undefined,
+      current_position: p?.current_position ?? '',
+      company: p?.company ?? '',
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded])
@@ -285,11 +312,11 @@ export function ProfileEditPage() {
     try {
       await api.updateMyProfile(token, {
         full_name: values.full_name.trim(),
-        college_id: values.college_id || null,
+        college_id: values.member_type === 'aspiring_student' ? null : values.college_id || null,
         course: fromOption(values.course, values.course_other),
-        branch: fromOption(values.branch, values.branch_other),
-        academic_year: values.academic_year ?? null,
-        graduation_year: values.graduation_year ?? null,
+        branch: values.member_type === 'aspiring_student' ? null : fromOption(values.branch, values.branch_other),
+        academic_year: values.member_type === 'current_student' ? values.academic_year ?? null : null,
+        graduation_year: values.member_type === 'aspiring_student' ? null : values.graduation_year ?? null,
         bio: values.bio?.trim() || null,
         skills: splitList(values.skills),
         interests: splitList(values.interests),
@@ -299,6 +326,9 @@ export function ProfileEditPage() {
         member_type: values.member_type,
         target_college_id: values.member_type === 'aspiring_student' ? values.target_college_id || null : null,
         target_exam: values.member_type === 'aspiring_student' ? values.target_exam?.trim() || null : null,
+        expected_admission_year: values.member_type === 'aspiring_student' ? values.expected_admission_year ?? null : null,
+        current_position: values.member_type === 'passed_out' ? values.current_position?.trim() || null : null,
+        company: values.member_type === 'passed_out' ? values.company?.trim() || null : null,
       })
       setSaveMsg('Profile saved.')
       await queryClient.invalidateQueries({ queryKey: ['my-profile'] })
@@ -465,8 +495,44 @@ export function ProfileEditPage() {
           {errors.full_name && <p className="mt-1 text-sm text-danger">{errors.full_name.message}</p>}
         </div>
 
+        <fieldset>
+          <legend className="label">I am a… *</legend>
+          <div className="mt-1 grid gap-2 sm:grid-cols-3">
+            {([
+              ['aspiring_student', 'Aspiring student', 'Preparing for admission / exams'],
+              ['current_student', 'Current student', 'Enrolled in a college now'],
+              ['passed_out', 'Passed out', 'Graduated from a college'],
+            ] as const).map(([value, label, hint]) => (
+              <label
+                key={value}
+                className={`flex min-h-11 cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm ${
+                  watchedMemberType === value
+                    ? 'border-[#1E2A78] bg-indigo-50 font-semibold text-slate-900'
+                    : 'border-slate-300 bg-white text-slate-700'
+                }`}
+              >
+                <input
+                  type="radio"
+                  value={value}
+                  {...register('member_type')}
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-[#1E2A78] sm:h-4 sm:w-4"
+                />
+                <span>{label}<span className="block text-xs font-normal text-slate-600">{hint}</span></span>
+              </label>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-slate-600">
+            {watchedMemberType === 'aspiring_student'
+              ? 'You have no enrolled college yet — pick the college you are aiming for below.'
+              : watchedMemberType === 'passed_out'
+                ? 'Pick the college you graduated from below.'
+                : 'Pick the college you study at below.'}
+          </p>
+        </fieldset>
+
+        {watchedMemberType !== 'aspiring_student' && (
         <div>
-          <label htmlFor="pe-college" className="label">College</label>
+          <label htmlFor="pe-college" className="label">{watchedMemberType === 'passed_out' ? 'College you graduated from *' : 'Your college *'}</label>
           <Controller
             name="college_id"
             control={control}
@@ -477,38 +543,17 @@ export function ProfileEditPage() {
                 onChange={(e) => field.onChange(e.target.value)}
                 onBlur={field.onBlur}
               >
-                <option value="">No college selected</option>
+                <option value="">Select your college</option>
                 {(colleges.data?.data ?? []).map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </Select>
             )}
           />
+                  {errors.college_id && <p className="mt-1 text-sm text-danger">{errors.college_id.message}</p>}
         </div>
 
-        <div>
-          <label htmlFor="pe-member-type" className="label">I am a…</label>
-          <Controller
-            name="member_type"
-            control={control}
-            render={({ field }) => (
-              <Select
-                id="pe-member-type"
-                value={field.value}
-                onChange={(e) => field.onChange(e.target.value)}
-                onBlur={field.onBlur}
-              >
-                <option value="current_student">Current student (enrolled in a college)</option>
-                <option value="aspiring_student">Aspiring student (preparing for admission / exams)</option>
-                <option value="passed_out">Passed out (graduated from a college)</option>
-              </Select>
-            )}
-          />
-          <p className="mt-1 text-xs text-slate-600">
-            Aspiring students appear in Discover People with their target college and exam instead
-            of an enrolled college. Passed-out students appear with the college they graduated from.
-          </p>
-        </div>
+        )}
 
         {watch('member_type') === 'aspiring_student' && (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -539,12 +584,18 @@ export function ProfileEditPage() {
 )} />
               {errors.target_exam && <p className="mt-1 text-sm text-danger">{errors.target_exam.message}</p>}
             </div>
+            <div>
+              <label htmlFor="pe-expected-year" className="label">Expected admission year</label>
+              <Controller name="expected_admission_year" control={control} render={({ field }) => (
+                <OptionSelect id="pe-expected-year" value={field.value ? String(field.value) : ''} onChange={(v) => field.onChange(v ? Number(v) : undefined)} options={[0,1,2,3].map((i) => String(new Date().getFullYear() + i))} placeholder="Select year" allowOther={false} />
+              )} />
+            </div>
           </div>
         )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="pe-course" className="label">Course</label>
+            <label htmlFor="pe-course" className="label">{watchedMemberType === 'aspiring_student' ? 'Course you want to join' : 'Course'}</label>
             <Controller
               name="course"
               control={control}
@@ -563,6 +614,7 @@ export function ProfileEditPage() {
             )}
             {errors.course && <p className="mt-1 text-sm text-danger">{errors.course.message}</p>}
           </div>
+          {watchedMemberType !== 'aspiring_student' && (
           <div>
             <label htmlFor="pe-branch" className="label">Branch</label>
             <Controller
@@ -583,29 +635,52 @@ export function ProfileEditPage() {
             )}
             {errors.branch && <p className="mt-1 text-sm text-danger">{errors.branch.message}</p>}
           </div>
+          )}
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="pe-year" className="label">Academic year (1–6)</label>
-            <Controller name="academic_year" control={control} render={({ field }) => (
-              <Select id="pe-year" value={field.value ?? ''} onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)} onBlur={field.onBlur}>
-                <option value="">Select year</option>
-                {[1, 2, 3, 4, 5, 6].map((y) => (
-                  <option key={y} value={y}>Year {y}</option>
-                ))}
-              </Select>
-            )} />
-            {errors.academic_year && <p className="mt-1 text-sm text-danger">{errors.academic_year.message}</p>}
+        {watchedMemberType === 'current_student' && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="pe-year" className="label">Academic year (1–6)</label>
+              <Controller name="academic_year" control={control} render={({ field }) => (
+                <Select id="pe-year" value={field.value ?? ''} onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)} onBlur={field.onBlur}>
+                  <option value="">Select year</option>
+                  {[1, 2, 3, 4, 5, 6].map((y) => (
+                    <option key={y} value={y}>Year {y}</option>
+                  ))}
+                </Select>
+              )} />
+              {errors.academic_year && <p className="mt-1 text-sm text-danger">{errors.academic_year.message}</p>}
+            </div>
+            <div>
+              <label htmlFor="pe-grad" className="label">Graduation year</label>
+              <Controller name="graduation_year" control={control} render={({ field }) => (
+                <OptionSelect id="pe-grad" value={field.value ? String(field.value) : ''} onChange={(v) => field.onChange(v ? Number(v) : undefined)} options={graduationYearOptions()} placeholder="Select graduation year" allowOther={false} />
+              )} />
+              {errors.graduation_year && <p className="mt-1 text-sm text-danger">{errors.graduation_year.message}</p>}
+            </div>
           </div>
-          <div>
-            <label htmlFor="pe-grad" className="label">Graduation year</label>
-            <Controller name="graduation_year" control={control} render={({ field }) => (
-              <OptionSelect id="pe-grad" value={field.value ? String(field.value) : ''} onChange={(v) => field.onChange(v ? Number(v) : undefined)} options={graduationYearOptions()} placeholder="Select graduation year" allowOther={false} />
-            )} />
-            {errors.graduation_year && <p className="mt-1 text-sm text-danger">{errors.graduation_year.message}</p>}
+        )}
+
+        {watchedMemberType === 'passed_out' && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="pe-grad" className="label">Graduation year</label>
+              <Controller name="graduation_year" control={control} render={({ field }) => (
+                <OptionSelect id="pe-grad" value={field.value ? String(field.value) : ''} onChange={(v) => field.onChange(v ? Number(v) : undefined)} options={graduationYearOptions()} placeholder="Select graduation year" allowOther={false} />
+              )} />
+              {errors.graduation_year && <p className="mt-1 text-sm text-danger">{errors.graduation_year.message}</p>}
+            </div>
+            <div>
+              <label htmlFor="pe-position" className="label">Current position (optional)</label>
+              <Input id="pe-position" {...register('current_position')} placeholder="e.g. Software Engineer" />
+            </div>
+            <div>
+              <label htmlFor="pe-company" className="label">Company (optional)</label>
+              <Input id="pe-company" {...register('company')} placeholder="Where you work now" />
+            </div>
           </div>
-        </div>
+        )}
 
         <div>
           <label htmlFor="pe-bio" className="label">Bio</label>

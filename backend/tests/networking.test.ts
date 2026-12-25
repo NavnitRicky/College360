@@ -45,7 +45,7 @@ test.after(async () => {
 
 const PUBLIC_KEYS = new Set([
   'user_id', 'full_name', 'member_type', 'college_id', 'college_name',
-  'target_college_id', 'target_college_name', 'target_exam', 'course', 'branch',
+  'target_college_id', 'target_college_name', 'target_exam', 'expected_admission_year', 'course', 'branch',
   'academic_year', 'graduation_year', 'bio', 'skills', 'interests',
   'achievements', 'avatar_url', 'verified', 'current_position', 'company',
   'mutual_connections',
@@ -175,6 +175,39 @@ test('PUT /api/profile/me upserts and GET /api/profile/me returns it', async () 
 
   r = await call(baseUrl, '/api/profile/me', reqJson('PUT', { full_name: 'A', academic_year: 9 }, USER_A));
   assert.equal(r.status, 400);
+});
+
+test('member-type-first profile logic: aspiring has no enrolled college; current/passed_out require college', async () => {
+  // Aspiring: enrolled college/academic fields are cleared server-side,
+  // target college/exam/expected year are kept.
+  let r = await call(baseUrl, '/api/profile/me', reqJson('PUT', {
+    full_name: 'Aarav Sharma', member_type: 'aspiring_student',
+    college_id: COLLEGE_ID, academic_year: 2, graduation_year: 2027,
+    target_college_id: COLLEGE_ID, target_exam: 'JEE Main', expected_admission_year: 2026,
+  }, USER_A));
+  assert.equal(r.status, 200);
+  assert.equal(r.body.college_id, null);
+  assert.equal(r.body.academic_year, null);
+  assert.equal(r.body.target_exam, 'JEE Main');
+  assert.equal(r.body.expected_admission_year, 2026);
+
+  // Current without a college is rejected with a clear message.
+  r = await call(baseUrl, '/api/profile/me', reqJson('PUT', {
+    full_name: 'Aarav Sharma', member_type: 'current_student', college_id: null,
+  }, USER_A));
+  assert.equal(r.status, 400);
+  assert.match(r.body.error, /Select your college/);
+
+  // Switching to passed_out clears target fields, keeps position/company.
+  r = await call(baseUrl, '/api/profile/me', reqJson('PUT', {
+    full_name: 'Aarav Sharma', member_type: 'passed_out', college_id: COLLEGE_ID,
+    graduation_year: 2024, current_position: 'SDE', company: 'Acme',
+  }, USER_A));
+  assert.equal(r.status, 200);
+  assert.equal(r.body.target_college_id, null);
+  assert.equal(r.body.target_exam, null);
+  assert.equal(r.body.expected_admission_year, null);
+  assert.equal(r.body.current_position, 'SDE');
 });
 
 test('verification: create, duplicate 409, latest status, none', async () => {

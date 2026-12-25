@@ -118,6 +118,7 @@ function emptyPublicProfile(userId: string): Row {
     target_college_id: null,
     target_college_name: null,
     target_exam: null,
+    expected_admission_year: null,
     course: null,
     branch: null,
     academic_year: null,
@@ -159,6 +160,7 @@ export function mapPublicProfile(
     target_college_id: targetCollegeName ? asString(row.target_college_id) : null,
     target_college_name: targetCollegeName ?? null,
     target_exam: asString(row.target_exam),
+    expected_admission_year: asNumber(row.expected_admission_year),
     course: asString(row.course),
     branch: asString(row.branch),
     academic_year: asNumber(row.academic_year),
@@ -169,6 +171,8 @@ export function mapPublicProfile(
     achievements: asString(row.achievements),
     avatar_url: asString(row.avatar_url),
     verified: row.verified === true,
+    current_position: asString(row.current_position),
+    company: asString(row.company),
   };
 }
 

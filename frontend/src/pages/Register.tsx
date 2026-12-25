@@ -6,7 +6,6 @@ import { useState } from 'react'
 import { MailCheck, UserPlus } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
-import { USER_ROLES } from '../lib/types'
 import { Button } from '../components/ui/button'
 import { Input, Select } from '../components/ui/input'
 
@@ -58,7 +57,11 @@ export function RegisterPage() {
     const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } }
     if (data.session) {
       setDone('session')
-      setTimeout(() => navigate('/dashboard'), 2500)
+      // Member-type-first onboarding: complete the profile next, with
+      // the type chosen here preselected.
+      const type = values.role === 'current_student' ? 'current_student'
+        : values.role === 'alumni' ? 'passed_out' : 'aspiring_student'
+      setTimeout(() => navigate(`/profile/edit?type=${type}`), 2500)
     } else {
       setDone('verify')
     }
@@ -99,10 +102,10 @@ export function RegisterPage() {
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" role="status">
           <h2 className="text-lg font-semibold tracking-tight text-slate-900">Account created</h2>
           <p className="mt-2 text-sm text-slate-600">
-            Your account was created and you are signed in. Redirecting to your Dashboard…
+            Your account was created and you are signed in. Next, complete your profile…
           </p>
-          <Link to="/dashboard" className="mt-4 inline-flex min-h-10 items-center font-semibold text-royal hover:underline sm:min-h-0">
-            Go to Dashboard →
+          <Link to="/profile/edit" className="mt-4 inline-flex min-h-10 items-center font-semibold text-royal hover:underline sm:min-h-0">
+            Complete my profile →
           </Link>
         </div>
       ) : done === 'verify' ? (
@@ -112,7 +115,7 @@ export function RegisterPage() {
           <p className="mt-2 text-sm text-slate-600">
             Your account was created. We sent a verification link to{' '}
             <span className="break-all font-semibold text-slate-900">{registeredEmail}</span> — click it to
-            activate your account, then log in. The link expires after an hour.
+            activate your account, then log in and complete your profile. The link expires after an hour.
           </p>
           <p className="mt-2 text-sm text-slate-600">
             No email yet? Check your spam folder, or send a new one:
@@ -161,9 +164,10 @@ export function RegisterPage() {
                   onChange={(e) => field.onChange(e.target.value)}
                   onBlur={field.onBlur}
                 >
-                  {USER_ROLES.map((r) => (
-                    <option key={r.value} value={r.value}>{r.label}</option>
-                  ))}
+                  <option value="student">Aspiring student (preparing for admission / exams)</option>
+                  <option value="current_student">Current student (enrolled in a college)</option>
+                  <option value="alumni">Passed out (graduated from a college)</option>
+                  <option value="parent">Parent</option>
                 </Select>
               )}
             />

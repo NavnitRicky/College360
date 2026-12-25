@@ -89,6 +89,9 @@ const profileBodySchema = z.object({
   member_type: z.enum(['current_student', 'aspiring_student', 'passed_out']).optional(),
   target_college_id: uuidSchema.optional().nullable(),
   target_exam: z.string().trim().min(1).max(100).optional().nullable(),
+  expected_admission_year: z.number().int().min(2000).max(2100).optional().nullable(),
+  current_position: z.string().trim().max(200).optional().nullable(),
+  company: z.string().trim().max(200).optional().nullable(),
 });
 
 type ProfileBody = z.infer<typeof profileBodySchema>;
@@ -103,7 +106,7 @@ profileRouter.put('/me', validateBody(profileBodySchema), async (req: AuthedRequ
   try {
     const { data: existing, error: existingError } = await sb
       .from('student_profiles')
-      .select('user_id, college_id, target_college_id')
+      .select('user_id, college_id, target_college_id, member_type')
       .eq('user_id', req.user!.id)
       .maybeSingle();
     if (existingError) throw existingError;
@@ -146,6 +149,39 @@ profileRouter.put('/me', validateBody(profileBodySchema), async (req: AuthedRequ
           seen.add(norm);
           return true;
         });
+      }
+    }
+    // Member-type-first logic (server-enforced, never trust the form):
+    // aspiring = no enrolled college; current/passed_out = own college
+    // required, no target fields. Switching type clears irrelevant fields.
+    const existingRow = existing as { college_id?: string | null; member_type?: string } | null;
+    const memberType = (patch.member_type as string | undefined) ?? existingRow?.member_type ?? 'current_student';
+    patch.member_type = memberType;
+    if (memberType === 'aspiring_student') {
+      patch.college_id = null;
+      patch.academic_year = null;
+      patch.graduation_year = null;
+      patch.branch = null;
+      patch.current_position = null;
+      patch.company = null;
+    } else {
+      patch.target_college_id = null;
+      patch.target_exam = null;
+      patch.expected_admission_year = null;
+      if (memberType === 'current_student') {
+        patch.current_position = null;
+        patch.company = null;
+      } else {
+        patch.academic_year = null;
+      }
+      const effectiveCollege = 'college_id' in patch ? patch.college_id : existingRow?.college_id;
+      if (!effectiveCollege) {
+        res.status(400).json({
+          error: memberType === 'passed_out'
+            ? 'Select the college you graduated from.'
+            : 'Select your college. If you are preparing for admission, choose Aspiring student instead.',
+        });
+        return;
       }
     }
     if (existing) {
