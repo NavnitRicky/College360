@@ -380,6 +380,8 @@ export function ProfileEditPage() {
   }
 
   const vStatus = verification.data?.status ?? 'none'
+  const watchedMemberType = watch('member_type')
+  const notEnrolled = watchedMemberType === 'aspiring_student' || watchedMemberType === 'passed_out'
 
   if (myProfile.isPending || verification.isPending) {
     return (
@@ -653,8 +655,21 @@ export function ProfileEditPage() {
           <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-royal" aria-hidden /> Enrolment verification
         </h2>
         <p className="mt-1 text-sm text-muted">
-          Verified students get a badge on their profile. Verification is a manual step: a moderator
-          checks your request against your college enrolment — it is not instant.
+          {notEnrolled ? (
+            <>
+              Enrolment verification is only for students{' '}
+              <strong className="font-medium">currently enrolled</strong> at a college — it gives
+              them a verified badge. As an{' '}
+              {watchedMemberType === 'aspiring_student' ? 'aspiring' : 'passed-out'} student there
+              is nothing for you to verify; you can connect with verified students of any college
+              through Student Connect.
+            </>
+          ) : (
+            <>
+              Verified students get a badge on their profile. Verification is a manual step: a
+              moderator checks your request against your college enrolment — it is not instant.
+            </>
+          )}
         </p>
 
         {verification.isError ? (
@@ -671,6 +686,11 @@ export function ProfileEditPage() {
         ) : vStatus === 'pending' ? (
           <p className="mt-3 flex items-start gap-2 text-sm font-semibold text-amber-700">
             <ShieldQuestion className="mt-0.5 h-5 w-5 shrink-0" aria-hidden /> Your verification request is pending review.
+          </p>
+        ) : notEnrolled ? (
+          <p className="mt-3 text-sm text-slate-700">
+            If you are actually enrolled at a college now, change your member type above to
+            “Current student”, save your profile, and verification will become available here.
           </p>
         ) : (
           <div className="mt-4 space-y-3">

@@ -23,6 +23,7 @@ import { useAuth } from '../context/AuthContext'
 import { recordViewed } from '../lib/recentlyViewed'
 import { getCompareIds, toggleCompareId } from '../lib/compare'
 import { Badge } from '../components/ui/badge'
+import { MentorApplyCta } from '../components/MentorApplyCta'
 import { Button } from '../components/ui/button'
 import { Input, Select } from '../components/ui/input'
 import { DemoBadge, DemoBadgeIf } from '../components/DemoBadge'
@@ -1872,12 +1873,7 @@ function StudentConnectTab({ c, slug }: { c: CollegeProfile; slug: string }) {
         <Link to={href} className="btn-primary w-full justify-center text-center sm:w-auto">
           <Users className="h-4 w-4" aria-hidden /> Open Student Connect
         </Link>
-        <Link
-          to={`/student-connect/apply?collegeId=${encodeURIComponent(c.id)}&name=${encodeURIComponent(c.name)}&slug=${encodeURIComponent(c.slug)}&city=${encodeURIComponent(c.city ?? '')}&state=${encodeURIComponent(c.state ?? '')}`}
-          className="btn-secondary w-full justify-center text-center sm:w-auto"
-        >
-          I study here — become a mentor
-        </Link>
+        <MentorApplyCta college={c} className="btn-secondary w-full justify-center text-center sm:w-auto" />
       </div>
     </div>
   )

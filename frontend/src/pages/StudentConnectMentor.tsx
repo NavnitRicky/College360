@@ -32,6 +32,7 @@ import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { setRealtimeAuth } from '../lib/realtimeChat'
 import { ProfileAvatar } from '../components/ProfileAvatar'
+import { MentorApplyCta } from '../components/MentorApplyCta'
 import { ActionDialog } from '../components/ApprovalWidgets'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
@@ -304,9 +305,9 @@ export function StudentConnectMentorPage() {
       <div className="container-x py-8">
         <EmptyState
           title="You are not a Student Connect mentor yet"
-          description="Apply with your college ID, get verified by admin, and your bookings, earnings and free-connect inbox will appear here."
+          description="Verified Student mentors are currently enrolled students whose college ID admin has verified. If you study at a college, apply with your college ID and your bookings, earnings and free-connect inbox will appear here."
           icon={<BadgeCheck className="h-6 w-6" aria-hidden />}
-          action={<Link to="/student-connect/apply" className="btn-primary">Become a mentor</Link>}
+          action={<MentorApplyCta className="btn-primary" />}
         />
       </div>
     )

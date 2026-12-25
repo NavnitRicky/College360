@@ -10,7 +10,6 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
-  BadgeCheck,
   CheckCircle2,
   Clock,
   GraduationCap,
@@ -46,6 +45,7 @@ import {
   type ScMentor,
 } from '../lib/apiStudentConnect'
 import { useAuth } from '../context/AuthContext'
+import { MentorApplyCta } from '../components/MentorApplyCta'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
@@ -187,12 +187,7 @@ export function CollegeStudentConnectPage() {
             )}
           </p>
         </div>
-        <Link
-          to={`/student-connect/apply?collegeId=${encodeURIComponent(c.id)}&name=${encodeURIComponent(c.name)}&slug=${encodeURIComponent(c.slug)}&city=${encodeURIComponent(c.city ?? '')}&state=${encodeURIComponent(c.state ?? '')}`}
-          className="btn-secondary w-full md:w-auto"
-        >
-          <BadgeCheck className="h-4 w-4 shrink-0" aria-hidden /> I study here — become a mentor
-        </Link>
+        <MentorApplyCta college={c} className="btn-secondary w-full md:w-auto" />
       </header>
 
       {summary.isPending ? (
@@ -380,17 +375,10 @@ export function CollegeStudentConnectPage() {
                   description={
                     Object.keys(filters).length > 0
                       ? 'Try widening your filters, or send an open free-connect request to the college.'
-                      : 'Mentors appear here once a current student applies and admin verifies their college ID. If you study here, you can be the first.'
+                      : 'Mentors appear here once a current student of this college applies and admin verifies their college ID.'
                   }
                   icon={<Users className="h-6 w-6" aria-hidden />}
-                  action={
-                    <Link
-                      to={`/student-connect/apply?collegeId=${encodeURIComponent(c.id)}&name=${encodeURIComponent(c.name)}&slug=${encodeURIComponent(c.slug)}&city=${encodeURIComponent(c.city ?? '')}&state=${encodeURIComponent(c.state ?? '')}`}
-                      className="btn-primary"
-                    >
-                      Become a mentor
-                    </Link>
-                  }
+                  action={<MentorApplyCta college={c} className="btn-primary" label="Become a mentor" />}
                 />
               ) : (
                 <>

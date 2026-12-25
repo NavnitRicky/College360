@@ -15,9 +15,12 @@ import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { MentorCard } from '../components/StudentConnectWidgets'
+import { MentorApplyCta } from '../components/MentorApplyCta'
+import { useMyProfile } from '../lib/useMyProfile'
 
 export function StudentConnectPage() {
   const { user } = useAuth()
+  const { notEnrolled, memberType } = useMyProfile()
   const [q, setQ] = useState('')
   const [submittedQ, setSubmittedQ] = useState('')
 
@@ -178,13 +181,13 @@ export function StudentConnectPage() {
           ) : mentors.data.data.length === 0 ? (
             <EmptyState
               title="No verified mentors yet"
-              description="Student Connect mentors appear here once their college ID has been verified by admin. Check back soon, or apply to become one of the first."
-              icon={<Users className="h-6 w-6" aria-hidden />}
-              action={
-                <Link to="/student-connect/apply" className="btn-primary">
-                  Become a mentor
-                </Link>
+              description={
+                notEnrolled
+                  ? 'Student Connect mentors are currently enrolled students whose college ID admin has verified. Check back soon, or open a college above to connect.'
+                  : 'Student Connect mentors appear here once their college ID has been verified by admin. Check back soon, or apply to become one of the first.'
               }
+              icon={<Users className="h-6 w-6" aria-hidden />}
+              action={<MentorApplyCta className="btn-primary" showNote={false} />}
             />
           ) : (
             <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -219,17 +222,34 @@ export function StudentConnectPage() {
       <section className="card mt-10 flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5" aria-labelledby="sc-become-title">
         <div className="min-w-0">
           <h2 id="sc-become-title" className="section-title flex items-center gap-2">
-            <Clock className="h-5 w-5 text-royal" aria-hidden /> Are you a current student?
+            <Clock className="h-5 w-5 text-royal" aria-hidden />{' '}
+            {notEnrolled
+              ? memberType === 'aspiring_student'
+                ? 'You are here to connect, not to verify'
+                : 'Mentors are current students'
+              : 'Are you a current student?'}
           </h2>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-600">
-            Help aspirants choose well and earn from premium consultations. You will need your college
-            ID for verification; an admin reviews every application before you are listed.
+            {notEnrolled ? (
+              <>
+                Verified Student verification is only for students{' '}
+                <strong className="font-medium">currently enrolled</strong> at a college — admin
+                checks their college ID before listing them. As an{' '}
+                {memberType === 'aspiring_student' ? 'aspiring' : 'passed-out'} student you do not
+                need any verification: open your college above and connect with its verified
+                students for free, or book a premium consultation.
+              </>
+            ) : (
+              <>
+                Help aspirants choose well and earn from premium consultations. You will need your
+                college ID for verification; an admin reviews every application before you are
+                listed.
+              </>
+            )}
           </p>
         </div>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none">
-          <Link to="/student-connect/apply" className="btn-primary">
-            Become a mentor
-          </Link>
+          <MentorApplyCta className="btn-primary" showNote={false} />
           {user && (
             <>
               <Link to="/student-connect/my" className="btn-secondary">

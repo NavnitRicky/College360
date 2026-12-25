@@ -269,3 +269,24 @@ test('passed-out members appear in Discover with their college, filterable (022)
   assert.equal(r.status, 200);
   assert.equal(r.body.member_type, 'passed_out');
 });
+
+const USER_H = '88888888-8888-4888-8888-888888888888'; // passed out
+
+test('aspiring and passed-out users cannot request enrolment verification', async () => {
+  fake.seed('student_profiles', [
+    {
+      user_id: USER_H, full_name: 'Hari Passedout', college_id: COLLEGE_ID,
+      member_type: 'passed_out', course: 'B.Tech', branch: 'CSE',
+      academic_year: null, graduation_year: 2024, bio: null, skills: [],
+      interests: [], achievements: null, avatar_url: null, is_public: true, verified: false,
+    },
+  ]);
+  // USER_D is aspiring (seeded in beforeEach).
+  let r = await call(baseUrl, '/api/verification', reqJson('POST', { college_id: COLLEGE2_ID }, USER_D));
+  assert.equal(r.status, 403);
+  r = await call(baseUrl, '/api/verification', reqJson('POST', { college_id: COLLEGE_ID }, USER_H));
+  assert.equal(r.status, 403);
+  // Current student (USER_A, no explicit member_type) still can.
+  r = await call(baseUrl, '/api/verification', reqJson('POST', { college_id: COLLEGE_ID }, USER_A));
+  assert.equal(r.status, 201);
+});

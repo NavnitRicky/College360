@@ -17,6 +17,7 @@ import {
   type SubmissionDocument,
 } from '../lib/apiStudentConnect'
 import { useAuth } from '../context/AuthContext'
+import { useMyProfile } from '../lib/useMyProfile'
 import { DocumentList, DocumentUploader } from '../components/ApprovalWidgets'
 import { ErrorState } from '../components/ErrorState'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
@@ -35,6 +36,7 @@ const splitList = (v: string) =>
 
 export function StudentConnectApplyPage() {
   const { user, getToken } = useAuth()
+  const { profile: myProfile, memberType, notEnrolled, isLoading: profileLoading } = useMyProfile()
   const [params] = useSearchParams()
   const queryClient = useQueryClient()
   const [notice, setNotice] = useState<string | null>(null)
@@ -80,7 +82,7 @@ export function StudentConnectApplyPage() {
     onError: (e) => setNotice(e instanceof Error ? e.message : 'Could not update availability status.'),
   })
 
-  if (me.isPending) {
+  if (me.isPending || profileLoading) {
     return (
       <div className="container-x py-8">
         <LoadingSkeleton lines={6} />
@@ -97,6 +99,57 @@ export function StudentConnectApplyPage() {
 
   const mentor = me.data
   const status = mentor?.verification_status
+
+  // Aspiring / passed-out users are never offered mentor verification:
+  // only currently enrolled students can be Verified Student mentors.
+  // (Backend enforces the same rule with 403 on apply.)
+  if (notEnrolled && !mentor) {
+    return (
+      <div className="container-x py-8">
+        <p className="eyebrow">Verified Student Connect</p>
+        <h1 className="page-title mt-1">Verification is for current students</h1>
+        <section className="card mt-6 max-w-3xl p-4 sm:p-5" aria-labelledby="sc-not-enrolled-title">
+          <h2 id="sc-not-enrolled-title" className="section-title flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-royal" aria-hidden />{' '}
+            {memberType === 'aspiring_student'
+              ? 'You do not need to get verified'
+              : 'Passed-out students cannot become mentors'}
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-slate-700">
+            {memberType === 'aspiring_student' ? (
+              <>
+                Your profile says you are an <strong className="font-medium">aspiring student</strong>{' '}
+                preparing for admission. Verified Student mentors are students{' '}
+                <strong className="font-medium">currently enrolled</strong> at a college whose
+                college ID admin has checked — that verification is for them, not for you. Your
+                action is to connect with them: message a verified student for free, or book a
+                premium consultation.
+              </>
+            ) : (
+              <>
+                Your profile says you have <strong className="font-medium">passed out</strong>.
+                Verified Student mentors must be <strong className="font-medium">currently
+                enrolled</strong> students, so mentor verification does not apply to you. You can
+                still connect with verified students of any college.
+              </>
+            )}
+          </p>
+          <p className="mt-2 text-sm leading-relaxed text-slate-700">
+            If this is wrong and you are currently enrolled at a college, update your member type
+            in your profile first, then come back here.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
+            <Link to="/student-connect" className="btn-primary">
+              Connect with verified students
+            </Link>
+            <Link to="/profile/edit" className="btn-secondary">
+              Update my profile
+            </Link>
+          </div>
+        </section>
+      </div>
+    )
+  }
 
   return (
     <div className="container-x py-8">
@@ -195,20 +248,55 @@ export function StudentConnectApplyPage() {
         </section>
       )}
 
-      {status !== 'suspended' && (
+      {notEnrolled && mentor && (
+        <p className="mt-6 flex max-w-3xl items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-relaxed text-amber-900" role="status">
+          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <span>
+            Your profile now says you are{' '}
+            {memberType === 'aspiring_student' ? 'an aspiring student' : 'passed out'}, so your
+            mentor application cannot be updated — Verified Student mentors must be currently
+            enrolled students. If this is wrong, fix your member type in your profile.
+          </span>
+        </p>
+      )}
+
+      {!notEnrolled &&
+        myProfile?.college_id &&
+        params.get('collegeId') &&
+        myProfile.college_id !== params.get('collegeId') && (
+          <p className="mt-6 flex max-w-3xl items-start gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed text-slate-700" role="status">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-royal" aria-hidden />
+            <span>
+              You can only apply as a mentor for the college you study at
+              {myProfile.college_name ? (
+                <> (<strong className="font-medium">{myProfile.college_name}</strong>)</>
+              ) : null}
+              , not for {params.get('name') ?? 'another college'}. Your college is prefilled below.
+            </span>
+          </p>
+        )}
+
+      {status !== 'suspended' && !notEnrolled && (
         <MentorApplicationForm
           key={mentor?.id ?? 'new'}
           mentor={mentor}
           initialCollege={
-            params.get('collegeId') && params.get('name')
-              ? {
-                  id: params.get('collegeId') as string,
-                  name: params.get('name') as string,
-                  slug: params.get('slug') ?? '',
-                  city: params.get('city') ?? undefined,
-                  state: params.get('state') ?? undefined,
-                }
-              : null
+            // Mentor verification is only for your own enrolled college:
+            // if your profile college differs from the college you came
+            // from, prefill your own college instead.
+            myProfile?.college_id && params.get('collegeId') && myProfile.college_id !== params.get('collegeId')
+              ? { id: myProfile.college_id, name: myProfile.college_name ?? 'Your college', slug: '' }
+              : params.get('collegeId') && params.get('name')
+                ? {
+                    id: params.get('collegeId') as string,
+                    name: params.get('name') as string,
+                    slug: params.get('slug') ?? '',
+                    city: params.get('city') ?? undefined,
+                    state: params.get('state') ?? undefined,
+                  }
+                : myProfile?.college_id
+                  ? { id: myProfile.college_id, name: myProfile.college_name ?? 'Your college', slug: '' }
+                  : null
           }
           onSaved={async (msg) => {
             setNotice(msg)

@@ -509,8 +509,13 @@ export function DashboardPage() {
             links={[
               { to: '/student-connect', label: 'Find a verified student', icon: <BadgeCheck className="h-4 w-4" aria-hidden /> },
               { to: '/student-connect/my', label: 'My bookings & requests', icon: <CalendarClock className="h-4 w-4" aria-hidden /> },
-              { to: '/student-connect/apply', label: 'Become a mentor', icon: <GraduationCap className="h-4 w-4" aria-hidden /> },
-              { to: '/student-connect/mentor', label: 'Mentor dashboard', icon: <UserCheck className="h-4 w-4" aria-hidden /> },
+              // Mentor verification is only for currently enrolled students.
+              ...(profile?.member_type === 'aspiring_student' || profile?.member_type === 'passed_out'
+                ? []
+                : [
+                    { to: '/student-connect/apply', label: 'Become a mentor', icon: <GraduationCap className="h-4 w-4" aria-hidden /> },
+                    { to: '/student-connect/mentor', label: 'Mentor dashboard', icon: <UserCheck className="h-4 w-4" aria-hidden /> },
+                  ]),
             ]}
           />
 

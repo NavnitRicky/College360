@@ -41,6 +41,22 @@ verificationRouter.post('/', validateBody(verificationBodySchema), async (req: A
     // published college (unpublished = 404, as if missing). The
     // college_id is optional, so students at a not-yet-approved
     // college can still request verification without it.
+    // Enrolment verification is only for currently enrolled students:
+    // a profile explicitly marked aspiring/passed_out cannot request it
+    // (same rule as Verified Student Connect mentor apply). No profile
+    // row keeps the old flow — moderator review is the enrolment gate.
+    const { data: myProfile } = await sb
+      .from('student_profiles')
+      .select('member_type')
+      .eq('user_id', req.user!.id)
+      .maybeSingle();
+    const myMemberType = (myProfile as { member_type?: string } | null)?.member_type;
+    if (myMemberType === 'aspiring_student' || myMemberType === 'passed_out') {
+      res.status(403).json({
+        error: 'Enrolment verification is only for currently enrolled students.',
+      });
+      return;
+    }
     if (body.college_id && !(await isPublicCollege(sb, body.college_id))) {
       res.status(404).json({ error: 'College not found' });
       return;
