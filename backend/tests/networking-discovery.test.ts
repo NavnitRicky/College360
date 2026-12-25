@@ -166,9 +166,10 @@ test('mutual connections: blocked pair reports none', async () => {
   fake.seed('student_connections', [
     { id: 'c1', requester_id: USER_A, addressee_id: USER_B, status: 'blocked' },
   ]);
+  // 026: a blocked pair cannot view each other's profile at all (404),
+  // which is stronger than the old "no mutuals" behaviour.
   const r = await call(baseUrl, `/api/students/${USER_B}`, reqGet(USER_A));
-  assert.equal(r.body.mutual_connections.count, 0);
-  assert.deepEqual(r.body.mutual_connections.people, []);
+  assert.equal(r.status, 404);
 });
 
 test('followers/following lists carry mutuals for a signed-in viewer', async () => {

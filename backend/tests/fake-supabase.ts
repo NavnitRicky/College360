@@ -43,6 +43,11 @@ const UNIQUE_KEYS: Record<string, Array<(row: Row) => string | null>> = {
   conversation_participants: [(r) => `cp:${String(r.conversation_id)}|${String(r.user_id)}`],
   saved_colleges: [(r) => `sc:${String(r.user_id)}|${String(r.college_id)}`],
   student_follows: [(r) => `follow:${String(r.follower_id)}|${String(r.following_id)}`],
+  // LinkedIn networking (026)
+  skill_endorsements: [
+    (r) => `endorse:${String(r.profile_user_id)}|${String(r.endorser_id)}|${String(r.skill).toLowerCase()}`,
+  ],
+  user_blocks: [(r) => `block:${String(r.blocker_id)}|${String(r.blocked_id)}`],
   event_registrations: [(r) => `er:${String(r.event_id)}|${String(r.user_id)}`],
   student_verifications: [(r) => (r.status === 'pending' ? `pending:${String(r.user_id)}` : null)],
   // Verified Student Connect (017): one mentor per user, unique weekly

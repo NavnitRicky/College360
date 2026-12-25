@@ -22,7 +22,16 @@ import { z } from 'zod';
 import { getSupabase } from '../lib/supabase';
 import { optionalAuth, requireAuth, type AuthedRequest } from '../lib/auth';
 import { mapCommentWithAuthor, mapPostWithMeta } from '../lib/mappers';
-import { getCollegeNames, getProfilesByUserIds, isPublicCollege, publicProfileFor } from '../lib/networking';
+import {
+  getAcceptedConnectionIds,
+  getBlockedUserIds,
+  getCollegeNames,
+  getProfilesByUserIds,
+  isMissingRelationError,
+  isPublicCollege,
+  publicProfileFor,
+} from '../lib/networking';
+import { notify } from '../lib/notifications';
 import {
   b,
   dbErrorStatus,
@@ -47,7 +56,10 @@ const listQuerySchema = z.object({
   college_id: uuidSchema.optional(),
   course_tag: z.string().trim().max(100).optional(),
   post_type: z.enum(['discussion', 'project', 'question', 'announcement']).optional(),
-  sort: z.enum(['latest', 'trending']).default('latest'),
+  author_id: uuidSchema.optional(),
+  // network = my connections + people I follow first, then everyone else
+  // (LinkedIn-style feed ordering); latest/trending as before.
+  sort: z.enum(['latest', 'trending', 'network']).default('latest'),
   ...paginationSchema,
 });
 
@@ -63,12 +75,153 @@ async function countsByKey(
   const counts = new Map<string, number>();
   if (ids.length === 0) return counts;
   const { data, error } = await sb.from(table).select(keyCol).in(keyCol, ids);
-  if (error) throw error;
+  if (error) {
+    // Pre-026 databases have no shared_post_id column yet: share counts
+    // are honestly zero until the migration runs, feed must not break.
+    if (isMissingRelationError(error)) return counts;
+    throw error;
+  }
   for (const row of ((data ?? []) as unknown as Row[])) {
     const key = row[keyCol] as string;
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return counts;
+}
+
+
+// ---------------------------------------------------------------------------
+// Visibility / block context (026)
+// ---------------------------------------------------------------------------
+interface ViewerContext {
+  acceptedIds: Set<string>;
+  followingIds: Set<string>;
+  blockedIds: Set<string>;
+}
+
+async function viewerContext(sb: Sb, me: string | undefined): Promise<ViewerContext> {
+  if (!me) return { acceptedIds: new Set(), followingIds: new Set(), blockedIds: new Set() };
+  const [acceptedIds, blockedIds, followsRes] = await Promise.all([
+    getAcceptedConnectionIds(sb, me),
+    getBlockedUserIds(sb, me),
+    sb.from('student_follows').select('following_id').eq('follower_id', me).limit(5000),
+  ]);
+  if (followsRes.error) throw followsRes.error;
+  return {
+    acceptedIds,
+    blockedIds,
+    followingIds: new Set(((followsRes.data ?? []) as Row[]).map((r) => r.following_id as string)),
+  };
+}
+
+/** Public posts for everyone; connections posts for author + their accepted
+ * connections; a blocked author's posts are hidden from the pair. */
+function canViewPost(post: Row, me: string | undefined, ctx: ViewerContext): boolean {
+  const authorId = post.author_id as string;
+  if (me && authorId === me) return true;
+  if (me && ctx.blockedIds.has(authorId)) return false;
+  if (post.visibility !== 'connections') return true;
+  return Boolean(me) && ctx.acceptedIds.has(authorId);
+}
+
+async function loadVisiblePost(
+  sb: Sb,
+  postId: string,
+  me: string | undefined,
+): Promise<{ post: Row; ctx: ViewerContext } | null> {
+  const post = await loadPost(sb, postId);
+  if (!post) return null;
+  const ctx = await viewerContext(sb, me);
+  return canViewPost(post, me, ctx) ? { post, ctx } : null;
+}
+
+async function myDisplayName(sb: Sb, userId: string): Promise<string> {
+  const { data } = await sb.from('student_profiles').select('full_name').eq('user_id', userId).maybeSingle();
+  const name = (data as Row | null)?.full_name;
+  return typeof name === 'string' && name.trim() ? name.trim() : 'A College360 member';
+}
+
+/** Attach author, real like/comment/share counts, my flags and the embedded
+ * original for reposts to a page of post rows. */
+async function decoratePosts(sb: Sb, pageRows: Row[], me: string | undefined): Promise<Row[]> {
+  const pageIds = pageRows.map((r) => r.id as string);
+  const sharedIds = [...new Set(pageRows.map((r) => r.shared_post_id as string).filter(Boolean))];
+  const allIds = [...new Set([...pageIds, ...sharedIds])];
+  let sharedRows: Row[] = [];
+  if (sharedIds.length > 0) {
+    const { data, error } = await sb.from('community_posts').select('*').in('id', sharedIds);
+    if (error) throw error;
+    sharedRows = (data ?? []) as Row[];
+  }
+  const [likeCounts, commentCounts, shareCounts] = await Promise.all([
+    countsByKey(sb, 'likes', 'post_id', allIds),
+    countsByKey(sb, 'comments', 'post_id', allIds),
+    countsByKey(sb, 'community_posts', 'shared_post_id', allIds),
+  ]);
+  const authorIds = [
+    ...new Set([...pageRows, ...sharedRows].map((r) => r.author_id as string)),
+  ];
+  const profiles = await getProfilesByUserIds(sb, authorIds);
+  const collegeNames = await getCollegeNames(sb, [
+    ...[...profiles.values()].flatMap((pp) => [
+      pp.student?.college_id as string,
+      pp.student?.target_college_id as string,
+      pp.alumni?.college_id as string,
+    ]),
+    ...[...pageRows, ...sharedRows].map((r) => r.college_id as string),
+  ]);
+  let likedSet = new Set<string>();
+  let bookmarkedSet = new Set<string>();
+  let sharedByMeRoots = new Set<string>();
+  if (me) {
+    const [likedRes, bookmarkedRes, mySharesRes] = await Promise.all([
+      sb.from('likes').select('post_id').eq('user_id', me).in('post_id', pageIds),
+      sb.from('post_bookmarks').select('post_id').eq('user_id', me).in('post_id', pageIds),
+      sb.from('community_posts').select('shared_post_id').eq('author_id', me).in('shared_post_id', allIds),
+    ]);
+    if (likedRes.error) throw likedRes.error;
+    if (bookmarkedRes.error) throw bookmarkedRes.error;
+    if (mySharesRes.error && !isMissingRelationError(mySharesRes.error)) throw mySharesRes.error;
+    likedSet = new Set(((likedRes.data ?? []) as Row[]).map((r) => r.post_id as string));
+    bookmarkedSet = new Set(((bookmarkedRes.data ?? []) as Row[]).map((r) => r.post_id as string));
+    sharedByMeRoots = new Set(
+      ((mySharesRes.data ?? []) as Row[]).map((r) => r.shared_post_id as string),
+    );
+  }
+  const hideCollege = (row: Row): Row =>
+    row.college_id && !collegeNames.has(row.college_id as string) ? { ...row, college_id: null } : row;
+  const sharedById = new Map<string, Row>();
+  for (const row of sharedRows) {
+    sharedById.set(
+      row.id as string,
+      mapPostWithMeta(
+        hideCollege(row),
+        publicProfileFor(row.author_id as string, profiles.get(row.author_id as string), collegeNames),
+        likeCounts.get(row.id as string) ?? 0,
+        commentCounts.get(row.id as string) ?? 0,
+        undefined,
+        undefined,
+        { share_count: shareCounts.get(row.id as string) ?? 0 },
+      ),
+    );
+  }
+  return pageRows.map((row) => {
+    const rootId = (row.shared_post_id as string | null) ?? (row.id as string);
+    return mapPostWithMeta(
+      hideCollege(row),
+      publicProfileFor(row.author_id as string, profiles.get(row.author_id as string), collegeNames),
+      likeCounts.get(row.id as string) ?? 0,
+      commentCounts.get(row.id as string) ?? 0,
+      me ? likedSet.has(row.id as string) : undefined,
+      me ? bookmarkedSet.has(row.id as string) : undefined,
+      {
+        share_count: shareCounts.get(row.id as string) ?? 0,
+        shared_by_me: me ? sharedByMeRoots.has(rootId) : undefined,
+        shared_post: row.shared_post_id
+          ? (sharedById.get(row.shared_post_id as string) ?? null)
+          : null,
+      },
+    );
+  });
 }
 
 postsRouter.get('/', optionalAuth, validateQuery(listQuerySchema), async (req: Request, res: Response) => {
@@ -86,91 +239,51 @@ postsRouter.get('/', optionalAuth, validateQuery(listQuerySchema), async (req: R
       res.json(paginatedResponse([], 0, query.page, query.limit));
       return;
     }
-    let total = 0;
-    {
-      let countQb = sb.from('community_posts').select('id', { count: 'exact', head: true });
-      if (query.college_id) countQb = countQb.eq('college_id', query.college_id);
-      if (query.course_tag) countQb = countQb.eq('course_tag', query.course_tag);
-      if (query.post_type) countQb = countQb.eq('post_type', query.post_type);
-      const { count, error } = await countQb;
-      if (error) throw error;
-      total = count ?? 0;
-    }
-    if (total === 0) {
-      res.json(paginatedResponse([], 0, query.page, query.limit));
-      return;
-    }
+    // Fetch the newest 1000 matching posts, then apply visibility/block
+    // filtering and ordering in memory (same bounded-scan approach the
+    // trending sort already used) so totals never count posts the viewer
+    // cannot see.
+    let qb = sb.from('community_posts').select('*');
+    if (query.college_id) qb = qb.eq('college_id', query.college_id);
+    if (query.course_tag) qb = qb.eq('course_tag', query.course_tag);
+    if (query.post_type) qb = qb.eq('post_type', query.post_type);
+    if (query.author_id) qb = qb.eq('author_id', query.author_id);
+    const { data, error } = await qb.order('created_at', { ascending: false }).limit(1000);
+    if (error) throw error;
+    const ctx = await viewerContext(sb, me);
+    let visible = ((data ?? []) as Row[]).filter((row) => canViewPost(row, me, ctx));
 
-    let pageRows: Row[];
-    if (query.sort === 'latest') {
-      let qb = sb.from('community_posts').select('*');
-      if (query.college_id) qb = qb.eq('college_id', query.college_id);
-      if (query.course_tag) qb = qb.eq('course_tag', query.course_tag);
-      if (query.post_type) qb = qb.eq('post_type', query.post_type);
-      const { from, to } = paginationRange(query.page, query.limit);
-      const { data, error } = await qb.order('created_at', { ascending: false }).range(from, to);
-      if (error) throw error;
-      pageRows = (data ?? []) as Row[];
-    } else {
-      // Trending: score = like_count + comment_count. Fetch the newest
-      // 1000 matching posts, score them, then paginate in memory.
-      let qb = sb.from('community_posts').select('*');
-      if (query.college_id) qb = qb.eq('college_id', query.college_id);
-      if (query.course_tag) qb = qb.eq('course_tag', query.course_tag);
-      if (query.post_type) qb = qb.eq('post_type', query.post_type);
-      const { data, error } = await qb.order('created_at', { ascending: false }).limit(1000);
-      if (error) throw error;
-      const all = (data ?? []) as Row[];
-      const allIds = all.map((r) => r.id as string);
-      const [likes, comments] = await Promise.all([
-        countsByKey(sb, 'likes', 'post_id', allIds),
-        countsByKey(sb, 'comments', 'post_id', allIds),
+    if (query.sort === 'trending') {
+      const ids = visible.map((r) => r.id as string);
+      const [likes, comments, shares] = await Promise.all([
+        countsByKey(sb, 'likes', 'post_id', ids),
+        countsByKey(sb, 'comments', 'post_id', ids),
+        countsByKey(sb, 'community_posts', 'shared_post_id', ids),
       ]);
-      const scored = all
-        .map((r) => ({ row: r, score: (likes.get(r.id as string) ?? 0) + (comments.get(r.id as string) ?? 0) }))
-        .sort((a, b) => b.score - a.score || String(b.row.created_at).localeCompare(String(a.row.created_at)));
-      const { from, to } = paginationRange(query.page, query.limit);
-      pageRows = scored.slice(from, to + 1).map((s) => s.row);
+      visible = visible
+        .map((r) => ({
+          row: r,
+          score:
+            (likes.get(r.id as string) ?? 0) +
+            (comments.get(r.id as string) ?? 0) +
+            (shares.get(r.id as string) ?? 0),
+        }))
+        .sort((a, b) => b.score - a.score || String(b.row.created_at).localeCompare(String(a.row.created_at)))
+        .map((x) => x.row);
+    } else if (query.sort === 'network' && me) {
+      // Connections + following (and my own posts) first, newest first
+      // inside each tier; everyone else after. Logged-out = latest.
+      const inNetwork = (r: Row) =>
+        r.author_id === me ||
+        ctx.acceptedIds.has(r.author_id as string) ||
+        ctx.followingIds.has(r.author_id as string);
+      visible = [...visible.filter(inNetwork), ...visible.filter((r) => !inNetwork(r))];
     }
-
-    const pageIds = pageRows.map((r) => r.id as string);
-    const [likeCounts, commentCounts] = await Promise.all([
-      countsByKey(sb, 'likes', 'post_id', pageIds),
-      countsByKey(sb, 'comments', 'post_id', pageIds),
-    ]);
-    const authorIds = [...new Set(pageRows.map((r) => r.author_id as string))];
-    const profiles = await getProfilesByUserIds(sb, authorIds);
-    const collegeNames = await getCollegeNames(sb, [
-      ...[...profiles.values()].flatMap((p) => [p.student?.college_id as string, p.alumni?.college_id as string]),
-      ...pageRows.map((r) => r.college_id as string),
-    ]);
-    let likedSet = new Set<string>();
-    let bookmarkedSet = new Set<string>();
-    if (me) {
-      const [likedRes, bookmarkedRes] = await Promise.all([
-        sb.from('likes').select('post_id').eq('user_id', me).in('post_id', pageIds),
-        sb.from('post_bookmarks').select('post_id').eq('user_id', me).in('post_id', pageIds),
-      ]);
-      if (likedRes.error) throw likedRes.error;
-      if (bookmarkedRes.error) throw bookmarkedRes.error;
-      likedSet = new Set(((likedRes.data ?? []) as Row[]).map((r) => r.post_id as string));
-      bookmarkedSet = new Set(((bookmarkedRes.data ?? []) as Row[]).map((r) => r.post_id as string));
-    }
-    const data = pageRows.map((row) =>
-      mapPostWithMeta(
-        // A post tied to a since-unpublished college keeps its body
-        // (user content) but loses the college reference publicly.
-        row.college_id && !collegeNames.has(row.college_id as string)
-          ? { ...row, college_id: null }
-          : row,
-        publicProfileFor(row.author_id as string, profiles.get(row.author_id as string), collegeNames),
-        likeCounts.get(row.id as string) ?? 0,
-        commentCounts.get(row.id as string) ?? 0,
-        me ? likedSet.has(row.id as string) : undefined,
-        me ? bookmarkedSet.has(row.id as string) : undefined,
-      ),
-    );
-    res.json(paginatedResponse(data, total, query.page, query.limit));
+    const total = visible.length;
+    const { from, to } = paginationRange(query.page, query.limit);
+    const pageRows = visible.slice(from, to + 1);
+    const decorated = await decoratePosts(sb, pageRows, me);
+    res.json(paginatedResponse(decorated, total, query.page, query.limit));
   } catch (err) {
     const e = err as { code?: string };
     res.status(dbErrorStatus(e)).json({ error: 'Failed to fetch posts' });
@@ -183,6 +296,7 @@ const postBodySchema = z.object({
   course_tag: z.string().trim().max(100).optional().nullable(),
   post_type: z.enum(['discussion', 'project', 'question', 'announcement']).optional().default('discussion'),
   media_url: httpUrlSchema.optional().nullable(),
+  visibility: z.enum(['public', 'connections']).optional().default('public'),
 });
 
 type PostBody = z.infer<typeof postBodySchema>;
@@ -201,7 +315,7 @@ postsRouter.post('/', requireAuth, validateBody(postBodySchema), async (req: Aut
       res.status(404).json({ error: 'College not found' });
       return;
     }
-    const { data, error } = await sb
+    let insertRes = await sb
       .from('community_posts')
       .insert({
         author_id: req.user!.id,
@@ -210,9 +324,31 @@ postsRouter.post('/', requireAuth, validateBody(postBodySchema), async (req: Aut
         post_type: body.post_type,
         body: body.body,
         media_url: body.media_url ?? null,
+        visibility: body.visibility,
       })
       .select()
       .single();
+    if (insertRes.error && isMissingRelationError(insertRes.error)) {
+      if (body.visibility === 'connections') {
+        res.status(503).json({
+          error: 'Connections-only posts are not available yet — migration 026 has not been run.',
+        });
+        return;
+      }
+      insertRes = await sb
+        .from('community_posts')
+        .insert({
+          author_id: req.user!.id,
+          college_id: body.college_id ?? null,
+          course_tag: body.course_tag ?? null,
+          post_type: body.post_type,
+          body: body.body,
+          media_url: body.media_url ?? null,
+        })
+        .select()
+        .single();
+    }
+    const { data, error } = insertRes;
     if (error) throw error;
     const row = data as Row;
     const profiles = await getProfilesByUserIds(sb, [req.user!.id]);
@@ -230,6 +366,7 @@ postsRouter.post('/', requireAuth, validateBody(postBodySchema), async (req: Aut
           0,
           false,
           false,
+          { share_count: 0, shared_by_me: false, shared_post: null },
         ),
       );
   } catch (err) {
@@ -295,11 +432,12 @@ postsRouter.post('/:id/like', requireAuth, async (req: AuthedRequest, res: Respo
   const postId = parseId(req, res);
   if (!postId) return;
   try {
-    const post = await loadPost(sb, postId);
-    if (!post) {
+    const visible = await loadVisiblePost(sb, postId, req.user!.id);
+    if (!visible) {
       res.status(404).json({ error: 'Post not found' });
       return;
     }
+    const post = visible.post;
     const { error } = await sb.from('likes').insert({ post_id: postId, user_id: req.user!.id });
     if (error) {
       if (error.code === '23505') {
@@ -307,6 +445,16 @@ postsRouter.post('/:id/like', requireAuth, async (req: AuthedRequest, res: Respo
         return;
       }
       throw error;
+    }
+    if (post.author_id !== req.user!.id) {
+      const name = await myDisplayName(sb, req.user!.id);
+      await notify(sb, post.author_id as string, {
+        type: 'post_like',
+        title: 'Someone liked your post',
+        body: `${name} liked your post.`,
+        link: `/community#post-${postId}`,
+        metadata: { post_id: postId, from_user_id: req.user!.id },
+      });
     }
     res.status(201).json({ ok: true, like_count: await likeCountFor(sb, postId) });
   } catch (err) {
@@ -324,8 +472,8 @@ postsRouter.delete('/:id/like', requireAuth, async (req: AuthedRequest, res: Res
   const postId = parseId(req, res);
   if (!postId) return;
   try {
-    const post = await loadPost(sb, postId);
-    if (!post) {
+    const visible = await loadVisiblePost(sb, postId, req.user!.id);
+    if (!visible) {
       res.status(404).json({ error: 'Post not found' });
       return;
     }
@@ -356,8 +504,8 @@ postsRouter.post('/:id/bookmark', requireAuth, async (req: AuthedRequest, res: R
   const postId = parseId(req, res);
   if (!postId) return;
   try {
-    const post = await loadPost(sb, postId);
-    if (!post) {
+    const visible = await loadVisiblePost(sb, postId, req.user!.id);
+    if (!visible) {
       res.status(404).json({ error: 'Post not found' });
       return;
     }
@@ -385,8 +533,8 @@ postsRouter.delete('/:id/bookmark', requireAuth, async (req: AuthedRequest, res:
   const postId = parseId(req, res);
   if (!postId) return;
   try {
-    const post = await loadPost(sb, postId);
-    if (!post) {
+    const visible = await loadVisiblePost(sb, postId, req.user!.id);
+    if (!visible) {
       res.status(404).json({ error: 'Post not found' });
       return;
     }
@@ -414,6 +562,7 @@ type CommentsQuery = z.infer<typeof commentsQuerySchema>;
 
 postsRouter.get(
   '/:id/comments',
+  optionalAuth,
   validateQuery(commentsQuerySchema),
   async (req: Request, res: Response) => {
     const sb = getSupabase();
@@ -425,8 +574,8 @@ postsRouter.get(
     if (!postId) return;
     const query = q<CommentsQuery>(req);
     try {
-      const post = await loadPost(sb, postId);
-      if (!post) {
+      const visible = await loadVisiblePost(sb, postId, (req as AuthedRequest).user?.id);
+      if (!visible) {
         res.status(404).json({ error: 'Post not found' });
         return;
       }
@@ -436,7 +585,10 @@ postsRouter.get(
         .eq('post_id', postId)
         .order('created_at', { ascending: true });
       if (error) throw error;
-      const all = (data ?? []) as Row[];
+      const me = (req as AuthedRequest).user?.id;
+      const all = ((data ?? []) as Row[]).filter(
+        (c) => !me || c.author_id === me || !visible.ctx.blockedIds.has(c.author_id as string),
+      );
       const topLevel = all.filter((c) => !c.parent_comment_id);
       const repliesByParent = new Map<string, Row[]>();
       for (const c of all.filter((c) => c.parent_comment_id)) {
@@ -487,11 +639,13 @@ postsRouter.post(
     if (!postId) return;
     const body = b<CommentBody>(req);
     try {
-      const post = await loadPost(sb, postId);
-      if (!post) {
+      const visible = await loadVisiblePost(sb, postId, req.user!.id);
+      if (!visible) {
         res.status(404).json({ error: 'Post not found' });
         return;
       }
+      const post = visible.post;
+      let parentAuthorId: string | null = null;
       if (body.parent_comment_id) {
         const { data: parent, error: parentError } = await sb
           .from('comments')
@@ -507,6 +661,7 @@ postsRouter.post(
           res.status(400).json({ error: 'Parent comment belongs to a different post' });
           return;
         }
+        parentAuthorId = (parent as Row).author_id as string;
       }
       const { data, error } = await sb
         .from('comments')
@@ -520,6 +675,21 @@ postsRouter.post(
         .single();
       if (error) throw error;
       const row = data as Row;
+      {
+        const name = await myDisplayName(sb, req.user!.id);
+        const recipients = new Set<string>();
+        if (post.author_id !== req.user!.id) recipients.add(post.author_id as string);
+        if (parentAuthorId && parentAuthorId !== req.user!.id) recipients.add(parentAuthorId);
+        for (const recipient of recipients) {
+          await notify(sb, recipient, {
+            type: 'post_comment',
+            title: parentAuthorId && recipient === parentAuthorId ? 'New reply to your comment' : 'New comment on your post',
+            body: `${name}: “${body.body.slice(0, 120)}”`,
+            link: `/community#post-${postId}`,
+            metadata: { post_id: postId, comment_id: row.id, from_user_id: req.user!.id },
+          });
+        }
+      }
       const profiles = await getProfilesByUserIds(sb, [req.user!.id]);
       const collegeNames = await getCollegeNames(sb, [
         (profiles.get(req.user!.id)?.student?.college_id as string) ?? '',
@@ -541,6 +711,140 @@ postsRouter.post(
   },
 );
 
+
+// ---------------------------------------------------------------------------
+// Repost / share (026): a repost is a new post row pointing at the root
+// original, with an optional comment. Visibility can never widen: reposting
+// a connections-only post stays connections-only.
+// ---------------------------------------------------------------------------
+const shareBodySchema = z.object({
+  body: z.string().trim().max(5000).optional().nullable(),
+  visibility: z.enum(['public', 'connections']).optional().default('public'),
+});
+
+postsRouter.post(
+  '/:id/share',
+  requireAuth,
+  validateBody(shareBodySchema),
+  async (req: AuthedRequest, res: Response) => {
+    const sb = getSupabase();
+    if (!sb) {
+      serviceUnavailable(res);
+      return;
+    }
+    const postId = parseId(req, res);
+    if (!postId) return;
+    const body = b<{ body?: string | null; visibility: 'public' | 'connections' }>(req);
+    const me = req.user!.id;
+    try {
+      const visible = await loadVisiblePost(sb, postId, me);
+      if (!visible) {
+        res.status(404).json({ error: 'Post not found' });
+        return;
+      }
+      const rootId = (visible.post.shared_post_id as string | null) ?? postId;
+      const root = rootId === postId ? visible.post : await loadPost(sb, rootId);
+      if (!root) {
+        res.status(404).json({ error: 'Post not found' });
+        return;
+      }
+      const { data: existingShares, error: existingErr } = await sb
+        .from('community_posts')
+        .select('id')
+        .eq('author_id', me)
+        .eq('shared_post_id', rootId);
+      if (existingErr) {
+        if (isMissingRelationError(existingErr)) {
+          res.status(503).json({ error: 'Reposting is not available yet — migration 026 has not been run.' });
+          return;
+        }
+        throw existingErr;
+      }
+      if ((existingShares ?? []).length > 0) {
+        res.status(409).json({ error: 'You have already reposted this post' });
+        return;
+      }
+      const visibility =
+        root.visibility === 'connections' ? 'connections' : body.visibility;
+      const { data, error } = await sb
+        .from('community_posts')
+        .insert({
+          author_id: me,
+          college_id: null,
+          course_tag: null,
+          post_type: 'discussion',
+          body: body.body?.trim() ?? '',
+          media_url: null,
+          visibility,
+          shared_post_id: rootId,
+        })
+        .select()
+        .single();
+      if (error) {
+        if (isMissingRelationError(error)) {
+          res.status(503).json({ error: 'Reposting is not available yet — migration 026 has not been run.' });
+          return;
+        }
+        throw error;
+      }
+      const row = data as Row;
+      if (root.author_id !== me) {
+        const name = await myDisplayName(sb, me);
+        await notify(sb, root.author_id as string, {
+          type: 'post_share',
+          title: 'Your post was reposted',
+          body: `${name} reposted your post.`,
+          link: `/community#post-${row.id as string}`,
+          metadata: { post_id: rootId, repost_id: row.id, from_user_id: me },
+        });
+      }
+      const [decorated] = await decoratePosts(sb, [row], me);
+      const shareCount = (await countsByKey(sb, 'community_posts', 'shared_post_id', [rootId])).get(rootId) ?? 0;
+      res.status(201).json({ ...decorated, share_count: shareCount, shared_by_me: true });
+    } catch (err) {
+      const e = err as { code?: string };
+      res.status(dbErrorStatus(e)).json({ error: 'Failed to repost' });
+    }
+  },
+);
+
+postsRouter.delete('/:id/share', requireAuth, async (req: AuthedRequest, res: Response) => {
+  const sb = getSupabase();
+  if (!sb) {
+    serviceUnavailable(res);
+    return;
+  }
+  const postId = parseId(req, res);
+  if (!postId) return;
+  const me = req.user!.id;
+  try {
+    const post = await loadPost(sb, postId);
+    const rootId = post ? ((post.shared_post_id as string | null) ?? postId) : postId;
+    const { data, error } = await sb
+      .from('community_posts')
+      .delete()
+      .eq('author_id', me)
+      .eq('shared_post_id', rootId)
+      .select('id');
+    if (error) {
+      if (isMissingRelationError(error)) {
+        res.status(503).json({ error: 'Reposting is not available yet — migration 026 has not been run.' });
+        return;
+      }
+      throw error;
+    }
+    if (!data || data.length === 0) {
+      res.status(404).json({ error: 'Repost not found' });
+      return;
+    }
+    const shareCount = (await countsByKey(sb, 'community_posts', 'shared_post_id', [rootId])).get(rootId) ?? 0;
+    res.json({ ok: true, share_count: shareCount, shared_by_me: false });
+  } catch (err) {
+    const e = err as { code?: string };
+    res.status(dbErrorStatus(e)).json({ error: 'Failed to remove repost' });
+  }
+});
+
 const reportBodySchema = z.object({ reason: z.string().trim().min(1).max(1000) });
 
 postsRouter.post(
@@ -557,8 +861,8 @@ postsRouter.post(
     if (!postId) return;
     const { reason } = b<{ reason: string }>(req);
     try {
-      const post = await loadPost(sb, postId);
-      if (!post) {
+      const visible = await loadVisiblePost(sb, postId, req.user!.id);
+      if (!visible) {
         res.status(404).json({ error: 'Post not found' });
         return;
       }
@@ -602,8 +906,8 @@ reportsRouter.post('/', requireAuth, validateBody(generalReportBodySchema), asyn
   const body = b<GeneralReportBody>(req);
   try {
     if (body.target_type === 'post') {
-      const post = await loadPost(sb, body.target_id);
-      if (!post) {
+      const visible = await loadVisiblePost(sb, body.target_id, req.user!.id);
+      if (!visible) {
         res.status(404).json({ error: 'Post not found' });
         return;
       }

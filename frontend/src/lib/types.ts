@@ -342,6 +342,10 @@ export interface PublicProfile {
   academic_year: number | null
   graduation_year: number | null
   bio: string | null
+  /** 026 LinkedIn-style rich profile (all optional). */
+  headline?: string | null
+  about?: string | null
+  cover_url?: string | null
   skills: string[]
   interests: string[]
   achievements: string | null
@@ -372,6 +376,9 @@ export interface ProfileUpdateInput {
   academic_year?: number | null
   graduation_year?: number | null
   bio?: string | null
+  headline?: string | null
+  about?: string | null
+  cover_url?: string | null
   skills?: string[]
   interests?: string[]
   achievements?: string | null
@@ -398,26 +405,61 @@ export interface StudentVerification {
   updated_at?: string
 }
 
-export type ConnectionStatus = 'pending' | 'accepted' | 'rejected' | 'blocked'
+export type ConnectionStatus = 'pending' | 'accepted' | 'rejected' | 'blocked' | 'withdrawn' | 'removed'
+
+/** 026: real endorsement rows grouped by skill (connections only). */
+export interface SkillEndorsement {
+  skill: string
+  count: number
+  endorsed_by_me: boolean
+  endorsers: PublicProfile[]
+}
+
+/** 026: People-you-may-know card with real, computed reasons. */
+export interface SuggestedMember extends PublicProfile {
+  suggestion_reasons: string[]
+}
+
+export type ConnectionPairState =
+  | 'none'
+  | 'outgoing'
+  | 'incoming'
+  | 'accepted'
+  | 'blocked_by_me'
+  | 'unavailable'
+  | 'self'
 
 export interface Connection {
   id: string
   requester_id: string
   addressee_id: string
   status: ConnectionStatus
+  /** Optional personal note sent with the request (026). */
+  note?: string | null
   created_at?: string
   updated_at?: string
   other_user_id: string
   other_profile: PublicProfile
+  mutual_connections?: MutualConnections
+}
+
+export interface ConnectionCounts {
+  incoming: number
+  outgoing: number
+  accepted: number
 }
 
 /** GET /api/connections?status=pending — requests split by direction. */
 export interface PendingConnections {
   incoming: Connection[]
   outgoing: Connection[]
+  counts?: ConnectionCounts
+  connection_count?: number
 }
 
-export type ConnectionsResponse = PendingConnections | { data: Connection[] }
+export type ConnectionsResponse =
+  | PendingConnections
+  | { data: Connection[]; counts?: ConnectionCounts; connection_count?: number }
 
 export type MessageMediaType = 'image' | 'video'
 
@@ -484,6 +526,13 @@ export interface CommunityPost {
   comment_count: number
   liked_by_me?: boolean
   bookmarked_by_me?: boolean
+  /** 026: public | connections-only visibility. */
+  visibility?: 'public' | 'connections'
+  /** 026 repost: root original id + embedded original + real counts. */
+  shared_post_id?: string | null
+  shared_post?: CommunityPost | null
+  share_count?: number
+  shared_by_me?: boolean
 }
 
 export interface Comment {

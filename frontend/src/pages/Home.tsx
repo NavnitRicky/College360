@@ -498,7 +498,9 @@ export function HomePage() {
             <div className="grid gap-5 lg:grid-cols-3">
               {(posts.data?.data ?? []).map((p) => (
                 <Link key={p.id} to="/community" className="card-interactive block p-4 sm:p-5">
-                  <p className="line-clamp-3 text-sm leading-relaxed text-slate-900">{p.body}</p>
+                  <p className="line-clamp-3 text-sm leading-relaxed text-slate-900">
+                    {p.body || (p.shared_post ? `Reposted: ${p.shared_post.body}` : 'Reposted a post')}
+                  </p>
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-slate-100 pt-3 text-xs text-slate-600">
                     <span className="min-w-0 break-words font-medium">{profileDisplayName(p.author)}</span>
                     <span className="shrink-0">

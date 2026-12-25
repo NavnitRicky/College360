@@ -124,6 +124,9 @@ function emptyPublicProfile(userId: string): Row {
     academic_year: null,
     graduation_year: null,
     bio: null,
+    headline: null,
+    about: null,
+    cover_url: null,
     skills: [],
     interests: [],
     achievements: null,
@@ -166,6 +169,9 @@ export function mapPublicProfile(
     academic_year: asNumber(row.academic_year),
     graduation_year: asNumber(row.graduation_year),
     bio: asString(row.bio),
+    headline: asString(row.headline),
+    about: asString(row.about),
+    cover_url: asString(row.cover_url),
     skills: row.member_type === 'aspiring_student' ? [] : asStringArray(row.skills),
     interests: asStringArray(row.interests),
     achievements: row.member_type === 'aspiring_student' ? null : asString(row.achievements),
@@ -188,6 +194,9 @@ export function mapAlumniProfile(row: Row | null | undefined, collegeName?: stri
     college_name: collegeName ?? null,
     graduation_year: asNumber(row.graduation_year),
     bio: asString(row.bio),
+    headline: asString(row.headline),
+    about: asString(row.about),
+    cover_url: asString(row.cover_url),
     avatar_url: asString(row.avatar_url),
     verified: row.verified === true,
     current_position: asString(row.current_position),
@@ -240,10 +249,23 @@ export function mapPostWithMeta(
   commentCount: number,
   likedByMe?: boolean,
   bookmarkedByMe?: boolean,
+  share?: { share_count: number; shared_by_me?: boolean; shared_post?: Row | null },
 ): Row {
-  const out: Row = { ...row, author, like_count: likeCount, comment_count: commentCount };
+  const out: Row = {
+    ...row,
+    // Pre-026 rows have no visibility/shared_post_id: default them so the
+    // client contract is stable before and after the migration.
+    visibility: row.visibility === 'connections' ? 'connections' : 'public',
+    shared_post_id: asString(row.shared_post_id),
+    author,
+    like_count: likeCount,
+    comment_count: commentCount,
+    share_count: share?.share_count ?? 0,
+    shared_post: share?.shared_post ?? null,
+  };
   if (likedByMe !== undefined) out.liked_by_me = likedByMe;
   if (bookmarkedByMe !== undefined) out.bookmarked_by_me = bookmarkedByMe;
+  if (share?.shared_by_me !== undefined) out.shared_by_me = share.shared_by_me;
   return out;
 }
 

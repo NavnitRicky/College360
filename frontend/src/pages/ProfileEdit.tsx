@@ -43,6 +43,9 @@ const profileSchema = z.object({
   academic_year: optionalYear(1, 6),
   graduation_year: optionalYear(1900, 2100),
   bio: z.string().trim().max(1000).optional(),
+  headline: z.string().trim().max(120).optional(),
+  about: z.string().trim().max(2000).optional(),
+  cover_url: optionalUrl,
   skills: z.string().max(1000).optional(),
   interests: z.string().max(1000).optional(),
   achievements: z.string().trim().max(1000).optional(),
@@ -259,6 +262,9 @@ export function ProfileEditPage() {
       academic_year: undefined,
       graduation_year: undefined,
       bio: '',
+      headline: '',
+      about: '',
+      cover_url: '',
       skills: '',
       interests: '',
       achievements: '',
@@ -289,6 +295,9 @@ export function ProfileEditPage() {
       academic_year: p?.academic_year ?? undefined,
       graduation_year: p?.graduation_year ?? undefined,
       bio: p?.bio ?? '',
+      headline: p?.headline ?? '',
+      about: p?.about ?? '',
+      cover_url: p?.cover_url ?? '',
       skills: (p?.skills ?? []).join(', '),
       interests: (p?.interests ?? []).join(', '),
       achievements: p?.achievements ?? '',
@@ -322,6 +331,9 @@ export function ProfileEditPage() {
         academic_year: values.member_type === 'current_student' ? values.academic_year ?? null : null,
         graduation_year: values.member_type === 'aspiring_student' ? null : values.graduation_year ?? null,
         bio: values.bio?.trim() || null,
+        headline: values.headline?.trim() || null,
+        about: values.about?.trim() || null,
+        cover_url: values.cover_url?.trim() || null,
         skills: values.member_type === 'aspiring_student' ? [] : splitList(values.skills),
         interests: splitList(values.interests),
         achievements: values.member_type === 'aspiring_student' ? null : values.achievements?.trim() || null,
@@ -727,9 +739,39 @@ export function ProfileEditPage() {
         </div>
 
         <div>
+          <label htmlFor="pe-headline" className="label">Headline (optional)</label>
+          <Input
+            id="pe-headline"
+            {...register('headline')}
+            placeholder={watchedMemberType === 'aspiring_student' ? 'e.g. JEE 2027 aspirant | Target: KL University' : 'e.g. B.Tech CSE @ KL University | React developer'}
+            maxLength={120}
+          />
+          <p className="mt-1 text-xs text-muted">One line under your name, like LinkedIn. Optional for everyone.</p>
+          {errors.headline && <p className="mt-1 text-sm text-danger">{errors.headline.message}</p>}
+        </div>
+
+        <div>
           <label htmlFor="pe-bio" className="label">Bio (optional)</label>
           <Textarea id="pe-bio" {...register('bio')} placeholder="A short introduction…" maxLength={1000} />
           {errors.bio && <p className="mt-1 text-sm text-danger">{errors.bio.message}</p>}
+        </div>
+
+        <div>
+          <label htmlFor="pe-about" className="label">About (optional)</label>
+          <Textarea
+            id="pe-about"
+            {...register('about')}
+            placeholder="Tell your story — interests, goals, projects, what you are looking for on College360…"
+            maxLength={2000}
+            rows={4}
+          />
+          {errors.about && <p className="mt-1 text-sm text-danger">{errors.about.message}</p>}
+        </div>
+
+        <div>
+          <label htmlFor="pe-cover" className="label">Cover banner image URL (optional)</label>
+          <Input id="pe-cover" {...register('cover_url')} placeholder="https://… (wide banner image)" inputMode="url" />
+          {errors.cover_url && <p className="mt-1 text-sm text-danger">{errors.cover_url.message}</p>}
         </div>
 
         {watchedMemberType !== 'aspiring_student' && (

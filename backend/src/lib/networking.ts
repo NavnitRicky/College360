@@ -265,3 +265,81 @@ export async function getMutualConnections(
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// LinkedIn-style networking (026): blocks, accepted-connection sets, counts
+// ---------------------------------------------------------------------------
+
+/** True for "table/column does not exist yet" (migration 026 not run). */
+export function isMissingRelationError(err: unknown): boolean {
+  const e = err as { code?: string; message?: string } | null;
+  if (!e) return false;
+  return (
+    e.code === '42P01' ||
+    e.code === 'PGRST205' ||
+    e.code === '42703' ||
+    /does not exist|schema cache/i.test(e.message ?? '')
+  );
+}
+
+/**
+ * Ids the viewer has a block relationship with, EITHER direction
+ * (user_blocks rows + legacy student_connections status='blocked').
+ * Pre-026 (no user_blocks table) this degrades to the legacy source so
+ * deploying code before running the migration never breaks reads.
+ */
+export async function getBlockedUserIds(sb: Sb, userId: string): Promise<Set<string>> {
+  const out = new Set<string>();
+  const [blocksRes, connReq, connAddr] = await Promise.all([
+    sb.from('user_blocks').select('blocker_id, blocked_id').or(`blocker_id.eq.${userId},blocked_id.eq.${userId}`),
+    sb.from('student_connections').select('addressee_id').eq('requester_id', userId).eq('status', 'blocked'),
+    sb.from('student_connections').select('requester_id').eq('addressee_id', userId).eq('status', 'blocked'),
+  ]);
+  if (blocksRes.error && !isMissingRelationError(blocksRes.error)) throw blocksRes.error;
+  if (connReq.error) throw connReq.error;
+  if (connAddr.error) throw connAddr.error;
+  for (const r of ((blocksRes.data ?? []) as Row[])) {
+    out.add(r.blocker_id === userId ? (r.blocked_id as string) : (r.blocker_id as string));
+  }
+  for (const r of ((connReq.data ?? []) as Row[])) out.add(r.addressee_id as string);
+  for (const r of ((connAddr.data ?? []) as Row[])) out.add(r.requester_id as string);
+  out.delete(userId);
+  return out;
+}
+
+/** True when either user has blocked the other (026 user_blocks or legacy). */
+export async function isBlockedBetween(sb: Sb, a: string, b: string): Promise<boolean> {
+  if (a === b) return false;
+  const conn = await findConnectionBetween(sb, a, b);
+  if (conn && conn.status === 'blocked') return true;
+  const { data, error } = await sb
+    .from('user_blocks')
+    .select('blocker_id, blocked_id')
+    .in('blocker_id', [a, b])
+    .in('blocked_id', [a, b]);
+  if (error) {
+    if (isMissingRelationError(error)) return false;
+    throw error;
+  }
+  return ((data ?? []) as Row[]).some((r) => r.blocker_id !== r.blocked_id);
+}
+
+/** Accepted-connection user ids for one member (real rows only). */
+export async function getAcceptedConnectionIds(sb: Sb, userId: string): Promise<Set<string>> {
+  const [asReq, asAddr] = await Promise.all([
+    sb.from('student_connections').select('addressee_id').eq('requester_id', userId).eq('status', 'accepted'),
+    sb.from('student_connections').select('requester_id').eq('addressee_id', userId).eq('status', 'accepted'),
+  ]);
+  if (asReq.error) throw asReq.error;
+  if (asAddr.error) throw asAddr.error;
+  const out = new Set<string>();
+  for (const r of ((asReq.data ?? []) as Row[])) out.add(r.addressee_id as string);
+  for (const r of ((asAddr.data ?? []) as Row[])) out.add(r.requester_id as string);
+  out.delete(userId);
+  return out;
+}
+
+/** Real accepted-connection count for a profile header. */
+export async function getConnectionCount(sb: Sb, userId: string): Promise<number> {
+  return (await getAcceptedConnectionIds(sb, userId)).size;
+}

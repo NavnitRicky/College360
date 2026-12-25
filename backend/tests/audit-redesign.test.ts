@@ -222,7 +222,7 @@ test('notifications: connection accept notifies the requester; message notifies 
   r = await call(baseUrl, '/api/notifications', reqGet(USER_A));
   assert.equal(r.status, 200);
   assert.equal(r.body.total, 1);
-  assert.equal(r.body.data[0].type, 'connection');
+  assert.equal(r.body.data[0].type, 'connection_accepted'); // 026: distinct types
   assert.match(r.body.data[0].title as string, /accepted/i);
 
   // A starts a conversation and messages B → B gets a message notification.
@@ -233,7 +233,8 @@ test('notifications: connection accept notifies the requester; message notifies 
   assert.equal(r.status, 201);
 
   r = await call(baseUrl, '/api/notifications', reqGet(USER_B));
-  assert.equal(r.body.total, 1);
+  // 026: B also has the earlier connection_request notification.
+  assert.equal(r.body.total, 2);
   assert.equal(r.body.data[0].type, 'message');
   assert.equal(r.body.data[0].body, 'Hello B!');
 });

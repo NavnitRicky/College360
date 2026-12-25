@@ -48,6 +48,7 @@ const PUBLIC_KEYS = new Set([
   'target_college_id', 'target_college_name', 'target_exam', 'expected_admission_year', 'course', 'branch',
   'academic_year', 'graduation_year', 'bio', 'skills', 'interests',
   'achievements', 'avatar_url', 'verified', 'current_position', 'company',
+  'headline', 'about', 'cover_url',
   'mutual_connections',
 ]);
 
@@ -307,14 +308,20 @@ test('connections: reject, block and unblock', async () => {
   r = await call(baseUrl, `/api/connections/${connId}/reject`, reqJson('POST', {}, USER_B));
   assert.equal(r.status, 409);
 
-  // New request after rejection is a 409 too: the row still exists.
+  // 026: a fresh request after rejection revives the pair row to pending.
   r = await call(baseUrl, '/api/connections', reqJson('POST', { addressee_id: USER_B }, USER_A));
-  assert.equal(r.status, 409);
+  assert.equal(r.status, 201);
+  assert.equal(r.body.status, 'pending');
+  // Withdraw it again so the block flow below starts clean.
+  r = await call(baseUrl, `/api/connections/${connId}/withdraw`, reqJson('POST', {}, USER_A));
+  assert.equal(r.status, 200);
+  assert.equal(r.body.status, 'withdrawn');
 
   created = await call(baseUrl, '/api/connections', reqJson('POST', { addressee_id: USER_C }, USER_A));
   const conn2 = created.body.id as string;
 
-  // Either participant can block; unblock returns to accepted.
+  // Either participant can block; only the blocker can unblock, and
+  // unblocking ends the connection (026) — it never re-accepts silently.
   r = await call(baseUrl, `/api/connections/${conn2}/block`, reqJson('POST', {}, USER_A));
   assert.equal(r.status, 200);
   assert.equal(r.body.status, 'blocked');
@@ -323,10 +330,13 @@ test('connections: reject, block and unblock', async () => {
   assert.equal(r.status, 409);
 
   r = await call(baseUrl, `/api/connections/${conn2}/unblock`, reqJson('POST', {}, USER_C));
-  assert.equal(r.status, 200);
-  assert.equal(r.body.status, 'accepted');
+  assert.equal(r.status, 403);
 
-  r = await call(baseUrl, `/api/connections/${conn2}/unblock`, reqJson('POST', {}, USER_C));
+  r = await call(baseUrl, `/api/connections/${conn2}/unblock`, reqJson('POST', {}, USER_A));
+  assert.equal(r.status, 200);
+  assert.equal(r.body.status, 'removed');
+
+  r = await call(baseUrl, `/api/connections/${conn2}/unblock`, reqJson('POST', {}, USER_A));
   assert.equal(r.status, 409);
 
   r = await call(baseUrl, '/api/connections?status=blocked', reqGet(USER_A));

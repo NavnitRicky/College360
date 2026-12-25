@@ -21,7 +21,8 @@ import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { getSupabase } from '../lib/supabase';
 import { optionalAuth, requireAuth, type AuthedRequest } from '../lib/auth';
-import { getCollegeNames, getMutualConnections, getProfilesByUserIds, publicProfileFor } from '../lib/networking';
+import { getCollegeNames, getMutualConnections, getProfilesByUserIds, isBlockedBetween, publicProfileFor } from '../lib/networking';
+import { notify } from '../lib/notifications';
 import {
   dbErrorStatus,
   paginatedResponse,
@@ -94,6 +95,10 @@ followsRouter.post('/:userId/follow', requireAuth, async (req: AuthedRequest, re
       res.status(404).json({ error: 'Student not found' });
       return;
     }
+    if (await isBlockedBetween(sb, me, targetId)) {
+      res.status(403).json({ error: 'You cannot follow this member' });
+      return;
+    }
     if (await followExists(sb, me, targetId)) {
       res.status(409).json({ error: 'You are already following this student' });
       return;
@@ -110,6 +115,19 @@ followsRouter.post('/:userId/follow', requireAuth, async (req: AuthedRequest, re
       }
       throw error;
     }
+    const { data: mine } = await sb
+      .from('student_profiles')
+      .select('full_name')
+      .eq('user_id', me)
+      .maybeSingle();
+    const myName = (mine as Row | null)?.full_name;
+    await notify(sb, targetId, {
+      type: 'follow',
+      title: 'New follower',
+      body: `${typeof myName === 'string' && myName.trim() ? myName.trim() : 'A College360 member'} started following you.`,
+      link: `/network/${me}`,
+      metadata: { from_user_id: me },
+    });
     res.status(201).json(data as Row);
   } catch (err) {
     const e = err as { code?: string };

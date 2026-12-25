@@ -7,7 +7,7 @@ import { OptionSelect } from '../components/OptionSelect'
 import { BRANCH_OPTIONS, COURSE_OPTIONS } from '../lib/options'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheck, Search, Users } from 'lucide-react'
+import { BadgeCheck, Search, Sparkles, Users } from 'lucide-react'
 import { api } from '../lib/api'
 import { ConnectButton, profileDisplayName, profileSummary } from '../components/ConnectButton'
 import { FollowButton } from '../components/FollowButton'
@@ -53,6 +53,16 @@ export function NetworkPage() {
     queryFn: async () => api.listStudents(filters, await getToken()),
   })
 
+  const suggestions = useQuery({
+    queryKey: ['connection-suggestions', user?.id ?? 'anon'],
+    queryFn: async () => {
+      const token = await getToken()
+      if (!token) return { data: [] }
+      return api.connectionSuggestions(token, 6)
+    },
+    enabled: !!user,
+  })
+
   const colleges = useQuery({
     queryKey: ['colleges', 'all-for-filter'],
     queryFn: () => api.listColleges({ limit: 100 }),
@@ -79,6 +89,44 @@ export function NetworkPage() {
         across colleges. Connect to message them, or follow them to keep up with their public
         activity — only public profiles are listed here.
       </p>
+
+      {user && (suggestions.data?.data.length ?? 0) > 0 && (
+        <section className="mt-6" aria-label="People you may know">
+          <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900">
+            <Sparkles className="h-5 w-5 text-royal" aria-hidden /> People you may know
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            Based on your real college, course, target college, exam and mutual connections.
+          </p>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {suggestions.data!.data.map((s) => (
+              <article key={s.user_id} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-all hover:border-slate-300 hover:shadow-md">
+                <div className="flex items-start gap-3">
+                  <ProfileAvatar profile={s} size="md" />
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate font-bold text-ink">
+                      <Link to={`/network/${s.user_id}`} className="hover:underline">{profileDisplayName(s)}</Link>
+                    </h3>
+                    <p className="mt-0.5 break-words text-sm text-muted">{profileSummary(s) || 'Profile details not listed'}</p>
+                  </div>
+                </div>
+                {s.suggestion_reasons.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {s.suggestion_reasons.slice(0, 3).map((reason) => (
+                      <Badge key={reason} tone="blue">{reason}</Badge>
+                    ))}
+                  </div>
+                )}
+                <MutualConnectionsLine mutuals={s.mutual_connections} />
+                <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
+                  <ConnectButton userId={s.user_id} displayName={profileDisplayName(s)} className="flex-1 sm:flex-none" />
+                  <FollowButton userId={s.user_id} className="flex-1 sm:flex-none" />
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       <form
         className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_200px_160px_160px_110px_170px_auto]"
@@ -200,7 +248,7 @@ export function NetworkPage() {
                   {s.bio && <p className="line-clamp-2 text-sm text-muted">{s.bio}</p>}
                   <MutualConnectionsLine mutuals={s.mutual_connections} />
                   <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
-                    <ConnectButton userId={s.user_id} className="flex-1 sm:flex-none" />
+                    <ConnectButton userId={s.user_id} displayName={profileDisplayName(s)} className="flex-1 sm:flex-none" />
                     <FollowButton userId={s.user_id} className="flex-1 sm:flex-none" />
                     <Link to={`/network/${s.user_id}`} className="flex-1 sm:flex-none">
                       <Button variant="outline" size="sm" className="min-h-10 w-full sm:min-h-8 sm:w-auto">

@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell, BellRing, CheckCheck, ExternalLink } from 'lucide-react'
+import { Bell, BellRing, CheckCheck, ExternalLink, Heart, MessageSquare, Repeat2, ThumbsUp, UserCheck, UserPlus, Users } from 'lucide-react'
 import { notificationsApi, type NotificationItem } from '../lib/apiNotifications'
 import { ApiClientError } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
@@ -27,6 +27,29 @@ function timeAgo(iso?: string): string {
   const days = Math.floor(hours / 24)
   if (days < 30) return `${days}d ago`
   return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+function iconForType(type: string | undefined, unread: boolean) {
+  const cls = 'h-4 w-4'
+  switch (type) {
+    case 'connection_request':
+      return <UserPlus className={cls} aria-hidden />
+    case 'connection_accepted':
+    case 'connection':
+      return <UserCheck className={cls} aria-hidden />
+    case 'follow':
+      return <Users className={cls} aria-hidden />
+    case 'post_like':
+      return <Heart className={cls} aria-hidden />
+    case 'post_comment':
+      return <MessageSquare className={cls} aria-hidden />
+    case 'post_share':
+      return <Repeat2 className={cls} aria-hidden />
+    case 'skill_endorsement':
+      return <ThumbsUp className={cls} aria-hidden />
+    default:
+      return unread ? <BellRing className={cls} aria-hidden /> : <Bell className={cls} aria-hidden />
+  }
 }
 
 function NotificationRow({
@@ -51,7 +74,7 @@ function NotificationRow({
           }`}
           aria-hidden
         >
-          {unread ? <BellRing className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
+          {iconForType(item.type, unread)}
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">

@@ -9,7 +9,7 @@ import { OptionSelect } from '../components/OptionSelect'
 import { COURSE_OPTIONS } from '../lib/options'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bookmark, BookmarkCheck, Flag, Heart, MessageSquare, MessagesSquare, Share2, Trash2 } from 'lucide-react'
+import { Bookmark, BookmarkCheck, Flag, Globe, Heart, Link2, Lock, MessageSquare, MessagesSquare, Repeat2, Trash2, Users } from 'lucide-react'
 import { api, ApiClientError } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { profileDisplayName } from '../components/ConnectButton'
@@ -67,8 +67,8 @@ function CommentThread({
   const [error, setError] = useState<string | null>(null)
 
   const comments = useQuery({
-    queryKey: ['comments', post.id],
-    queryFn: () => api.listComments(post.id, 1, 50),
+    queryKey: ['comments', post.id, user?.id ?? 'anon'],
+    queryFn: async () => api.listComments(post.id, 1, 50, await getToken()),
   })
 
   const submit = async (body: string, parentId: string | null) => {
@@ -263,6 +263,11 @@ function PostCard({ post, onLoginNeeded }: { post: CommunityPost; onLoginNeeded:
   const [likeCount, setLikeCount] = useState(post.like_count)
   const [bookmarked, setBookmarked] = useState(post.bookmarked_by_me ?? false)
   const [shareMsg, setShareMsg] = useState<string | null>(null)
+  const [repostOpen, setRepostOpen] = useState(false)
+  const [repostBody, setRepostBody] = useState('')
+  const [repostVisibility, setRepostVisibility] = useState<'public' | 'connections'>('public')
+  const [shareCount, setShareCount] = useState(post.share_count ?? 0)
+  const [sharedByMe, setSharedByMe] = useState(post.shared_by_me ?? false)
 
   /** Share copies a real link to this post (anchored on the feed) and
    * uses the native share sheet where the device offers one. A
@@ -285,6 +290,52 @@ function PostCard({ post, onLoginNeeded }: { post: CommunityPost; onLoginNeeded:
       setShareMsg('Link copied to clipboard.')
     } catch {
       setShareMsg(`Copy this link: ${url}`)
+    }
+  }
+
+  const rootPostId = post.shared_post_id ?? post.id
+
+  const toggleRepost = async () => {
+    const token = await requireLogin()
+    if (!token) return
+    if (!sharedByMe) {
+      setRepostOpen(true)
+      return
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await api.unsharePost(token, rootPostId)
+      setShareCount(res.share_count)
+      setSharedByMe(false)
+      await queryClient.invalidateQueries({ queryKey: ['posts'] })
+    } catch (e) {
+      setError(e instanceof ApiClientError ? e.message : 'That did not work. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const submitRepost = async () => {
+    const token = await requireLogin()
+    if (!token) return
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await api.sharePost(token, rootPostId, {
+        body: repostBody.trim() || null,
+        visibility: repostVisibility,
+      })
+      setShareCount(res.share_count ?? shareCount + 1)
+      setSharedByMe(true)
+      setRepostOpen(false)
+      setRepostBody('')
+      await queryClient.invalidateQueries({ queryKey: ['posts'] })
+    } catch (e) {
+      setError(e instanceof ApiClientError ? e.message : 'Repost failed. Please try again.')
+      setRepostOpen(false)
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -387,17 +438,50 @@ function PostCard({ post, onLoginNeeded }: { post: CommunityPost; onLoginNeeded:
             </Link>
             <span className="ml-2 text-xs text-muted">{timeAgo(post.created_at)}</span>
           </p>
-          {post.author.college_name && <p className="break-words text-xs text-muted">{post.author.college_name}</p>}
+          {(post.author.headline || post.author.college_name) && (
+            <p className="break-words text-xs text-muted">{post.author.headline || post.author.college_name}</p>
+          )}
         </div>
         <span className="flex max-w-full flex-wrap justify-end gap-2 max-sm:order-3 max-sm:w-full max-sm:justify-start max-sm:pl-[52px]">
           {post.post_type && (
             <Badge tone="blue">{post.post_type}</Badge>
           )}
           {post.course_tag && <Badge tone="violet">{post.course_tag}</Badge>}
+          {post.visibility === 'connections' ? (
+            <Badge tone="amber"><Users className="h-3 w-3" aria-hidden /> Connections only</Badge>
+          ) : (
+            <Badge tone="outline"><Globe className="h-3 w-3" aria-hidden /> Public</Badge>
+          )}
         </span>
       </div>
 
-      <p className="mt-3 whitespace-pre-wrap break-words leading-relaxed text-ink [overflow-wrap:anywhere]">{post.body}</p>
+      {post.body && (
+        <p className="mt-3 whitespace-pre-wrap break-words leading-relaxed text-ink [overflow-wrap:anywhere]">{post.body}</p>
+      )}
+      {post.media_url && (
+        <img src={post.media_url} alt="" className="mt-3 max-h-96 w-full rounded-xl object-cover" loading="lazy" />
+      )}
+      {post.shared_post && (
+        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+            <Repeat2 className="h-3.5 w-3.5" aria-hidden /> Reposted from{' '}
+            <Link to={`/network/${post.shared_post.author.user_id}`} className="text-royal hover:underline">
+              {profileDisplayName(post.shared_post.author)}
+            </Link>
+          </p>
+          {post.shared_post.body && (
+            <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-ink [overflow-wrap:anywhere]">{post.shared_post.body}</p>
+          )}
+          {post.shared_post.media_url && (
+            <img src={post.shared_post.media_url} alt="" className="mt-2 max-h-80 w-full rounded-lg object-cover" loading="lazy" />
+          )}
+        </div>
+      )}
+      {post.shared_post_id && !post.shared_post && (
+        <p className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-muted">
+          The original post is no longer available.
+        </p>
+      )}
 
       <div className="mt-4 flex flex-wrap items-center gap-1 border-t border-slate-100 pt-3">
         <Button variant="ghost" size="sm" className="min-h-10 sm:min-h-8 px-2" disabled={busy} onClick={toggleLike} aria-pressed={liked} aria-label={liked ? 'Unlike this post' : 'Like this post'}>
@@ -418,8 +502,12 @@ function PostCard({ post, onLoginNeeded }: { post: CommunityPost; onLoginNeeded:
           {bookmarked ? <BookmarkCheck className="h-4 w-4 text-royal" aria-hidden /> : <Bookmark className="h-4 w-4" aria-hidden />}
           {bookmarked ? 'Saved' : 'Save'}
         </Button>
-        <Button variant="ghost" size="sm" className="min-h-10 sm:min-h-8 px-2" onClick={sharePost} aria-label="Share this post">
-          <Share2 className="h-4 w-4" aria-hidden /> Share
+        <Button variant="ghost" size="sm" className="min-h-10 sm:min-h-8 px-2" disabled={busy} onClick={toggleRepost} aria-pressed={sharedByMe} aria-label={sharedByMe ? 'Undo repost' : 'Repost this post'}>
+          <Repeat2 className={`h-4 w-4 ${sharedByMe ? 'text-royal' : ''}`} aria-hidden />
+          {shareCount} {sharedByMe ? 'Reposted' : shareCount === 1 ? 'repost' : 'reposts'}
+        </Button>
+        <Button variant="ghost" size="sm" className="min-h-10 sm:min-h-8 px-2" onClick={sharePost} aria-label="Copy link to this post">
+          <Link2 className="h-4 w-4" aria-hidden /> Copy link
         </Button>
         <span className="ml-auto flex flex-wrap justify-end gap-1">
           {reportDone ? (
@@ -444,6 +532,48 @@ function PostCard({ post, onLoginNeeded }: { post: CommunityPost; onLoginNeeded:
       )}
 
       {showComments && <CommentThread post={post} onLoginNeeded={onLoginNeeded} />}
+
+      <Dialog open={repostOpen} onClose={() => setRepostOpen(false)} title="Repost this post">
+        <p className="text-sm text-muted">
+          Your repost appears in the feed with the original post attached. Add your thoughts (optional).
+        </p>
+        <div className="mt-3">
+          <label htmlFor={`repost-body-${post.id}`} className="label">Your comment (optional)</label>
+          <Textarea
+            id={`repost-body-${post.id}`}
+            value={repostBody}
+            onChange={(e) => setRepostBody(e.target.value)}
+            placeholder="Why is this worth sharing?"
+            maxLength={5000}
+            rows={3}
+          />
+        </div>
+        <div className="mt-3">
+          <label htmlFor={`repost-visibility-${post.id}`} className="label">Who can see this repost?</label>
+          <Select
+            id={`repost-visibility-${post.id}`}
+            value={post.visibility === 'connections' ? 'connections' : repostVisibility}
+            disabled={post.visibility === 'connections'}
+            onChange={(e) => setRepostVisibility(e.target.value as 'public' | 'connections')}
+          >
+            <option value="public">Everyone (public)</option>
+            <option value="connections">My connections only</option>
+          </Select>
+          {post.visibility === 'connections' && (
+            <p className="mt-1 flex items-center gap-1 text-xs text-muted">
+              <Lock className="h-3 w-3" aria-hidden /> The original is connections-only, so your repost stays connections-only too.
+            </p>
+          )}
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button className="min-h-11 flex-1 sm:min-h-9" disabled={busy} onClick={submitRepost}>
+            {busy ? 'Reposting…' : 'Repost'}
+          </Button>
+          <Button variant="outline" className="min-h-11 flex-1 sm:min-h-9" disabled={busy} onClick={() => setRepostOpen(false)}>
+            Cancel
+          </Button>
+        </div>
+      </Dialog>
 
       <Dialog open={reportOpen} onClose={() => setReportOpen(false)} title="Report this post">
         <form onSubmit={submitReport} className="space-y-3">
@@ -484,12 +614,14 @@ export function CommunityPage() {
   const [collegeId, setCollegeId] = useState('')
   const [courseTag, setCourseTag] = useState('')
   const [postType, setPostType] = useState<PostType | ''>('')
-  const [sort, setSort] = useState<'latest' | 'trending'>('latest')
+  const [sort, setSort] = useState<'latest' | 'trending' | 'network'>('latest')
   const [page, setPage] = useState(1)
   const [body, setBody] = useState('')
   const [postCollegeId, setPostCollegeId] = useState('')
   const [postCourseTag, setPostCourseTag] = useState('')
   const [postPostType, setPostPostType] = useState<PostType>('discussion')
+  const [postVisibility, setPostVisibility] = useState<'public' | 'connections'>('public')
+  const [postMediaUrl, setPostMediaUrl] = useState('')
   const [posting, setPosting] = useState(false)
   const [postError, setPostError] = useState<string | null>(null)
   const [loginPrompt, setLoginPrompt] = useState(false)
@@ -527,11 +659,15 @@ export function CommunityPage() {
         college_id: postCollegeId || null,
         course_tag: postCourseTag.trim() || null,
         post_type: postPostType,
+        visibility: postVisibility,
+        media_url: postMediaUrl.trim() || null,
       })
       setBody('')
       setPostCollegeId('')
       setPostCourseTag('')
       setPostPostType('discussion')
+      setPostVisibility('public')
+      setPostMediaUrl('')
       setPage(1)
       await queryClient.invalidateQueries({ queryKey: ['posts'] })
     } catch (err) {
@@ -584,6 +720,23 @@ export function CommunityPage() {
               <div className="sm:w-56">
                 <OptionSelect value={postCourseTag} onChange={setPostCourseTag} options={COURSE_OPTIONS} placeholder="Course tag (optional)" ariaLabel="Course tag (optional)" />
               </div>
+              <Select
+                value={postVisibility}
+                onChange={(e) => setPostVisibility(e.target.value as 'public' | 'connections')}
+                aria-label="Who can see this post"
+                className="sm:w-52"
+              >
+                <option value="public">Everyone (public)</option>
+                <option value="connections">My connections only</option>
+              </Select>
+              <Input
+                value={postMediaUrl}
+                onChange={(e) => setPostMediaUrl(e.target.value)}
+                placeholder="Photo URL (optional) https://…"
+                aria-label="Photo URL (optional)"
+                inputMode="url"
+                className="sm:w-64"
+              />
               <Button type="submit" disabled={posting || body.trim().length === 0} className="w-full sm:ml-auto sm:w-auto">
                 {posting ? 'Posting…' : 'Post'}
               </Button>
@@ -643,12 +796,13 @@ export function CommunityPage() {
             id="community-sort"
             value={sort}
             onChange={(e) => {
-              setSort(e.target.value as 'latest' | 'trending')
+              setSort(e.target.value as 'latest' | 'trending' | 'network')
               setPage(1)
             }}
-            className="min-w-0 flex-1 sm:w-36 sm:flex-none"
+            className="min-w-0 flex-1 sm:w-44 sm:flex-none"
           >
             <option value="latest">Latest</option>
+            <option value="network">My network first</option>
             <option value="trending">Trending</option>
           </Select>
         </div>

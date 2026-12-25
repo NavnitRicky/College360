@@ -33,7 +33,7 @@ import { z } from 'zod';
 import { getSupabase } from '../lib/supabase';
 import { notify } from '../lib/notifications';
 import { requireAuth, type AuthedRequest } from '../lib/auth';
-import { findConnectionBetween, getCollegeNames, getProfilesByUserIds, publicProfileFor } from '../lib/networking';
+import { findConnectionBetween, getCollegeNames, getProfilesByUserIds, isBlockedBetween, publicProfileFor } from '../lib/networking';
 import {
   b,
   dbErrorStatus,
@@ -465,7 +465,7 @@ conversationsRouter.post('/', validateBody(createBodySchema), async (req: Authed
   }
   try {
     const conn = await findConnectionBetween(sb, me, user_id);
-    if (conn && conn.status === 'blocked') {
+    if ((conn && conn.status === 'blocked') || (await isBlockedBetween(sb, me, user_id))) {
       res.status(403).json({ error: 'Conversation blocked' });
       return;
     }
@@ -798,7 +798,7 @@ conversationsRouter.post(
         const otherId = p.user_id as string;
         if (otherId === me) continue;
         const conn = await findConnectionBetween(sb, me, otherId);
-        if (conn && conn.status === 'blocked') {
+        if ((conn && conn.status === 'blocked') || (await isBlockedBetween(sb, me, otherId))) {
           res.status(403).json({ error: 'You are blocked from messaging this user' });
           return;
         }

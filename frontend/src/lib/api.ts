@@ -11,6 +11,7 @@ import type {
   Comment,
   CommunityPost,
   Connection,
+  ConnectionPairState,
   ConnectionsResponse,
   Conversation,
   Course,
@@ -24,7 +25,9 @@ import type {
   Review,
   SavedComparison,
   Scholarship,
+  SkillEndorsement,
   StudentVerification,
+  SuggestedMember,
 } from './types'
 
 export const API_URL =
@@ -226,8 +229,22 @@ export const api = {
       alumni: PublicProfile | null
       followers_count: number
       following_count: number
+      connection_count: number
+      skill_endorsements: SkillEndorsement[]
       mutual_connections: { count: number; people: PublicProfile[] } | null
     }>(`/api/students/${encodeURIComponent(userId)}`, token ? { headers: authHeaders(token) } : undefined),
+
+  endorseSkill: (token: string, userId: string, skill: string) =>
+    request<{ ok: boolean; skill: string; count: number; endorsed_by_me: boolean }>(
+      `/api/students/${encodeURIComponent(userId)}/endorse`,
+      { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ skill }) },
+    ),
+
+  unendorseSkill: (token: string, userId: string, skill: string) =>
+    request<{ ok: boolean; skill: string; count: number; endorsed_by_me: boolean }>(
+      `/api/students/${encodeURIComponent(userId)}/unendorse`,
+      { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ skill }) },
+    ),
 
   // Own profile (auth). GET returns 404 when the caller has no profile yet.
   getMyProfile: (token: string) =>
@@ -259,11 +276,42 @@ export const api = {
       headers: authHeaders(token),
     }),
 
-  sendConnectionRequest: (token: string, addressee_id: string) =>
+  sendConnectionRequest: (token: string, addressee_id: string, note?: string | null) =>
     request<Connection>('/api/connections', {
       method: 'POST',
       headers: authHeaders(token),
-      body: JSON.stringify({ addressee_id }),
+      body: JSON.stringify({ addressee_id, ...(note?.trim() ? { note: note.trim() } : {}) }),
+    }),
+
+  connectionStatus: (token: string, userId: string) =>
+    request<{ state: ConnectionPairState; connection_id: string | null; note?: string | null }>(
+      `/api/connections/status/${encodeURIComponent(userId)}`,
+      { headers: authHeaders(token) },
+    ),
+
+  connectionSuggestions: (token: string, limit = 12) =>
+    request<{ data: SuggestedMember[] }>(`/api/connections/suggestions?limit=${limit}`, {
+      headers: authHeaders(token),
+    }),
+
+  listBlockedUsers: (token: string) =>
+    request<{ data: Array<{ id: string; other_user_id: string; other_profile: PublicProfile; created_at?: string }> }>(
+      '/api/connections/blocked',
+      { headers: authHeaders(token) },
+    ),
+
+  blockUser: (token: string, user_id: string) =>
+    request<{ ok: boolean; state: string }>('/api/connections/block', {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify({ user_id }),
+    }),
+
+  unblockUser: (token: string, user_id: string) =>
+    request<{ ok: boolean; state: string }>('/api/connections/unblock', {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify({ user_id }),
     }),
 
   acceptConnection: (token: string, id: string) =>
@@ -286,6 +334,18 @@ export const api = {
 
   unblockConnection: (token: string, id: string) =>
     request<Connection>(`/api/connections/${encodeURIComponent(id)}/unblock`, {
+      method: 'POST',
+      headers: authHeaders(token),
+    }),
+
+  withdrawConnection: (token: string, id: string) =>
+    request<Connection>(`/api/connections/${encodeURIComponent(id)}/withdraw`, {
+      method: 'POST',
+      headers: authHeaders(token),
+    }),
+
+  removeConnection: (token: string, id: string) =>
+    request<Connection>(`/api/connections/${encodeURIComponent(id)}/remove`, {
       method: 'POST',
       headers: authHeaders(token),
     }),
@@ -358,7 +418,7 @@ export const api = {
   // Community feed (public read; token optional — liked/bookmarked flags
   // only appear when logged in). See backend/src/routes/posts.ts.
   listPosts: (
-    f: { college_id?: string; course_tag?: string; post_type?: 'discussion' | 'project' | 'question' | 'announcement'; sort?: 'latest' | 'trending'; page?: number; limit?: number } = {},
+    f: { college_id?: string; course_tag?: string; post_type?: 'discussion' | 'project' | 'question' | 'announcement'; author_id?: string; sort?: 'latest' | 'trending' | 'network'; page?: number; limit?: number } = {},
     token?: string | null,
   ) =>
     request<Paginated<CommunityPost>>(
@@ -366,7 +426,7 @@ export const api = {
       { headers: authHeaders(token) },
     ),
 
-  createPost: (token: string, input: { body: string; college_id?: string | null; course_tag?: string | null; media_url?: string | null; post_type?: 'discussion' | 'project' | 'question' | 'announcement' }) =>
+  createPost: (token: string, input: { body: string; college_id?: string | null; course_tag?: string | null; media_url?: string | null; post_type?: 'discussion' | 'project' | 'question' | 'announcement'; visibility?: 'public' | 'connections' }) =>
     request<CommunityPost>('/api/posts', {
       method: 'POST',
       headers: authHeaders(token),
@@ -403,9 +463,10 @@ export const api = {
       headers: authHeaders(token),
     }),
 
-  listComments: (postId: string, page = 1, limit = 20) =>
+  listComments: (postId: string, page = 1, limit = 20, token?: string | null) =>
     request<Paginated<Comment>>(
       `/api/posts/${encodeURIComponent(postId)}/comments${toQuery({ page, limit })}`,
+      token ? { headers: authHeaders(token) } : undefined,
     ),
 
   createComment: (token: string, postId: string, input: { body: string; parent_comment_id?: string | null }) =>
@@ -414,6 +475,19 @@ export const api = {
       headers: authHeaders(token),
       body: JSON.stringify(input),
     }),
+
+  sharePost: (token: string, id: string, input: { body?: string | null; visibility?: 'public' | 'connections' } = {}) =>
+    request<CommunityPost>(`/api/posts/${encodeURIComponent(id)}/share`, {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify(input),
+    }),
+
+  unsharePost: (token: string, id: string) =>
+    request<{ ok: boolean; share_count: number; shared_by_me: boolean }>(
+      `/api/posts/${encodeURIComponent(id)}/share`,
+      { method: 'DELETE', headers: authHeaders(token) },
+    ),
 
   reportPost: (token: string, postId: string, reason: string) =>
     request<{ ok: boolean }>(`/api/posts/${encodeURIComponent(postId)}/report`, {

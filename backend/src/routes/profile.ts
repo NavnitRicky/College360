@@ -23,7 +23,7 @@ import { z } from 'zod';
 import { getEnv } from '../config/env';
 import { getSupabase } from '../lib/supabase';
 import { requireAuth, type AuthedRequest } from '../lib/auth';
-import { getCollegeNames, isPublicCollege } from '../lib/networking';
+import { getCollegeNames, isMissingRelationError, isPublicCollege } from '../lib/networking';
 import {
   b,
   dbErrorStatus,
@@ -80,6 +80,11 @@ const profileBodySchema = z.object({
   academic_year: z.number().int().min(1).max(6).optional().nullable(),
   graduation_year: z.number().int().min(1900).max(2100).optional().nullable(),
   bio: z.string().trim().max(1000).optional().nullable(),
+  // 026 LinkedIn-style rich profile: headline + About + cover banner.
+  // Optional for every member type (aspiring included, never required).
+  headline: z.string().trim().max(120).optional().nullable(),
+  about: z.string().trim().max(2000).optional().nullable(),
+  cover_url: httpUrlSchema.optional().nullable(),
   skills: z.array(z.string().trim().min(1).max(100)).max(20).optional(),
   interests: z.array(z.string().trim().min(1).max(100)).max(20).optional(),
   achievements: z.string().trim().max(1000).optional().nullable(),
@@ -205,24 +210,64 @@ profileRouter.put('/me', validateBody(profileBodySchema), async (req: AuthedRequ
         return;
       }
     }
+    // Pre-026 databases have no headline/about/cover_url columns: if the
+    // member actually set one, say so honestly; otherwise retry without
+    // the new fields so profile saving never breaks before the migration.
+    const stripNewFields = (row: Record<string, unknown>) => {
+      const copy = { ...row };
+      delete copy.headline;
+      delete copy.about;
+      delete copy.cover_url;
+      return copy;
+    };
+    const hasNewFieldValue = ['headline', 'about', 'cover_url'].some(
+      (k) => typeof patch[k] === 'string' && (patch[k] as string).trim() !== '',
+    );
     if (existing) {
-      const { data, error } = await sb
+      let res2 = await sb
         .from('student_profiles')
         .update(patch)
         .eq('user_id', req.user!.id)
         .select()
         .single();
-      if (error) throw error;
-      res.json(data);
+      if (res2.error && isMissingRelationError(res2.error)) {
+        if (hasNewFieldValue) {
+          res.status(503).json({
+            error: 'Headline/About/cover are not available yet — migration 026 has not been run.',
+          });
+          return;
+        }
+        res2 = await sb
+          .from('student_profiles')
+          .update(stripNewFields(patch))
+          .eq('user_id', req.user!.id)
+          .select()
+          .single();
+      }
+      if (res2.error) throw res2.error;
+      res.json(res2.data);
       return;
     }
-    const { data, error } = await sb
+    let insertRes = await sb
       .from('student_profiles')
       .insert({ skills: [], interests: [], is_public: true, ...patch })
       .select()
       .single();
-    if (error) throw error;
-    res.json(data);
+    if (insertRes.error && isMissingRelationError(insertRes.error)) {
+      if (hasNewFieldValue) {
+        res.status(503).json({
+          error: 'Headline/About/cover are not available yet — migration 026 has not been run.',
+        });
+        return;
+      }
+      insertRes = await sb
+        .from('student_profiles')
+        .insert(stripNewFields({ skills: [], interests: [], is_public: true, ...patch }))
+        .select()
+        .single();
+    }
+    if (insertRes.error) throw insertRes.error;
+    res.json(insertRes.data);
   } catch (err) {
     const e = err as { code?: string };
     res.status(dbErrorStatus(e)).json({ error: 'Failed to save profile' });
