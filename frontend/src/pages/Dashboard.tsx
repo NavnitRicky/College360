@@ -38,6 +38,7 @@ import { USER_ROLES, type MyProfile } from '../lib/types'
 import { clearRecentlyViewed, getRecentlyViewed } from '../lib/recentlyViewed'
 import { setCompareIds } from '../lib/compare'
 import { profileDisplayName, profileSummary } from '../components/ConnectButton'
+import { useMyMentor } from '../lib/useMyProfile'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
 import { LoadingSkeleton, ListSkeleton } from '../components/LoadingSkeleton'
@@ -157,6 +158,82 @@ function LinkListCard({
             </Link>
           ))}
         </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+
+/**
+ * Two levels, explained plainly: (1) normal profile — community,
+ * networking and messaging, no verification needed; (2) Verified
+ * Student — admin verifies the college ID, only then the student is
+ * listed on their college's Student Connect page and can earn from
+ * premium consultations. Shows the real application state.
+ */
+function EarnAsMentorCard({ memberType }: { memberType: string | null }) {
+  const { mentor, mentorStatus, isLoading } = useMyMentor()
+  if (memberType === 'aspiring_student' || memberType === 'passed_out' || isLoading) return null
+  return (
+    <Card>
+      <CardHeader
+        title="Earn as a Verified Student"
+        subtitle="Your normal profile already works for community, networking and messaging — no verification needed for that. Verification is only for earning."
+      />
+      <CardContent>
+        {mentorStatus === 'approved' ? (
+          <>
+            <p className="flex items-start gap-2 text-sm font-semibold text-green-700">
+              <BadgeCheck className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+              You are a Verified Student{mentor?.college_name ? ` at ${mentor.college_name}` : ''} —
+              listed on your college&apos;s Student Connect page.
+            </p>
+            <Link to="/student-connect/mentor" className="btn-primary mt-4 w-full">
+              Mentor dashboard &amp; earnings
+            </Link>
+          </>
+        ) : mentorStatus === 'pending' ? (
+          <>
+            <p className="text-sm leading-relaxed text-slate-700">
+              <strong className="font-medium">Verification pending.</strong> Admin is checking your
+              college ID. Until approved, your name does not appear in your college&apos;s Verified
+              Student list and you cannot receive free-connect requests or premium bookings.
+            </p>
+            <Link to="/student-connect/apply" className="btn-secondary mt-4 w-full">
+              View application status
+            </Link>
+          </>
+        ) : mentorStatus === 'rejected' || mentorStatus === 'info_requested' ? (
+          <>
+            <p className="text-sm leading-relaxed text-slate-700">
+              <strong className="font-medium">
+                {mentorStatus === 'rejected' ? 'Application not approved.' : 'Admin needs more information.'}
+              </strong>
+              {mentor?.review_reason ? <> Reason: {mentor.review_reason}</> : null} Update your
+              details and resubmit to get listed and start earning.
+            </p>
+            <Link to="/student-connect/apply" className="btn-primary mt-4 w-full">
+              Update &amp; resubmit application
+            </Link>
+          </>
+        ) : mentorStatus === 'suspended' ? (
+          <p className="text-sm leading-relaxed text-slate-700">
+            <strong className="font-medium">Verified Student account suspended.</strong> You are no
+            longer listed{mentor?.review_reason ? <> — {mentor.review_reason}</> : null}. Only an
+            admin can reinstate you.
+          </p>
+        ) : (
+          <>
+            <ol className="list-decimal space-y-1 pl-5 text-sm leading-relaxed text-slate-700">
+              <li>Send a verification request with your college ID.</li>
+              <li>Admin verifies that you study at your college.</li>
+              <li>Your name appears in your college&apos;s Verified Student list — only then can aspirants reach you here, free connect or premium, and you earn from premium.</li>
+            </ol>
+            <Link to="/student-connect/apply" className="btn-primary mt-4 w-full">
+              <BadgeCheck className="h-4 w-4" aria-hidden /> Become a Verified Student &amp; earn
+            </Link>
+          </>
+        )}
       </CardContent>
     </Card>
   )
@@ -567,11 +644,13 @@ export function DashboardPage() {
               ...(profile?.member_type === 'aspiring_student' || profile?.member_type === 'passed_out'
                 ? []
                 : [
-                    { to: '/student-connect/apply', label: 'Become a mentor', icon: <GraduationCap className="h-4 w-4" aria-hidden /> },
+                    { to: '/student-connect/apply', label: 'Become a Verified Student & earn', icon: <GraduationCap className="h-4 w-4" aria-hidden /> },
                     { to: '/student-connect/mentor', label: 'Mentor dashboard', icon: <UserCheck className="h-4 w-4" aria-hidden /> },
                   ]),
             ]}
           />
+
+          <EarnAsMentorCard memberType={memberType} />
 
           <LinkListCard
             title="Your tools"

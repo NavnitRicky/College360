@@ -768,8 +768,15 @@ export function ProfileEditPage() {
             </>
           ) : (
             <>
-              Verified students get a badge on their profile. Verification is a manual step: a
-              moderator checks your request against your college enrolment — it is not instant.
+              This only adds a verified badge to your profile — your normal profile already works
+              for community, networking and messaging without it. A moderator checks your request
+              against your college enrolment; it is not instant. To <strong className="font-medium">earn</strong> as
+              a Verified Student (listed on your college&apos;s Student Connect page for premium
+              consultations), apply separately from{' '}
+              <a href="/student-connect/apply" className="font-medium text-royal hover:underline">
+                Become a Verified Student &amp; earn
+              </a>
+              .
             </>
           )}
         </p>

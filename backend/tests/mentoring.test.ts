@@ -185,6 +185,36 @@ describe('Phase 3 — Mentoring', () => {
     assert.ok(!('email' in res.body.data[0].profile));
   });
 
+  test('unverified mentor is never listed, shown or bookable — free or premium', async () => {
+    db.seed('mentor_profiles', [
+      {
+        user_id: OTHER_USER,
+        course: 'BBA',
+        branch: 'Management',
+        bio: 'Unverified mentor',
+        skills: [],
+        price_15: null,
+        price_30: null,
+        price_60: null,
+        is_mentor: true,
+        verified: false,
+        rating_avg: null,
+        rating_count: 0,
+      },
+    ]);
+    const list = await call(baseUrl, '/api/mentors');
+    assert.equal(list.status, 200);
+    assert.ok(!list.body.data.some((m: { user_id: string }) => m.user_id === OTHER_USER));
+    const detail = await call(baseUrl, `/api/mentors/${OTHER_USER}`);
+    assert.equal(detail.status, 404);
+    const book = await bookSession(STUDENT_USER, OTHER_USER, 30, FUTURE(3 * DAY));
+    assert.equal(book.status, 404);
+    // Clean up so later tests seed their own OTHER_USER mentor row.
+    db.store['mentor_profiles'] = db.store['mentor_profiles'].filter(
+      (m) => m.user_id !== OTHER_USER,
+    );
+  });
+
   test('GET /api/mentors filters by branch and year', async () => {
     const hit = await call(baseUrl, '/api/mentors?branch=Medicine&year=3');
     assert.equal(hit.status, 200);
@@ -274,7 +304,7 @@ describe('Phase 3 — Mentoring', () => {
         price_30: null,
         price_60: null,
         is_mentor: true,
-        verified: false,
+        verified: true,
         rating_avg: null,
         rating_count: 0,
       },

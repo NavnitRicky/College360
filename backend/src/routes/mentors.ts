@@ -153,7 +153,8 @@ mentorsRouter.get('/', validateQuery(mentorsQuerySchema), async (req: Request, r
       res.json(paginatedResponse([], 0, query.page, query.limit));
       return;
     }
-    let qb = sb.from('mentor_profiles').select('*').eq('is_mentor', true);
+    // Free or premium, a mentor's name is listed only when verified.
+    let qb = sb.from('mentor_profiles').select('*').eq('is_mentor', true).eq('verified', true);
     if (query.college) qb = qb.eq('college_id', query.college);
     if (query.branch) qb = qb.ilike('branch', `%${query.branch}%`);
     if (query.year !== undefined) qb = qb.eq('academic_year', query.year);
@@ -335,11 +336,11 @@ mentorsRouter.put('/me', requireAuth, validateBody(mentorProfileBodySchema), asy
   }
   const body = b<MentorProfileBody>(req);
   try {
-    // Audit H3: only verified students/alumni may list as mentors.
-    // Existing mentors may keep updating their profile; the gate applies
-    // to first-time mentor sign-ups only.
+    // Only verified students/alumni may list as mentors — free or
+    // premium. The gate applies on every save, so a revoked verification
+    // cannot keep a listing alive by editing the profile.
     const existing = await loadMentorByUserId(sb, req.user!.id);
-    if (!existing) {
+    {
       const [studentRes, alumniRes, verificationRes] = await Promise.all([
         sb.from('student_profiles').select('verified').eq('user_id', req.user!.id).maybeSingle(),
         sb.from('alumni_profiles').select('verified').eq('user_id', req.user!.id).maybeSingle(),
@@ -375,7 +376,7 @@ mentorsRouter.put('/me', requireAuth, validateBody(mentorProfileBodySchema), asy
       res.status(404).json({ error: 'College not found' });
       return;
     }
-    const row: Record<string, unknown> = { user_id: req.user!.id, is_mentor: true };
+    const row: Record<string, unknown> = { user_id: req.user!.id, is_mentor: true, verified: true };
     for (const key of [
       'college_id',
       'course',
@@ -466,7 +467,7 @@ mentorsRouter.get('/:userId', async (req: Request, res: Response) => {
   if (!userId) return;
   try {
     const mentor = await loadMentorByUserId(sb, userId);
-    if (!mentor || mentor.is_mentor !== true) {
+    if (!mentor || mentor.is_mentor !== true || mentor.verified !== true) {
       res.status(404).json({ error: 'Mentor not found' });
       return;
     }
@@ -544,7 +545,7 @@ mentorsRouter.post(
     }
     try {
       const mentor = await loadMentorByUserId(sb, userId);
-      if (!mentor || mentor.is_mentor !== true) {
+      if (!mentor || mentor.is_mentor !== true || mentor.verified !== true) {
         res.status(404).json({ error: 'Mentor not found' });
         return;
       }

@@ -189,6 +189,11 @@ export function CollegeStudentConnectPage() {
         </div>
         <MentorApplyCta college={c} className="btn-secondary w-full md:w-auto" />
       </header>
+      <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-600">
+        Only admin-verified current students of {c.name} are listed here — for free connect and
+        premium consultations both. Unverified students appear only in the normal Network
+        directory and community, never in this list.
+      </p>
 
       {summary.isPending ? (
         <div className="mt-6">
@@ -378,7 +383,7 @@ export function CollegeStudentConnectPage() {
                       : 'Mentors appear here once a current student of this college applies and admin verifies their college ID.'
                   }
                   icon={<Users className="h-6 w-6" aria-hidden />}
-                  action={<MentorApplyCta college={c} className="btn-primary" label="Become a mentor" />}
+                  action={<MentorApplyCta college={c} className="btn-primary" label="Become a Verified Student & earn" />}
                 />
               ) : (
                 <>

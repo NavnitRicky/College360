@@ -241,9 +241,10 @@ export function StudentConnectPage() {
               </>
             ) : (
               <>
-                Help aspirants choose well and earn from premium consultations. You will need your
-                college ID for verification; an admin reviews every application before you are
-                listed.
+                Your normal profile already works for community, networking and messaging — no
+                verification needed for that. To earn, send a verification request with your college
+                ID; admin reviews it, and only after approval does your name appear in your
+                college&apos;s Verified Student list for premium consultations.
               </>
             )}
           </p>

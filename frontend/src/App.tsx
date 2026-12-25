@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { Header } from './components/Header'
+import { MemberTypeChooser } from './components/MemberTypeChooser'
 import { Footer } from './components/Footer'
 import { LoadingSkeleton } from './components/LoadingSkeleton'
 import { HomePage } from './pages/Home'
@@ -143,6 +144,7 @@ function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
       <ScrollToTop />
+      <MemberTypeChooser />
       <Header />
       <main className="w-full min-w-0 flex-1">{children}</main>
       <Footer />

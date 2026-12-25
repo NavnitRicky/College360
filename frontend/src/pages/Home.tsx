@@ -33,6 +33,12 @@ import { CollegeCardSkeleton, ListSkeleton } from '../components/LoadingSkeleton
 import { Card, CardContent } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
 import { DemoBadgeIf } from '../components/DemoBadge'
+import { useMyProfile, type ProfileMemberType } from '../lib/useMyProfile'
+import {
+  MEMBER_TYPE_LABELS,
+  reopenMemberTypeChooser,
+  useChosenMemberType,
+} from '../lib/memberTypeChoice'
 
 const FAQS = [
   {
@@ -122,6 +128,79 @@ const VERIFICATION_STATES = [
   { status: 'Pending verification', text: 'Listed, but not yet checked against any source.' },
   { status: 'Demo data — not verified', text: 'Sample values from the seed data. Never treat these as real figures.' },
 ]
+
+
+/** Personalised quick actions for the chosen member type (first-visit
+ *  chooser, or the real profile type when logged in). */
+const TYPE_ACTIONS: Record<
+  ProfileMemberType,
+  { heading: string; actions: { to: string; title: string; text: string }[] }
+> = {
+  aspiring_student: {
+    heading: 'For aspiring students',
+    actions: [
+      { to: '/explore', title: 'Explore colleges', text: 'Find colleges by course, city and fees.' },
+      { to: '/admissions', title: 'Admissions centre', text: 'Track applications and counselling.' },
+      { to: '/student-connect', title: 'Talk to verified students', text: 'Free connect or premium — only admin-verified students are listed.' },
+    ],
+  },
+  current_student: {
+    heading: 'For current students',
+    actions: [
+      { to: '/network', title: 'Student network', text: 'Meet students from your college and beyond — no verification needed.' },
+      { to: '/community', title: 'Community', text: 'Posts, questions and campus discussions.' },
+      { to: '/student-connect/apply', title: 'Earn as a Verified Student', text: 'Admin verifies your college ID, then aspirants can book you.' },
+    ],
+  },
+  passed_out: {
+    heading: 'For passed-out students',
+    actions: [
+      { to: '/network', title: 'Alumni network', text: 'Reconnect with your college and its students.' },
+      { to: '/community', title: 'Community', text: 'Share experience and answer aspirants.' },
+      { to: '/explore', title: 'Explore colleges', text: 'See how your college and others are listed.' },
+    ],
+  },
+}
+
+function MemberTypeStrip() {
+  const chosen = useChosenMemberType()
+  const { memberType: profileType } = useMyProfile()
+  const type = profileType ?? chosen
+  if (!type) return null
+  const config = TYPE_ACTIONS[type]
+  return (
+    <section className="container-x pt-10" aria-labelledby="home-for-you">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="eyebrow">For you · {MEMBER_TYPE_LABELS[type]}</p>
+          <h2 id="home-for-you" className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+            {config.heading}
+          </h2>
+        </div>
+        {!profileType && (
+          <button
+            type="button"
+            onClick={reopenMemberTypeChooser}
+            className="shrink-0 py-1 text-sm font-medium text-royal hover:underline"
+          >
+            Change — I am not a {MEMBER_TYPE_LABELS[type].toLowerCase()}
+          </button>
+        )}
+      </div>
+      <div className="mt-5 grid gap-4 sm:grid-cols-3">
+        {config.actions.map((a) => (
+          <Link key={a.to + a.title} to={a.to} className="card-interactive block p-4 sm:p-5">
+            <p className="flex items-center justify-between gap-2 font-semibold text-slate-900">
+              {a.title}
+              <ArrowRight className="h-4 w-4 shrink-0 text-royal" aria-hidden />
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-slate-600">{a.text}</p>
+          </Link>
+        ))}
+      </div>
+    </section>
+  )
+}
 
 export function HomePage() {
   const popular = useQuery({
@@ -232,6 +311,8 @@ export function HomePage() {
           </motion.div>
         </div>
       </section>
+
+      <MemberTypeStrip />
 
       {/* (3) Featured colleges */}
       <section className="container-x py-12" aria-labelledby="home-featured">

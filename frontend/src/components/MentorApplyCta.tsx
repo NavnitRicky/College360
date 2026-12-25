@@ -1,11 +1,14 @@
-// "Become a verified student mentor" entry point, member-type aware.
-// Aspiring / passed-out users never see the apply CTA — verification is
-// only for currently enrolled students; their action is connecting with
-// verified students. A current student of a different college is pointed
-// at applying for their own college only.
+// "Become a Verified Student & earn" entry point, member-type AND
+// application-state aware. Two levels: a normal current-student profile
+// needs no verification for community / networking / messaging —
+// verification is only for earning. Admin approval lists the student on
+// their college's Student Connect page and enables premium bookings;
+// until then they are not listed and cannot be booked. Aspiring /
+// passed-out users never see the apply CTA; their action is connecting
+// with verified students.
 import { Link } from 'react-router-dom'
-import { BadgeCheck, Info } from 'lucide-react'
-import { useMyProfile } from '../lib/useMyProfile'
+import { BadgeCheck, Clock, IndianRupee, Info, ShieldAlert } from 'lucide-react'
+import { useMyMentor, useMyProfile } from '../lib/useMyProfile'
 
 export interface MentorApplyCollege {
   id: string
@@ -34,8 +37,9 @@ export function MentorApplyCta({
   showNote?: boolean
 }) {
   const { profile, memberType, notEnrolled, isLoading } = useMyProfile()
+  const { mentor, mentorStatus, isLoading: mentorLoading } = useMyMentor()
 
-  if (isLoading) return null
+  if (isLoading || mentorLoading) return null
 
   if (notEnrolled) {
     if (!showNote) return null
@@ -64,6 +68,70 @@ export function MentorApplyCta({
     )
   }
 
+  // Already applied: reflect the real state instead of "become a mentor".
+  if (mentorStatus === 'approved') {
+    return (
+      <span className="flex max-w-xl flex-col items-start gap-2">
+        <Link to="/student-connect/mentor" className={className}>
+          <BadgeCheck className="h-4 w-4 shrink-0" aria-hidden /> You are a Verified Student —
+          mentor dashboard
+        </Link>
+        {showNote && (
+          <span className="text-sm leading-relaxed text-slate-600">
+            You are listed{mentor?.college_name ? <> on <strong className="font-medium">{mentor.college_name}</strong>&apos;s</> : ' on your college&apos;s'}{' '}
+            Student Connect page and can earn from premium consultations.
+          </span>
+        )}
+      </span>
+    )
+  }
+  if (mentorStatus === 'pending') {
+    return (
+      <span className="flex max-w-xl flex-col items-start gap-2">
+        <Link to="/student-connect/apply" className={className}>
+          <Clock className="h-4 w-4 shrink-0" aria-hidden /> Verification pending — view status
+        </Link>
+        {showNote && (
+          <span className="text-sm leading-relaxed text-slate-600">
+            Admin is checking your college ID. Until approved you are not listed on your
+            college&apos;s Student Connect page and cannot receive free-connect requests or premium bookings — community,
+            networking and messaging work normally meanwhile.
+          </span>
+        )}
+      </span>
+    )
+  }
+  if (mentorStatus === 'rejected' || mentorStatus === 'info_requested') {
+    return (
+      <span className="flex max-w-xl flex-col items-start gap-2">
+        <Link to="/student-connect/apply" className={className}>
+          <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden />{' '}
+          {mentorStatus === 'rejected'
+            ? 'Application not approved — see reason & resubmit'
+            : 'Admin needs more information — update application'}
+        </Link>
+        {showNote && mentor?.review_reason && (
+          <span className="text-sm leading-relaxed text-slate-600">
+            Reason: <strong className="font-medium">{mentor.review_reason}</strong>
+          </span>
+        )}
+      </span>
+    )
+  }
+  if (mentorStatus === 'suspended') {
+    if (!showNote) return null
+    return (
+      <p className="flex max-w-xl items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-relaxed text-amber-900">
+        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+        <span>
+          Your Verified Student account is suspended and you are no longer listed.
+          {mentor?.review_reason ? <> Reason: <strong className="font-medium">{mentor.review_reason}</strong>.</> : null}{' '}
+          Only an admin can reinstate you.
+        </span>
+      </p>
+    )
+  }
+
   // Current student of a different college: mentor verification is only
   // for the college you are enrolled in.
   const ownCollegeId = profile?.college_id ?? null
@@ -71,7 +139,8 @@ export function MentorApplyCta({
     return (
       <span className="flex max-w-xl flex-col items-start gap-2">
         <Link to="/student-connect/apply" className={className}>
-          <BadgeCheck className="h-4 w-4 shrink-0" aria-hidden /> Become a mentor at your college
+          <IndianRupee className="h-4 w-4 shrink-0" aria-hidden /> Become a Verified Student &amp;
+          earn at your college
         </Link>
         {showNote && (
           <span className="text-sm leading-relaxed text-slate-600">
@@ -85,9 +154,19 @@ export function MentorApplyCta({
   }
 
   return (
-    <Link to={applyHref(college)} className={className}>
-      <BadgeCheck className="h-4 w-4 shrink-0" aria-hidden />{' '}
-      {label ?? (college ? 'I study here — become a mentor' : 'Become a mentor')}
-    </Link>
+    <span className="flex max-w-xl flex-col items-start gap-2">
+      <Link to={applyHref(college)} className={className}>
+        <IndianRupee className="h-4 w-4 shrink-0" aria-hidden />{' '}
+        {label ?? (college ? 'I study here — become a Verified Student & earn' : 'Become a Verified Student & earn')}
+      </Link>
+      {showNote && (
+        <span className="text-sm leading-relaxed text-slate-600">
+          Your normal profile already works for community, networking and messaging — no
+          verification needed. Apply only if you want to earn: admin verifies your college ID,
+          then your name appears{college ? <> on {college.name}&apos;s</> : ' on your college&apos;s'}{' '}
+          Student Connect page — free connect and premium consultations both go only to verified students.
+        </span>
+      )}
+    </span>
   )
 }

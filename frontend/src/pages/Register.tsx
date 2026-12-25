@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { Button } from '../components/ui/button'
 import { Input, Select } from '../components/ui/input'
+import { getChosenMemberType } from '../lib/memberTypeChoice'
 
 const schema = z.object({
   fullName: z.string().min(2, 'Please enter your full name.'),
@@ -41,7 +42,15 @@ export function RegisterPage() {
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { role: 'student' },
+    // First-visit chooser choice pre-fills the type here.
+    defaultValues: {
+      role:
+        getChosenMemberType() === 'current_student'
+          ? 'current_student'
+          : getChosenMemberType() === 'passed_out'
+            ? 'alumni'
+            : 'student',
+    },
   })
 
   const onSubmit = async (values: FormValues) => {
